@@ -1,0 +1,22 @@
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Core tests
+        run: node --test test/core.test.cjs
+      - name: Browser layout tests
+        run: |
+          npm init -y >/dev/null
+          npm i --no-save playwright-core@1.49.1
+          npx playwright-core install --with-deps chromium
+          node test/ui.test.cjs

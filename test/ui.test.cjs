@@ -1,0 +1,231 @@
+'use strict';
+// Browser layout test for index.html. Run: node test/ui.test.cjs
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { execFileSync } = require('child_process');
+const assert = require('assert');
+
+function loadPlaywright() {
+  try { return require('playwright-core'); } catch (e) { /* fall through */ }
+  for (const dir of (process.env.NODE_PATH || '').split(path.delimiter).concat(['/opt/npm-tools/node_modules', '/opt/node-tools/node_modules'])) {
+    if (!dir) continue;
+    try { return require(path.join(dir, 'playwright-core')); } catch (e) { /* next */ }
+  }
+  throw new Error('playwright-core is not installed');
+}
+
+function findChromium() {
+  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
+  const cache = path.join(os.homedir(), '.cache', 'ms-playwright');
+  if (fs.existsSync(cache)) {
+    for (const d of fs.readdirSync(cache).filter((n) => n.startsWith('chromium'))) {
+      for (const rel of ['chrome-linux/chrome', 'chrome-linux64/chrome', 'chrome-headless-shell-linux64/chrome-headless-shell']) {
+        const p = path.join(cache, d, rel);
+        if (fs.existsSync(p)) return p;
+      }
+    }
+  }
+  for (const bin of ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable']) {
+    try { return execFileSync('which', [bin], { encoding: 'utf8' }).trim(); } catch (e) { /* next */ }
+  }
+  return undefined; // let playwright try its own default
+}
+
+(async () => {
+  const { chromium } = loadPlaywright();
+  const exe = findChromium();
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true, executablePath: exe, args: ['--no-sandbox'] });
+  } catch (e) {
+    console.error('CANNOT LAUNCH CHROMIUM (' + (exe || 'default') + '): ' + e.message.split('\n')[0]);
+    console.error('Tests did NOT run.');
+    process.exit(2);
+  }
+  const url = 'file://' + path.resolve(__dirname, '..', 'index.html');
+  const errors = [];
+  let passed = 0;
+  const step = async (name, fn) => {
+    try { await fn(); passed++; console.log('ok   - ' + name); }
+    catch (e) { console.log('FAIL - ' + name + '\n       ' + e.message); process.exitCode = 1; }
+  };
+
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url()));
+  await page.goto(url);
+  await page.waitForSelector('.rmk-app');
+
+  await step('sidebar has the 4 nav buttons', async () => {
+    const t = await page.locator('.rmk-side .rmk-nav-btn').allInnerTexts();
+    assert.deepStrictEqual(t, ['Remake', 'Starters', 'My assets', 'My inspiration']);
+    assert.strictEqual(await page.locator('.rmk-side .rmk-tasks li').count(), 5);
+  });
+
+  await step('only one panel visible at a time, routes switch panels', async () => {
+    for (const [hash, name] of [['#/remake', 'remake'], ['#/starters', 'starters'], ['#/assets', 'assets'], ['#/inspiration', 'inspiration'], ['#/task/1', 'task']]) {
+      await page.evaluate((h) => { location.hash = h; }, hash);
+      const vis = await page.locator('[data-panel]:visible').evaluateAll((els) => els.map((e) => e.getAttribute('data-panel')));
+      assert.deepStrictEqual(vis, [name], hash);
+    }
+  });
+
+  await step('#/starters shows at least 4 cards', async () => {
+    await page.evaluate(() => { location.hash = '#/starters'; });
+    assert.ok((await page.locator('.rmk-card:visible').count()) >= 4);
+  });
+
+  await step('modal opens with two bottom buttons, arrows change indicator, Esc closes, focus returns', async () => {
+    const opener = page.locator('.rmk-card-open').first();
+    await page.locator('.rmk-card').first().click({ position: { x: 20, y: 250 } });
+    const dlg = page.locator('.rmk-modal[role="dialog"]');
+    await dlg.waitFor({ state: 'visible' });
+    assert.strictEqual(await dlg.locator('.rmk-modal-actions button').count(), 2);
+    assert.deepStrictEqual(await dlg.locator('.rmk-modal-actions button').allInnerTexts(), ['Copy starter content', 'Use starter']);
+    assert.strictEqual(await dlg.locator('.rmk-about-row').count(), 4);
+    const ind = dlg.locator('.rmk-ind');
+    assert.strictEqual((await ind.innerText()).trim(), '1 / 3');
+    await dlg.locator('.rmk-next').click();
+    assert.strictEqual((await ind.innerText()).trim(), '2 / 3');
+    await dlg.locator('.rmk-next').click();
+    assert.strictEqual((await ind.innerText()).trim(), '3 / 3');
+    await dlg.locator('.rmk-next').click();
+    assert.strictEqual((await ind.innerText()).trim(), '1 / 3');
+    await dlg.locator('.rmk-prev').click();
+    assert.strictEqual((await ind.innerText()).trim(), '3 / 3');
+    await dlg.locator('[data-dot="1"]').click();
+    assert.strictEqual((await ind.innerText()).trim(), '2 / 3');
+    // favourite toggle
+    const fav = dlg.locator('.rmk-fav');
+    await fav.click();
+    assert.strictEqual(await fav.getAttribute('aria-pressed'), 'true');
+    // focus trap: tab many times, focus must stay inside the dialog
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(() => !!document.activeElement.closest('.rmk-modal')), 'focus escaped at tab ' + i);
+    }
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached' }).catch(async () => { assert.ok(!(await dlg.isVisible())); });
+    assert.ok(!(await page.locator('.rmk-modal').count()), 'modal still in DOM');
+    assert.ok(await opener.evaluate((el) => el === document.activeElement), 'focus not returned to opener');
+  });
+
+  await step('X button closes the modal', async () => {
+    await page.locator('.rmk-card-open').nth(1).click();
+    await page.locator('.rmk-modal').waitFor({ state: 'visible' });
+    await page.locator('.rmk-modal-x').click();
+    assert.strictEqual(await page.locator('.rmk-modal').count(), 0);
+  });
+
+  await step('Check the link is disabled until text is typed, then enabled', async () => {
+    await page.evaluate(() => { location.hash = '#/remake'; });
+    const btn = page.getByRole('button', { name: 'Check the link' });
+    assert.ok(await btn.isDisabled());
+    await page.locator('.rmk-link').fill('https://example.com/post/1');
+    assert.ok(await btn.isEnabled());
+    await page.locator('.rmk-link').fill('');
+    assert.ok(await btn.isDisabled());
+    assert.strictEqual(await page.locator('.rmk-modes .rmk-chip').count(), 3);
+  });
+
+  await step('assets tabs switch and inspiration has 3 saved links', async () => {
+    await page.evaluate(() => { location.hash = '#/assets'; });
+    assert.strictEqual(await page.getByRole('tab').count(), 5);
+    await page.getByRole('tab', { name: 'Characters' }).click();
+    assert.ok(await page.locator('.rmk-empty').isVisible());
+    await page.getByRole('tab', { name: 'Projects' }).click();
+    assert.strictEqual(await page.locator('.rmk-tabpanel .rmk-li').count(), 3);
+    await page.evaluate(() => { location.hash = '#/inspiration'; });
+    assert.strictEqual(await page.locator('[data-panel="inspiration"] .rmk-li').count(), 3);
+  });
+
+  await step('task view: 4 scenes, Approve disabled while a scene fails, enabled after Keep anyway', async () => {
+    await page.evaluate(() => { location.hash = '#/task/1'; });
+    assert.strictEqual(await page.locator('.rmk-scene').count(), 4);
+    const approve = page.getByRole('button', { name: 'Approve and release' });
+    assert.ok(await approve.isDisabled());
+    assert.ok(await page.getByRole('button', { name: /^Redo · 2 left$/ }).isVisible());
+    await page.getByRole('button', { name: 'Keep anyway' }).click();
+    assert.ok(await approve.isEnabled());
+  });
+
+  await step('account menu opens with 5 items', async () => {
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    assert.deepStrictEqual(await page.locator('.rmk-menu [role="menuitem"]').allInnerTexts(),
+      ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help']);
+    await page.keyboard.press('Escape');
+    assert.ok(!(await page.locator('.rmk-menu').isVisible()));
+  });
+
+  await step('text contrast is at least 4.5:1 on key elements (both themes)', async () => {
+    const worst = await page.evaluate(() => {
+      const parse = (c) => { const m = c.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 }; };
+      const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+      const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.a > 0.95) return c; } return { r: 7, g: 5, b: 14, a: 1 }; };
+      const out = [];
+      for (const theme of ['dark', 'light']) {
+        const app = document.querySelector('.rmk-app');
+        app.classList.toggle('rmk-light', theme === 'light');
+        const sels = ['.rmk-logo', '.rmk-nav-btn', '.rmk-nav-btn[aria-current]', '.rmk-tasks-h', '.rmk-task-name', '.rmk-acct-btn', '.rmk-h1', '.rmk-label', '.rmk-chip', '.rmk-chip[aria-pressed="true"]', '.rmk-btn.rmk-primary:not(:disabled)', '.rmk-btn:disabled', '.rmk-pill.rmk-pass', '.rmk-pill.rmk-fail', '.rmk-note', '.rmk-desc', '.rmk-author', '.rmk-count', '.rmk-input'];
+        for (const hash of ['#/remake', '#/starters', '#/assets', '#/task/1']) {
+          location.hash = hash;
+          document.dispatchEvent(new Event('x'));
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+          for (const s of sels) {
+            document.querySelectorAll(s).forEach((el) => {
+              if (el.offsetParent === null) return;
+              const fg = parse(getComputedStyle(el).color), bg = bgOf(el);
+              const l1 = lum(fg), l2 = lum(bg);
+              const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+              out.push({ theme, hash, s, ratio });
+            });
+          }
+        }
+        app.classList.remove('rmk-light');
+      }
+      return out.sort((a, b) => a.ratio - b.ratio)[0];
+    });
+    assert.ok(worst.ratio >= 4.5, 'lowest contrast ' + worst.ratio.toFixed(2) + ' on ' + worst.s + ' (' + worst.theme + ' ' + worst.hash + ')');
+  });
+
+  await step('grid is 4 / 2 / 1 columns at desktop / tablet / phone', async () => {
+    await page.evaluate(() => { location.hash = '#/starters'; });
+    const cols = () => page.locator('.rmk-grid').evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+    assert.strictEqual(await cols(), 4);
+    await page.setViewportSize({ width: 820, height: 900 });
+    assert.strictEqual(await cols(), 2);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.strictEqual(await cols(), 1);
+  });
+
+  await step('at 390px sidebar collapses, hamburger visible, no horizontal scroll on any panel', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.locator('.rmk-burger').isVisible(), 'hamburger hidden');
+    // the drawer slides out over ~0.2s after the resize, so wait for it to be hidden
+    await page.locator('.rmk-side').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => assert.fail('sidebar still visible at 390px'));
+    for (const hash of ['#/remake', '#/starters', '#/assets', '#/inspiration', '#/task/1']) {
+      await page.evaluate((h) => { location.hash = h; }, hash);
+      const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bw: document.body.scrollWidth, app: document.querySelector('.rmk-app').scrollWidth }));
+      assert.ok(o.sw <= o.cw && o.bw <= o.cw && o.app <= o.cw, hash + ' overflows: ' + JSON.stringify(o));
+    }
+    await page.locator('.rmk-burger').click();
+    await page.locator('.rmk-side').waitFor({ state: 'visible', timeout: 3000 }).catch(async () => assert.fail('drawer did not open: ' + (await page.evaluate(() => document.querySelector('.rmk-app').className))));
+    await page.getByRole('button', { name: 'Starters' }).click();
+    await page.locator('.rmk-side').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => assert.fail('drawer did not close after navigating'));
+  });
+
+  await step('no console errors', async () => {
+    assert.deepStrictEqual(errors, []);
+  });
+
+  await step('destroy() empties the container', async () => {
+    await page.evaluate(() => window.rmkHandle.destroy());
+    assert.strictEqual(await page.locator('.rmk-app').count(), 0);
+  });
+
+  await browser.close();
+  console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
+})().catch((e) => { console.error(e); process.exit(1); });
