@@ -1,0 +1,86 @@
+/* Syok Remake link reader plan: pure functions, no network.
+ * Says what can be read from a post link with the keys the user has connected,
+ * and says so plainly when it cannot. Routes follow what was tested on 21 Dec 2026:
+ *   YouTube: page loads fully in the cloud browser; caption by oEmbed.
+ *   TikTok: page and caption load, the video does not play in the cloud browser.
+ *   Instagram: page loads behind a sign-in pop-up, the video sits behind it.
+ *   X, Facebook, other: not tested, so nothing is promised.
+ * UMD: CommonJS export in Node, window.SyokRemakeLinkReader in a browser. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./core.js'));
+  } else {
+    root.SyokRemakeLinkReader = factory(root.SyokRemakeCore);
+  }
+})(typeof self !== 'undefined' ? self : this, function (core) {
+  'use strict';
+
+  // How each platform gives each part. 'none' means no route is known to work.
+  var ROUTES = {
+    youtube: { caption: 'oembed', frames: 'browser', video: 'scraper' },
+    tiktok: { caption: 'browser', frames: 'scraper', video: 'scraper' },
+    instagram: { caption: 'browser', frames: 'scraper', video: 'scraper' },
+    x: { caption: 'scraper', frames: 'scraper', video: 'scraper' },
+    facebook: { caption: 'scraper', frames: 'scraper', video: 'scraper' },
+    other: { caption: 'scraper', frames: 'scraper', video: 'scraper' }
+  };
+
+  var TESTED = { youtube: true, tiktok: true, instagram: true };
+
+  var TRACKING = /^(utm_|fbclid$|gclid$|igshid$|igsh$|si$|feature$|is_from_webapp$|sender_device$|web_id$|_t$|_r$)/i;
+
+  function canonicalUrl(link, platform) {
+    var u = new URL(link.trim());
+    u.hash = '';
+    var keep = [];
+    u.searchParams.forEach(function (v, k) {
+      if (platform === 'youtube' && k === 'v') keep.push([k, v]);
+      else if (!TRACKING.test(k) && platform !== 'youtube' && platform !== 'tiktok' && platform !== 'instagram') keep.push([k, v]);
+    });
+    u.search = '';
+    keep.forEach(function (p) { u.searchParams.append(p[0], p[1]); });
+    if (platform === 'youtube' && u.hostname.toLowerCase().replace(/^www\./, '') === 'youtu.be') {
+      var id = u.pathname.replace(/^\//, '').split('/')[0];
+      return id ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) : u.toString();
+    }
+    return u.toString();
+  }
+
+  // keys: { scraper: true/false }  (the user's own scraper key, e.g. Apify)
+  function readPlan(link, keys) {
+    var parsed = core.parsePostLink(link);
+    if (!parsed.ok) return { ok: false, platform: null, reason: parsed.reason };
+    var hasScraper = !!(keys && keys.scraper === true);
+    var route = ROUTES[parsed.platform] || ROUTES.other;
+    var gets = {};
+    var missing = [];
+    ['caption', 'frames', 'video'].forEach(function (part) {
+      var r = route[part];
+      if (r === 'scraper') {
+        if (hasScraper) { gets[part] = 'scraper'; } else { gets[part] = 'needs_key'; missing.push(part); }
+      } else {
+        gets[part] = r;
+      }
+    });
+    // A storyboard needs the picture: frames or the video file. Caption alone is not enough.
+    var canRun = gets.frames !== 'needs_key' || gets.video !== 'needs_key';
+    var note = '';
+    if (!canRun) {
+      note = 'This link needs your own Apify key to read the video. Connect it, then paste the link again. Nothing was fetched and nothing was charged.';
+    } else if (!TESTED[parsed.platform] && hasScraper) {
+      note = 'Reading ' + parsed.platform + ' links with your Apify key has not been tested yet. It may fail.';
+    }
+    return {
+      ok: true,
+      platform: parsed.platform,
+      canonicalUrl: canonicalUrl(link, parsed.platform),
+      gets: gets,
+      missing: missing,
+      canRun: canRun,
+      tested: !!TESTED[parsed.platform],
+      note: note
+    };
+  }
+
+  return { readPlan: readPlan, ROUTES: ROUTES };
+});
