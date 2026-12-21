@@ -100,7 +100,21 @@
     return Math.round(x * 10);
   }
 
-  function planScenes(durationSec, cutTimes) {
+  // Longest clip each video provider makes (seconds). Wan makes fixed 5 s clips.
+  var PROVIDER_MAX_SCENE_SEC = { default: 8, wan: 5 };
+
+  function maxSceneSecFor(provider) {
+    return Object.prototype.hasOwnProperty.call(PROVIDER_MAX_SCENE_SEC, provider) ? PROVIDER_MAX_SCENE_SEC[provider] : PROVIDER_MAX_SCENE_SEC.default;
+  }
+
+  function planScenes(durationSec, cutTimes, opts) {
+    var maxTenths = MAX_SCENE_TENTHS;
+    if (opts && opts.maxSceneSec !== undefined) {
+      if (typeof opts.maxSceneSec !== 'number' || !isFinite(opts.maxSceneSec) || opts.maxSceneSec < 1 || opts.maxSceneSec > 30) {
+        throw new Error('maxSceneSec must be a number from 1 to 30');
+      }
+      maxTenths = tenths(opts.maxSceneSec);
+    }
     if (typeof durationSec !== 'number' || !isFinite(durationSec) || durationSec <= 0) {
       throw new Error('durationSec must be a positive number');
     }
@@ -148,7 +162,7 @@
     var out = [];
     scenes.forEach(function (s) {
       var l = len(s);
-      var n = Math.ceil(l / MAX_SCENE_TENTHS);
+      var n = Math.ceil(l / maxTenths);
       var base = Math.floor(l / n);
       var extra = l - base * n;
       var pos = s.start;
@@ -262,6 +276,8 @@
     CHECKLIST: CHECKLIST,
     parsePostLink: parsePostLink,
     planScenes: planScenes,
+    maxSceneSecFor: maxSceneSecFor,
+    PROVIDER_MAX_SCENE_SEC: PROVIDER_MAX_SCENE_SEC,
     framePlan: framePlan,
     gradeScene: gradeScene,
     newSceneState: newSceneState,
