@@ -82,5 +82,46 @@
     };
   }
 
-  return { readPlan: readPlan, ROUTES: ROUTES };
+  function msgOf(e) {
+    var m = e && e.message ? String(e.message) : '';
+    return m.length > 200 ? m.slice(0, 200) : m;
+  }
+
+  // Which of the user's keys are connected. api(path) must return parsed JSON (the app's api()).
+  // Returns { scraper: true|false } or throws.
+  function loadKeys(api) {
+    return Promise.resolve(api('/v1/effects/keys')).then(function (r) {
+      var list = Array.isArray(r) ? r : (r && r.services) || [];
+      var apify = list.filter(function (s) { return s && (s.provider === 'apify' || s.id === 'apify'); })[0];
+      return { scraper: !!(apify && apify.connected === true) };
+    });
+  }
+
+  // Check a pasted link: make the plan with the keys the user really has. Never fetches the post itself.
+  function checkLink(link, api) {
+    var first = readPlan(link, {});
+    if (!first.ok) return Promise.resolve(first);
+    return loadKeys(api).then(function (keys) {
+      var plan = readPlan(link, keys);
+      plan.keys = keys;
+      return plan;
+    }, function (e) {
+      return { ok: false, platform: first.platform, reason: 'Could not check your connected keys' + (msgOf(e) ? ' (' + msgOf(e) + ')' : '') + '. Nothing was fetched and nothing was charged.' };
+    });
+  }
+
+  // Save the user's own Apify token. The router checks it with a free call before keeping it.
+  // The token is never put in a returned message.
+  function saveScraperKey(api, token) {
+    var t = typeof token === 'string' ? token.trim() : '';
+    if (t.length < 8 || t.length > 300) return Promise.resolve({ ok: false, error: 'Paste the whole Apify token first.' });
+    return Promise.resolve().then(function () {
+      return api('/v1/effects/keys/apify', { method: 'PUT', body: JSON.stringify({ apiKey: t }) });
+    }).then(function () { return { ok: true }; }, function (e) {
+      var m = msgOf(e).split(t).join('…');
+      return { ok: false, error: m || 'Apify did not accept that token.' };
+    });
+  }
+
+  return { readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys };
 });
