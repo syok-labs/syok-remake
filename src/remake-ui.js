@@ -1,0 +1,428 @@
+/* Syok Remake UI. UMD module: window.SyokRemakeUI.mount(containerEl, deps) -> { destroy() }.
+   deps = { api, apiRaw } and may be undefined (preview). This file makes no network calls.
+   All sample data below is fake. Pair it with remake.css (every class there starts with rmk-). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SyokRemakeUI = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var SAMPLE = {
+    tasks: [
+      { id: 1, name: 'Coffee shop morning reel', status: 'checking' },
+      { id: 2, name: 'Sneaker unboxing', status: 'done' },
+      { id: 3, name: 'Travel vlog intro', status: 'waiting' },
+      { id: 4, name: 'Recipe in 30 seconds', status: 'done' },
+      { id: 5, name: 'Gym day montage', status: 'waiting' }
+    ],
+    starters: [
+      ['Product spotlight', 'Show one product in three clean shots', 'Studio team', 128, '3 / 13'],
+      ['Morning routine', 'A calm start to the day, scene by scene', 'Daily lab', 96, '4 / 9'],
+      ['Before and after', 'Two states, one smooth transition', 'Motion crew', 85, '2 / 6'],
+      ['Street food tour', 'Quick cuts through a night market', 'Roam club', 77, '5 / 12'],
+      ['Tiny tutorial', 'Teach one trick in fifteen seconds', 'Learn bits', 64, '3 / 7'],
+      ['Fitness reset', 'High energy workout in short beats', 'Move team', 59, '6 / 10'],
+      ['Home makeover', 'A room changes while the music builds', 'Nest works', 51, '4 / 8'],
+      ['Pet moments', 'Cute loops with a gentle story', 'Paws lab', 43, '3 / 5']
+    ],
+    assets: {
+      Projects: ['Spring launch reel', 'Cafe promo', 'Weekend vlog'],
+      Tasks: ['Coffee shop morning reel', 'Sneaker unboxing', 'Travel vlog intro'],
+      Characters: [],
+      'My voices': [],
+      'Upload history': ['clip-01.mp4', 'photo-02.png', 'voice-03.wav']
+    },
+    inspiration: [
+      ['Saved link one', 'example.com/post/aaa111', 'Video'],
+      ['Saved link two', 'example.com/post/bbb222', 'Photo'],
+      ['Saved link three', 'example.com/post/ccc333', 'Video']
+    ],
+    scenes: [
+      { time: '0:00 - 0:04', state: 'pass' },
+      { time: '0:04 - 0:09', state: 'pass' },
+      { time: '0:09 - 0:13', state: 'fail' },
+      { time: '0:13 - 0:18', state: 'pass' }
+    ]
+  };
+
+  var STATUS_LABEL = { done: 'Done', checking: 'Checking', waiting: 'Waiting' };
+  var NAV = [['remake', 'Remake'], ['starters', 'Starters'], ['assets', 'My assets'], ['inspiration', 'My inspiration']];
+  var TABS = ['Projects', 'Tasks', 'Characters', 'My voices', 'Upload history'];
+  var MENU = ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help'];
+  var FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function mount(container, deps) {
+    deps = deps || {};
+    var data = deps.sample || SAMPLE;
+    var uid = 'rmk' + Math.floor(Math.random() * 1e6);
+    var state = {
+      aspect: '9:16', length: 'auto', tab: 'Projects', favs: {},
+      scenes: data.scenes.map(function (s) { return { time: s.time, state: s.state, redo: 2, kept: false }; })
+    };
+    var modal = null;
+    var cleanups = [];
+
+    function on(target, ev, fn, opts) {
+      target.addEventListener(ev, fn, opts);
+      cleanups.push(function () { target.removeEventListener(ev, fn, opts); });
+    }
+
+    /* ---------- markup ---------- */
+    var navHtml = NAV.map(function (n) {
+      return '<button type="button" class="rmk-nav-btn" data-route="' + n[0] + '">' + n[1] + '</button>';
+    }).join('');
+    var taskHtml = data.tasks.map(function (t) {
+      return '<li><a class="rmk-task-link" href="#/task/' + t.id + '" data-task="' + t.id + '">' +
+        '<span class="rmk-dot rmk-s-' + t.status + '" aria-hidden="true"></span>' +
+        '<span class="rmk-task-name">' + esc(t.name) + '</span>' +
+        '<span class="rmk-sr">' + STATUS_LABEL[t.status] + '</span></a></li>';
+    }).join('');
+    var menuHtml = MENU.map(function (m) { return '<button type="button" role="menuitem" data-menu="' + esc(m) + '">' + esc(m) + '</button>'; }).join('');
+
+    var cardsHtml = data.starters.map(function (s, i) {
+      return '<article class="rmk-card" data-i="' + i + '">' +
+        '<div class="rmk-cover" aria-hidden="true"><span class="rmk-count">' + esc(s[4]) + '</span>' +
+        '<button type="button" class="rmk-btn rmk-sm rmk-primary rmk-use" data-use="' + i + '" aria-label="Use starter ' + esc(s[0]) + '">Use</button></div>' +
+        '<button type="button" class="rmk-card-open" data-open="' + i + '" aria-haspopup="dialog">' + esc(s[0]) + '</button>' +
+        '<p class="rmk-desc">' + esc(s[1]) + '</p>' +
+        '<span class="rmk-author"><span>' + esc(s[2]) + '</span><span class="rmk-star" aria-hidden="true">★</span><span>' + s[3] + '<span class="rmk-sr"> stars</span></span></span>' +
+        '</article>';
+    }).join('');
+
+    var tabsHtml = TABS.map(function (t) {
+      return '<button type="button" role="tab" class="rmk-chip" data-tab="' + esc(t) + '" id="' + uid + '-tab-' + TABS.indexOf(t) + '" aria-controls="' + uid + '-tabpanel">' + esc(t) + '</button>';
+    }).join('');
+
+    var inspoHtml = data.inspiration.map(function (r) {
+      return '<li class="rmk-li"><span class="rmk-ref-thumb" aria-hidden="true"></span><span class="rmk-li-t">' + esc(r[0]) +
+        '<small>' + esc(r[1]) + ' · ' + esc(r[2]) + '</small></span><button type="button" class="rmk-btn rmk-sm" aria-label="Remake ' + esc(r[0]) + '">Remake</button></li>';
+    }).join('');
+
+    container.innerHTML =
+      '<div class="rmk-app" data-rmk-root>' +
+      '<aside class="rmk-side" id="' + uid + '-side" aria-label="Syok Remake sidebar">' +
+        '<div class="rmk-side-head"><p class="rmk-logo">Syok Remake</p>' +
+        '<button type="button" class="rmk-icon-btn rmk-collapse" aria-label="Collapse sidebar">«</button></div>' +
+        '<nav class="rmk-nav" aria-label="Main">' + navHtml + '</nav>' +
+        '<h2 class="rmk-tasks-h">All tasks</h2>' +
+        '<ul class="rmk-tasks" aria-label="All tasks">' + taskHtml + '</ul>' +
+        '<div class="rmk-acct-wrap">' +
+          '<div class="rmk-menu" role="menu" aria-label="Account" hidden>' + menuHtml + '</div>' +
+          '<button type="button" class="rmk-acct-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">' +
+          '<span class="rmk-avatar" aria-hidden="true">S</span><span>Account</span></button>' +
+        '</div>' +
+      '</aside>' +
+      '<button type="button" class="rmk-scrim" aria-label="Close menu" tabindex="-1"></button>' +
+      '<div class="rmk-col">' +
+        '<header class="rmk-top"><button type="button" class="rmk-icon-btn rmk-burger" aria-label="Open menu" aria-controls="' + uid + '-side" aria-expanded="false">☰</button>' +
+        '<p class="rmk-logo">Syok Remake</p></header>' +
+        '<main class="rmk-main" id="' + uid + '-main" tabindex="-1">' +
+          /* 1 remake */
+          '<section class="rmk-panel rmk-home" data-panel="remake" aria-labelledby="' + uid + '-h-remake">' +
+            '<h1 class="rmk-h1" id="' + uid + '-h-remake">Paste a post link, get an editable remake</h1>' +
+            '<div class="rmk-card-box">' +
+              '<div class="rmk-field"><label class="rmk-label" for="' + uid + '-link">Post link</label>' +
+              '<input class="rmk-input rmk-link" id="' + uid + '-link" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>' +
+              '<div class="rmk-ref-row"><span class="rmk-label">Reference</span><span class="rmk-ref-thumb" aria-hidden="true"></span>' +
+              '<button type="button" class="rmk-btn rmk-sm">Add reference</button></div>' +
+              '<div class="rmk-row"><button type="button" class="rmk-btn rmk-character" aria-haspopup="listbox">Character</button></div>' +
+              '<div class="rmk-row" role="group" aria-label="Aspect ratio"><span class="rmk-label">Aspect</span>' +
+                ['9:16', '1:1', '16:9'].map(function (a) { return '<button type="button" class="rmk-chip" data-aspect="' + a + '" aria-pressed="false">' + a + '</button>'; }).join('') + '</div>' +
+              '<div class="rmk-row" role="group" aria-label="Length"><span class="rmk-label">Length</span>' +
+                ['auto', '15s', '30s'].map(function (a) { return '<button type="button" class="rmk-chip" data-length="' + a + '" aria-pressed="false">' + a + '</button>'; }).join('') + '</div>' +
+              '<div class="rmk-row"><button type="button" class="rmk-btn rmk-primary rmk-check" disabled>Check the link</button></div>' +
+            '</div>' +
+            '<div class="rmk-modes" role="group" aria-label="Mode">' +
+              ['Remake a video', 'Create from an idea', 'Swap the character'].map(function (m, i) { return '<button type="button" class="rmk-chip" data-mode="' + i + '" aria-pressed="' + (i === 0) + '">' + m + '</button>'; }).join('') + '</div>' +
+            '<p class="rmk-status" role="status" aria-live="polite"></p>' +
+          '</section>' +
+          /* 2 starters */
+          '<section class="rmk-panel" data-panel="starters" aria-labelledby="' + uid + '-h-starters" hidden>' +
+            '<h1 class="rmk-h1" id="' + uid + '-h-starters">Starters</h1><div class="rmk-grid">' + cardsHtml + '</div></section>' +
+          /* 3 assets */
+          '<section class="rmk-panel" data-panel="assets" aria-labelledby="' + uid + '-h-assets" hidden>' +
+            '<h1 class="rmk-h1" id="' + uid + '-h-assets">My assets</h1>' +
+            '<p class="rmk-note">Stored in your own cloud storage</p>' +
+            '<div class="rmk-tabs" role="tablist" aria-label="Asset types">' + tabsHtml + '</div>' +
+            '<div class="rmk-tabpanel" role="tabpanel" id="' + uid + '-tabpanel" tabindex="0"></div></section>' +
+          /* 4 inspiration */
+          '<section class="rmk-panel" data-panel="inspiration" aria-labelledby="' + uid + '-h-inspiration" hidden>' +
+            '<h1 class="rmk-h1" id="' + uid + '-h-inspiration">My inspiration</h1>' +
+            '<div class="rmk-tools"><input class="rmk-input" type="search" aria-label="Search saved links" placeholder="Search saved links">' +
+            '<select class="rmk-select" aria-label="Date filter"><option>Any date</option><option>Last 7 days</option><option>Last 30 days</option></select>' +
+            '<select class="rmk-select" aria-label="Platform"><option>All platforms</option><option>Video sites</option><option>Photo sites</option></select>' +
+            '<button type="button" class="rmk-btn">Import links</button></div>' +
+            '<ul class="rmk-list">' + inspoHtml + '</ul></section>' +
+          /* 5 task */
+          '<section class="rmk-panel" data-panel="task" aria-labelledby="' + uid + '-h-task" hidden>' +
+            '<div class="rmk-task-head"><h1 class="rmk-h1" id="' + uid + '-h-task"></h1><span class="rmk-pill rmk-task-status"></span></div>' +
+            '<ol class="rmk-timeline" aria-label="Scenes"></ol>' +
+            '<button type="button" class="rmk-btn rmk-primary rmk-approve" disabled>Approve and release</button>' +
+            '<p class="rmk-status rmk-task-msg" role="status" aria-live="polite"></p></section>' +
+        '</main>' +
+      '</div>' +
+      '<div class="rmk-overlay" hidden></div>' +
+      '</div>';
+
+    var app = container.querySelector('[data-rmk-root]');
+    var q = function (sel, r) { return (r || app).querySelector(sel); };
+    var qa = function (sel, r) { return Array.prototype.slice.call((r || app).querySelectorAll(sel)); };
+    var overlay = q('.rmk-overlay');
+    var link = q('.rmk-link');
+    var check = q('.rmk-check');
+    var statusEl = q('[data-panel="remake"] .rmk-status');
+    var acctBtn = q('.rmk-acct-btn');
+    var menu = q('.rmk-menu');
+    var burger = q('.rmk-burger');
+
+    /* ---------- routing ---------- */
+    function parseRoute() {
+      var h = (location.hash || '').replace(/^#\/?/, '');
+      var parts = h.split('/');
+      var name = parts[0] || 'remake';
+      if (name === 'task') return { name: 'task', id: parseInt(parts[1], 10) || 1 };
+      if (NAV.some(function (n) { return n[0] === name; })) return { name: name };
+      return { name: 'remake' };
+    }
+    function renderTask(id) {
+      var t = data.tasks.filter(function (x) { return x.id === id; })[0] || data.tasks[0];
+      q('#' + uid + '-h-task').textContent = t.name;
+      var all = state.scenes.every(function (s) { return s.state === 'pass'; });
+      var pill = q('.rmk-task-status');
+      pill.textContent = all ? 'Ready to approve' : STATUS_LABEL[t.status];
+      pill.className = 'rmk-pill rmk-task-status ' + (all ? 'rmk-pass' : 'rmk-fail');
+      q('.rmk-timeline').innerHTML = state.scenes.map(function (s, i) {
+        var pass = s.state === 'pass';
+        return '<li class="rmk-scene" data-scene="' + i + '">' +
+          '<div class="rmk-scene-top"><span class="rmk-time">Scene ' + (i + 1) + ' · ' + esc(s.time) + '</span>' +
+          '<span class="rmk-pill ' + (pass ? 'rmk-pass' : 'rmk-fail') + '">' + (pass ? (s.kept ? 'Pass (kept)' : 'Pass') : 'Fail') + '</span></div>' +
+          '<div class="rmk-frames">' +
+            '<div class="rmk-frame"><span class="rmk-label">Original</span><div class="rmk-ph rmk-grey" aria-hidden="true"></div></div>' +
+            '<div class="rmk-frame"><span class="rmk-label">New first and last</span><div class="rmk-frame-pair"><div class="rmk-ph" aria-hidden="true"></div><div class="rmk-ph" aria-hidden="true"></div></div></div>' +
+          '</div>' +
+          (pass ? '' : '<div class="rmk-scene-actions"><button type="button" class="rmk-btn" data-redo="' + i + '"' + (s.redo < 1 ? ' disabled' : '') + '>Redo · ' + s.redo + ' left</button>' +
+            '<button type="button" class="rmk-btn" data-keep="' + i + '">Keep anyway</button></div>') +
+          '</li>';
+      }).join('');
+      q('.rmk-approve').disabled = !all;
+    }
+    function route() {
+      var r = parseRoute();
+      qa('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== r.name; });
+      qa('.rmk-nav-btn').forEach(function (b) {
+        if (b.getAttribute('data-route') === r.name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+      qa('.rmk-task-link').forEach(function (a) {
+        if (r.name === 'task' && a.getAttribute('data-task') === String(r.id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      if (r.name === 'task') renderTask(r.id);
+      app.classList.remove('rmk-open');
+      burger.setAttribute('aria-expanded', 'false');
+      q('.rmk-main').scrollTop = 0;
+    }
+    function go(name) { location.hash = '#/' + name; }
+    on(window, 'hashchange', route);
+
+    qa('.rmk-nav-btn').forEach(function (b) {
+      on(b, 'click', function () { go(b.getAttribute('data-route')); });
+    });
+
+    /* ---------- sidebar collapse / hamburger ---------- */
+    var mobile = function () { return window.matchMedia('(max-width: 699px)').matches; };
+    function toggleSide() {
+      if (mobile()) {
+        var open = app.classList.toggle('rmk-open');
+        burger.setAttribute('aria-expanded', String(open));
+        if (open) { var f = q('.rmk-nav-btn'); if (f) f.focus(); } else burger.focus();
+      } else {
+        var c = app.classList.toggle('rmk-collapsed');
+        burger.setAttribute('aria-expanded', String(!c));
+        if (c) burger.focus(); else q('.rmk-collapse').focus();
+      }
+    }
+    on(burger, 'click', toggleSide);
+    on(q('.rmk-collapse'), 'click', function () { if (mobile()) { app.classList.remove('rmk-open'); burger.focus(); } else toggleSide(); });
+    on(q('.rmk-scrim'), 'click', function () { app.classList.remove('rmk-open'); burger.setAttribute('aria-expanded', 'false'); burger.focus(); });
+
+    /* ---------- account menu ---------- */
+    function closeMenu(refocus) {
+      menu.hidden = true; acctBtn.setAttribute('aria-expanded', 'false');
+      if (refocus) acctBtn.focus();
+    }
+    on(acctBtn, 'click', function () {
+      var open = menu.hidden;
+      menu.hidden = !open; acctBtn.setAttribute('aria-expanded', String(open));
+      if (open) q('[role="menuitem"]', menu).focus();
+    });
+    on(menu, 'click', function (e) {
+      var b = e.target.closest('[data-menu]'); if (!b) return;
+      var name = b.getAttribute('data-menu');
+      if (name === 'Theme') app.classList.toggle('rmk-light');
+      statusEl.textContent = name + ': not available in preview.';
+      closeMenu(true);
+    });
+    on(menu, 'keydown', function (e) {
+      var items = qa('[role="menuitem"]', menu), i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (e.key === 'Escape') { e.stopPropagation(); closeMenu(true); }
+      else if (e.key === 'Tab') closeMenu(false);
+    });
+    on(document, 'click', function (e) { if (!menu.hidden && !e.target.closest('.rmk-acct-wrap')) closeMenu(false); });
+
+    /* ---------- composer ---------- */
+    function syncChips() {
+      qa('[data-aspect]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-aspect') === state.aspect)); });
+      qa('[data-length]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-length') === state.length)); });
+    }
+    syncChips();
+    on(link, 'input', function () { check.disabled = link.value.trim() === ''; });
+    qa('[data-aspect]').forEach(function (b) { on(b, 'click', function () { state.aspect = b.getAttribute('data-aspect'); syncChips(); }); });
+    qa('[data-length]').forEach(function (b) { on(b, 'click', function () { state.length = b.getAttribute('data-length'); syncChips(); }); });
+    qa('[data-mode]').forEach(function (b) {
+      on(b, 'click', function () {
+        qa('[data-mode]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      });
+    });
+    on(q('.rmk-character'), 'click', function () { statusEl.textContent = 'Character picker: not available in preview.'; });
+    on(check, 'click', function () {
+      statusEl.textContent = 'Preview only: nothing was sent. Aspect ' + state.aspect + ', length ' + state.length + '.';
+    });
+
+    /* ---------- assets tabs ---------- */
+    function renderTabs() {
+      qa('[data-tab]').forEach(function (b) {
+        var sel = b.getAttribute('data-tab') === state.tab;
+        b.setAttribute('aria-selected', String(sel));
+        b.tabIndex = sel ? 0 : -1;
+      });
+      var rows = data.assets[state.tab] || [];
+      var pane = q('.rmk-tabpanel');
+      pane.setAttribute('aria-labelledby', uid + '-tab-' + TABS.indexOf(state.tab));
+      pane.innerHTML = rows.length
+        ? '<ul class="rmk-list">' + rows.map(function (r) {
+            return '<li class="rmk-li"><span class="rmk-ref-thumb" aria-hidden="true"></span><span class="rmk-li-t">' + esc(r) + '</span></li>';
+          }).join('') + '</ul>'
+        : '<div class="rmk-empty">Nothing in ' + esc(state.tab) + ' yet.</div>';
+    }
+    qa('[data-tab]').forEach(function (b) {
+      on(b, 'click', function () { state.tab = b.getAttribute('data-tab'); renderTabs(); });
+      on(b, 'keydown', function (e) {
+        var i = TABS.indexOf(state.tab), n = null;
+        if (e.key === 'ArrowRight') n = (i + 1) % TABS.length;
+        else if (e.key === 'ArrowLeft') n = (i - 1 + TABS.length) % TABS.length;
+        if (n !== null) { e.preventDefault(); state.tab = TABS[n]; renderTabs(); qa('[data-tab]')[n].focus(); }
+      });
+    });
+    renderTabs();
+
+    /* ---------- task actions ---------- */
+    on(q('.rmk-timeline'), 'click', function (e) {
+      var redo = e.target.closest('[data-redo]'), keep = e.target.closest('[data-keep]');
+      var r = parseRoute();
+      if (redo) { var s = state.scenes[+redo.getAttribute('data-redo')]; if (s.redo > 0) s.redo -= 1; renderTask(r.id); }
+      else if (keep) { var k = state.scenes[+keep.getAttribute('data-keep')]; k.state = 'pass'; k.kept = true; renderTask(r.id); }
+    });
+    on(q('.rmk-approve'), 'click', function () {
+      q('.rmk-task-msg').textContent = 'Preview only: nothing was released.';
+    });
+
+    /* ---------- starters modal ---------- */
+    on(q('.rmk-grid'), 'click', function (e) {
+      var use = e.target.closest('[data-use]');
+      if (use) { go('remake'); return; }
+      var open = e.target.closest('[data-open]');
+      if (open) openModal(+open.getAttribute('data-open'), open);
+    });
+
+    function openModal(i, opener) {
+      var s = data.starters[i], slide = 0;
+      overlay.hidden = false;
+      overlay.innerHTML =
+        '<div class="rmk-modal" role="dialog" aria-modal="true" aria-labelledby="' + uid + '-mt">' +
+        '<button type="button" class="rmk-icon-btn rmk-modal-x" aria-label="Close preview">✕</button>' +
+        '<div class="rmk-slides"><div class="rmk-slide" data-i="0" role="group" aria-roledescription="slide"><span>Slide 1</span></div>' +
+          '<div class="rmk-arrows"><button type="button" class="rmk-icon-btn rmk-prev" aria-label="Previous slide">←</button>' +
+          '<div class="rmk-dots">' + [0, 1, 2].map(function (d) { return '<button type="button" class="rmk-dotbtn" data-dot="' + d + '" aria-label="Go to slide ' + (d + 1) + '"></button>'; }).join('') + '</div>' +
+          '<span class="rmk-ind" role="status" aria-live="polite">1 / 3</span>' +
+          '<button type="button" class="rmk-icon-btn rmk-next" aria-label="Next slide">→</button></div></div>' +
+        '<div class="rmk-info"><h2 id="' + uid + '-mt">' + esc(s[0]) + '</h2>' +
+          '<div class="rmk-author-row"><span class="rmk-author"><span>' + esc(s[2]) + '</span><span class="rmk-star" aria-hidden="true">★</span><span>' + s[3] + ' stars</span></span>' +
+          '<button type="button" class="rmk-icon-btn rmk-fav" aria-pressed="false" aria-label="Favourite this starter">☆</button></div>' +
+          '<div class="rmk-about">' +
+            [['About', s[1]], ['Use cases', 'Short social clips, product teasers, quick explainers.'], ['How to use', 'Pick the starter, add your link or idea, check the scenes.'], ['Output', 'An editable remake with ' + s[4].split(' / ')[0] + ' scenes, ready to review.']].map(function (r) {
+              return '<div class="rmk-about-row"><h3>' + r[0] + '</h3><p>' + esc(r[1]) + '</p></div>';
+            }).join('') + '</div>' +
+          '<div class="rmk-modal-actions"><button type="button" class="rmk-btn rmk-copy">Copy starter content</button>' +
+          '<button type="button" class="rmk-btn rmk-primary rmk-use-starter">Use starter</button></div>' +
+          '<p class="rmk-status rmk-modal-msg" role="status" aria-live="polite"></p></div></div>';
+      var dlg = q('.rmk-modal', overlay);
+      var favBtn = q('.rmk-fav', overlay);
+      function paint() {
+        var sl = q('.rmk-slide', overlay);
+        sl.setAttribute('data-i', slide); sl.innerHTML = '<span>Slide ' + (slide + 1) + '</span>';
+        q('.rmk-ind', overlay).textContent = (slide + 1) + ' / 3';
+        qa('[data-dot]', overlay).forEach(function (d) { d.setAttribute('aria-current', String(+d.getAttribute('data-dot') === slide)); });
+      }
+      function setFav() {
+        var f = !!state.favs[i];
+        favBtn.setAttribute('aria-pressed', String(f)); favBtn.textContent = f ? '★' : '☆';
+      }
+      paint(); setFav();
+      function close() {
+        overlay.removeEventListener('keydown', onKey, true);
+        overlay.hidden = true; overlay.innerHTML = ''; modal = null;
+        if (opener && document.contains(opener)) opener.focus();
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); }
+        else if (e.key === 'Tab') {
+          var f = qa(FOCUSABLE, dlg).filter(function (el) { return el.offsetParent !== null; });
+          if (!f.length) return;
+          var first = f[0], last = f[f.length - 1];
+          if (!dlg.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+          else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      }
+      overlay.addEventListener('keydown', onKey, true);
+      modal = { close: close };
+      q('.rmk-modal-x', overlay).onclick = close;
+      overlay.onclick = function (e) { if (e.target === overlay) close(); };
+      q('.rmk-prev', overlay).onclick = function () { slide = (slide + 2) % 3; paint(); };
+      q('.rmk-next', overlay).onclick = function () { slide = (slide + 1) % 3; paint(); };
+      qa('[data-dot]', overlay).forEach(function (d) { d.onclick = function () { slide = +d.getAttribute('data-dot'); paint(); }; });
+      favBtn.onclick = function () { state.favs[i] = !state.favs[i]; setFav(); };
+      q('.rmk-use-starter', overlay).onclick = function () { opener = null; close(); go('remake'); q('.rmk-link').focus(); };
+      q('.rmk-copy', overlay).onclick = function () {
+        var msg = q('.rmk-modal-msg', overlay), text = s[0] + ' - ' + s[1];
+        var ok = function () { msg.textContent = 'Copied.'; }, bad = function () { msg.textContent = 'Copy is not available here.'; };
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, bad); else bad();
+        } catch (err) { bad(); }
+      };
+      q('.rmk-modal-x', overlay).focus();
+    }
+
+    /* ---------- start ---------- */
+    if (!location.hash) { try { history.replaceState(null, '', '#/remake'); } catch (e) { location.hash = '#/remake'; } }
+    route();
+
+    return {
+      destroy: function () {
+        if (modal) modal.close();
+        cleanups.forEach(function (fn) { fn(); });
+        cleanups = [];
+        container.innerHTML = '';
+      }
+    };
+  }
+
+  return { mount: mount, sample: SAMPLE };
+});
