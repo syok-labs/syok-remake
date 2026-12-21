@@ -82,3 +82,73 @@ test('route table covers every platform the core can return', () => {
     assert.ok(ROUTES[k], k);
   }
 });
+
+const { checkLink, saveScraperKey } = require('../src/linkreader.js');
+const fakeApi = (services, log) => async (path, opts) => {
+  if (log) log.push([path, opts && opts.method, opts && opts.body]);
+  if (path === '/v1/effects/keys') return Array.isArray(services) ? services : { services };
+  throw new Error('unexpected ' + path);
+};
+
+test('checkLink: bad link is refused without asking the keys route', async () => {
+  const log = [];
+  const p = await checkLink('nope', fakeApi([], log));
+  assert.strictEqual(p.ok, false);
+  assert.strictEqual(log.length, 0);
+});
+
+test('checkLink: TikTok with Apify not connected cannot run, with it connected can', async () => {
+  const off = await checkLink('https://www.tiktok.com/@a/video/1', fakeApi([{ provider: 'apify', connected: false }]));
+  assert.strictEqual(off.canRun, false);
+  assert.deepStrictEqual(off.keys, { scraper: false });
+  const on = await checkLink('https://www.tiktok.com/@a/video/1', fakeApi({}, null) && fakeApi([{ provider: 'apify', connected: true }]));
+  assert.strictEqual(on.canRun, true);
+  assert.deepStrictEqual(on.keys, { scraper: true });
+});
+
+test('checkLink: keys list may be an array or {services}; other providers do not count', async () => {
+  const a = await checkLink('https://www.tiktok.com/@a/video/1', fakeApi([{ provider: 'magichour', connected: true }]));
+  assert.strictEqual(a.canRun, false);
+  const b = await checkLink('https://www.tiktok.com/@a/video/1', fakeApi({ services: [{ provider: 'apify', connected: true }] }.services));
+  assert.strictEqual(b.canRun, true);
+  const c = await checkLink('https://www.tiktok.com/@a/video/1', fakeApi([{ provider: 'apify', connected: 'true' }]));
+  assert.strictEqual(c.canRun, false, 'only a real true counts');
+});
+
+test('checkLink: if the keys route fails, say so honestly and fetch nothing', async () => {
+  const p = await checkLink('https://youtu.be/abc', async () => { throw new Error('offline'); });
+  assert.strictEqual(p.ok, false);
+  assert.ok(/Could not check your connected keys/.test(p.reason));
+  assert.ok(/nothing was charged/i.test(p.reason));
+});
+
+test('saveScraperKey: too short or empty is refused before any call', async () => {
+  const log = [];
+  for (const t of ['', '   ', 'short', undefined, null, 5, 'x'.repeat(301)]) {
+    const r = await saveScraperKey(fakeApi([], log), t);
+    assert.strictEqual(r.ok, false);
+  }
+  assert.strictEqual(log.length, 0);
+});
+
+test('saveScraperKey: sends the trimmed token to the apify slot and reports ok', async () => {
+  const log = [];
+  const r = await saveScraperKey(fakeApiPut(log), '  apify_api_abcdef123  ');
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(log[0][0], '/v1/effects/keys/apify');
+  assert.strictEqual(log[0][1], 'PUT');
+  assert.deepStrictEqual(JSON.parse(log[0][2]), { apiKey: 'apify_api_abcdef123' });
+});
+function fakeApiPut(log) { return async (path, opts) => { log.push([path, opts.method, opts.body]); return { ok: true }; }; }
+
+test('saveScraperKey: a rejected token gives the router message, never the token itself', async () => {
+  const secret = 'apify_api_SECRETSECRET';
+  const r = await saveScraperKey(async () => { throw new Error("Apify didn't accept that token."); }, secret);
+  assert.strictEqual(r.ok, false);
+  assert.ok(/didn't accept/.test(r.error));
+  assert.ok(!r.error.includes(secret));
+  const r2 = await saveScraperKey(async () => { throw new Error('boom ' + secret); }, secret);
+  assert.strictEqual(r2.ok, false);
+  assert.ok(!r2.error.includes(secret), 'the token is removed even if a message echoes it');
+  assert.ok(r2.error.length <= 200);
+});

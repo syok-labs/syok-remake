@@ -226,6 +226,93 @@ function findChromium() {
     assert.strictEqual(await page.locator('.rmk-app').count(), 0);
   });
 
+  /* ---- with a (fake) app api: link check, Apify token form ---- */
+  const errors2 = [];
+  const page2 = await ctx.newPage();
+  page2.on('console', (m) => { if (m.type() === 'error') errors2.push('console: ' + m.text()); });
+  page2.on('pageerror', (e) => errors2.push('pageerror: ' + e.message));
+  await page2.goto(url);
+  await page2.waitForSelector('.rmk-app');
+  await page2.evaluate(() => {
+    window.rmkHandle.destroy();
+    window.__calls = [];
+    window.__apify = false;
+    window.__reject = false;
+    const api = async (path, opts) => {
+      window.__calls.push([path, opts && opts.method, opts && opts.body]);
+      if (path === '/v1/effects/keys') return { services: [{ provider: 'magichour', connected: true }, { provider: 'apify', connected: window.__apify }] };
+      if (path === '/v1/effects/keys/apify') {
+        if (window.__reject) throw new Error("Apify didn't accept that token.");
+        window.__apify = true; return { ok: true };
+      }
+      throw new Error('unexpected ' + path);
+    };
+    window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api });
+  });
+  const status2 = () => page2.locator('[data-panel="remake"] .rmk-status').innerText();
+  const press = async (u) => {
+    await page2.locator('.rmk-link').fill(u);
+    await page2.getByRole('button', { name: 'Check the link' }).click();
+    await page2.waitForFunction(() => !/Checking/.test(document.querySelector('[data-panel="remake"] .rmk-status').textContent));
+  };
+
+  await step('app mode: TikTok link without an Apify token asks for the token, fetches nothing', async () => {
+    await press('https://www.tiktok.com/@a/video/1');
+    assert.ok(/needs your own Apify key/.test(await status2()), await status2());
+    assert.ok(await page2.locator('.rmk-keyform').isVisible());
+    assert.strictEqual(await page2.locator('.rmk-keyinput').getAttribute('type'), 'password');
+    const calls = await page2.evaluate(() => window.__calls);
+    assert.ok(calls.every((c) => c[0] === '/v1/effects/keys' && !c[1]), JSON.stringify(calls));
+  });
+
+  await step('app mode: the token box fits a phone screen', async () => {
+    await page2.setViewportSize({ width: 390, height: 800 });
+    const ok = await page2.evaluate(() => { const f = document.querySelector('.rmk-keyform'); return f.scrollWidth <= f.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1; });
+    assert.ok(ok);
+    await page2.setViewportSize({ width: 1280, height: 800 });
+  });
+
+  await step('app mode: YouTube link works with no token, no form, honest "not built yet"', async () => {
+    await press('https://youtu.be/jNQXAC9IVRw?si=x');
+    const t = await status2();
+    assert.ok(/Link understood \(youtube\)/.test(t), t);
+    assert.ok(/not built yet/.test(t) && /nothing was fetched/.test(t), t);
+    assert.ok(!(await page2.locator('.rmk-keyform').isVisible()));
+  });
+
+  await step('app mode: a bad link is refused with the reason', async () => {
+    await press('nope');
+    assert.ok(/does not look like a full web link/.test(await status2()));
+    assert.ok(!(await page2.locator('.rmk-keyform').isVisible()));
+  });
+
+  await step('app mode: a rejected token shows the message and keeps the form', async () => {
+    await press('https://www.tiktok.com/@a/video/1');
+    await page2.evaluate(() => { window.__reject = true; });
+    await page2.locator('.rmk-keyinput').fill('apify_api_SECRETSECRET');
+    await page2.getByRole('button', { name: 'Save token' }).click();
+    await page2.waitForFunction(() => /didn't accept/.test(document.querySelector('[data-panel="remake"] .rmk-status').textContent));
+    assert.ok(await page2.locator('.rmk-keyform').isVisible());
+    assert.ok(!(await status2()).includes('SECRETSECRET'));
+  });
+
+  await step('app mode: a good token is sent once, cleared, hides the form, and the link then works', async () => {
+    await page2.evaluate(() => { window.__reject = false; });
+    await page2.locator('.rmk-keyinput').fill('apify_api_goodtoken123');
+    await page2.getByRole('button', { name: 'Save token' }).click();
+    await page2.waitForFunction(() => /Apify token connected/.test(document.querySelector('[data-panel="remake"] .rmk-status').textContent));
+    assert.ok(!(await page2.locator('.rmk-keyform').isVisible()));
+    assert.strictEqual(await page2.locator('.rmk-keyinput').inputValue(), '');
+    const puts = (await page2.evaluate(() => window.__calls)).filter((c) => c[1] === 'PUT' && /goodtoken123/.test(c[2] || ''));
+    assert.strictEqual(puts.length, 1);
+    await page2.getByRole('button', { name: 'Check the link' }).click();
+    await page2.waitForFunction(() => /Link understood \(tiktok\)/.test(document.querySelector('[data-panel="remake"] .rmk-status').textContent));
+  });
+
+  await step('app mode: no console errors', async () => {
+    assert.deepStrictEqual(errors2, []);
+  });
+
   await browser.close();
   console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
 })().catch((e) => { console.error(e); process.exit(1); });

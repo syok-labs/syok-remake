@@ -1,5 +1,6 @@
 /* Syok Remake UI. UMD module: window.SyokRemakeUI.mount(containerEl, deps) -> { destroy() }.
-   deps = { api, apiRaw } and may be undefined (preview). This file makes no network calls.
+   deps = { api, apiRaw, reader } and may be undefined (preview). This file makes no network calls itself:
+   the link check and key save go through deps.api via SyokRemakeLinkReader, and only when deps.api is given.
    All sample data below is fake. Pair it with remake.css (every class there starts with rmk-). */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -137,6 +138,13 @@
               '<div class="rmk-row" role="group" aria-label="Length"><span class="rmk-label">Length</span>' +
                 ['auto', '15s', '30s'].map(function (a) { return '<button type="button" class="rmk-chip" data-length="' + a + '" aria-pressed="false">' + a + '</button>'; }).join('') + '</div>' +
               '<div class="rmk-row"><button type="button" class="rmk-btn rmk-primary rmk-check" disabled>Check the link</button></div>' +
+              '<form class="rmk-keyform" hidden aria-label="Connect your Apify token">' +
+                '<label class="rmk-label" for="' + uid + '-apify">Your Apify token</label>' +
+                '<input class="rmk-input rmk-keyinput" id="' + uid + '-apify" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Apify token">' +
+                '<div class="rmk-row"><button type="submit" class="rmk-btn rmk-primary rmk-keysave">Save token</button>' +
+                '<a class="rmk-keylink" href="https://console.apify.com/account/integrations" target="_blank" rel="noopener noreferrer">Where do I find it?</a></div>' +
+                '<p class="rmk-note rmk-keynote">Your own Apify account pays for each read (the free plan includes about $5 a month). Set a usage limit in Apify first. Syok checks the token with a free call and stores it encrypted.</p>' +
+              '</form>' +
             '</div>' +
             '<div class="rmk-modes" role="group" aria-label="Mode">' +
               ['Remake a video', 'Create from an idea', 'Swap the character'].map(function (m, i) { return '<button type="button" class="rmk-chip" data-mode="' + i + '" aria-pressed="' + (i === 0) + '">' + m + '</button>'; }).join('') + '</div>' +
@@ -291,8 +299,50 @@
       });
     });
     on(q('.rmk-character'), 'click', function () { statusEl.textContent = 'Character picker: not available in preview.'; });
+    var reader = deps.reader || (typeof window !== 'undefined' && window.SyokRemakeLinkReader) || null;
+    var keyForm = q('.rmk-keyform');
+    var keyInput = q('.rmk-keyinput');
+    var checkSeq = 0;
+    var PART_NAMES = { caption: 'caption', frames: 'frames', video: 'video file' };
+    function describePlan(plan) {
+      var parts = ['caption', 'frames', 'video'].filter(function (k) { return plan.gets[k] && plan.gets[k] !== 'needs_key'; }).map(function (k) { return PART_NAMES[k]; });
+      return 'Link understood (' + plan.platform + '). Can be read: ' + (parts.join(', ') || 'nothing yet') + '.' +
+        (plan.note ? ' ' + plan.note : '') + ' Reading it is the next step and is not built yet: nothing was fetched or charged.';
+    }
+    on(link, 'input', function () { checkSeq++; keyForm.hidden = true; });
     on(check, 'click', function () {
-      statusEl.textContent = 'Preview only: nothing was sent. Aspect ' + state.aspect + ', length ' + state.length + '.';
+      if (!deps.api || !reader) {
+        statusEl.textContent = 'Preview only: nothing was sent. Aspect ' + state.aspect + ', length ' + state.length + '.';
+        return;
+      }
+      var my = ++checkSeq;
+      check.disabled = true;
+      statusEl.textContent = 'Checking the link and your connected keys…';
+      reader.checkLink(link.value, deps.api).then(function (plan) {
+        if (my !== checkSeq) return; // the link changed meanwhile
+        check.disabled = link.value.trim() === '';
+        if (!plan.ok) { keyForm.hidden = true; statusEl.textContent = plan.reason; return; }
+        keyForm.hidden = plan.canRun || !(plan.missing && plan.missing.length);
+        statusEl.textContent = plan.canRun ? describePlan(plan) : plan.note;
+        if (!keyForm.hidden) keyInput.focus();
+      });
+    });
+    on(keyForm, 'submit', function (ev) {
+      ev.preventDefault();
+      if (!deps.api || !reader) return;
+      var btn = q('.rmk-keysave');
+      btn.disabled = true;
+      statusEl.textContent = 'Checking your Apify token…';
+      reader.saveScraperKey(deps.api, keyInput.value).then(function (r) {
+        btn.disabled = false;
+        if (r.ok) {
+          keyInput.value = '';
+          keyForm.hidden = true;
+          statusEl.textContent = 'Apify token connected. Press Check the link again.';
+        } else {
+          statusEl.textContent = r.error;
+        }
+      });
     });
 
     /* ---------- assets tabs ---------- */
