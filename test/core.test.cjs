@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const core = require('../src/core.js');
 
 const {
-  parsePostLink, planScenes, framePlan, CHECKLIST, gradeScene, MAX_REDOS,
+  parsePostLink, planScenes, maxSceneSecFor, framePlan, CHECKLIST, gradeScene, MAX_REDOS,
   newSceneState, recordCheck, canRedo, useRedo, needsSideBySide, keepAnyway,
   canApprove, canPasteAudio, sceneCostCount
 } = core;
@@ -448,4 +448,26 @@ test('source has no network, secrets or dependencies', () => {
   const path = require('node:path');
   const code = fs.readFileSync(path.join(__dirname, '..', 'src', 'core.js'), 'utf8');
   assert.ok(!/require\(|fetch\(|XMLHttpRequest|process\.env/.test(code));
+});
+
+/* ---------- provider-aware scene length ---------- */
+test('maxSceneSecFor: wan is 5, unknown providers use the default 8', () => {
+  assert.strictEqual(maxSceneSecFor('wan'), 5);
+  assert.strictEqual(maxSceneSecFor('somethingelse'), 8);
+  assert.strictEqual(maxSceneSecFor(undefined), 8);
+  assert.strictEqual(maxSceneSecFor('toString'), 8);
+});
+test('planScenes with maxSceneSec 5 splits a 12s scene into three parts of 4s', () => {
+  const s = planScenes(12, [], { maxSceneSec: 5 });
+  assert.deepStrictEqual(s.map(x => x.end - x.start), [4, 4, 4]);
+  assert.ok(s.every(x => x.end - x.start <= 5));
+});
+test('planScenes with maxSceneSec 5 leaves a 5s scene whole and keeps the 8s default otherwise', () => {
+  assert.strictEqual(planScenes(5, [], { maxSceneSec: 5 }).length, 1);
+  assert.strictEqual(planScenes(12, []).length, 2);
+});
+test('planScenes rejects a bad maxSceneSec', () => {
+  for (const v of [0, 0.5, 31, NaN, '5', Infinity]) {
+    assert.throws(() => planScenes(10, [], { maxSceneSec: v }), /maxSceneSec/);
+  }
 });
