@@ -153,6 +153,7 @@
               '<button type="button" class="rmk-btn rmk-getframes">Get reference frames</button>' +
               '<p class="rmk-note">Opens the video page in your own cloud browser and takes a few pictures of it. It uses a few of your free cloud-browser minutes. The video file and its sound are not downloaded.</p>' +
               '<div class="rmk-strip" aria-label="Reference frames"></div>' +
+              '<p class="rmk-plan"></p>' +
             '</div>' +
           '</section>' +
           /* 2 starters */
@@ -310,6 +311,8 @@
     var checkSeq = 0;
     var refs = q('.rmk-refs');
     var strip = q('.rmk-strip');
+    var planEl = q('.rmk-plan');
+    var pipe = deps.pipeline || (typeof window !== 'undefined' && window.SyokRemakePipeline) || null;
     var getFrames = q('.rmk-getframes');
     var PART_NAMES = { caption: 'caption', frames: 'frames', video: 'video file' };
     function describePlan(plan) {
@@ -317,7 +320,7 @@
       return 'Link understood (' + plan.platform + '). Can be read: ' + (parts.join(', ') || 'nothing yet') + '.' +
         (plan.note ? ' ' + plan.note : '') + ' Reading it is the next step and is not built yet: nothing was fetched or charged.';
     }
-    on(link, 'input', function () { checkSeq++; keyForm.hidden = true; refs.hidden = true; strip.textContent = ''; });
+    on(link, 'input', function () { checkSeq++; keyForm.hidden = true; refs.hidden = true; strip.textContent = ''; planEl.textContent = ''; });
     on(check, 'click', function () {
       if (!deps.api || !reader) {
         statusEl.textContent = 'Preview only: nothing was sent. Aspect ' + state.aspect + ', length ' + state.length + '.';
@@ -353,13 +356,14 @@
       reader.readFrames(link.value, deps.api, 4).then(function (r) {
         getFrames.disabled = false;
         if (my !== checkSeq) return;
-        strip.textContent = '';
+        strip.textContent = ''; planEl.textContent = '';
         if (!r.ok) { statusEl.textContent = r.error; return; }
         r.frames.forEach(function (f) {
           var img = document.createElement('img');
           img.src = f.src; img.alt = 'Frame at ' + f.atSeconds + ' seconds'; img.className = 'rmk-frame';
           strip.appendChild(img);
         });
+        if (pipe && r.scenes && r.scenes.length) planEl.textContent = 'Clip plan: ' + pipe.describePlan(pipe.planClips(r.scenes, r.frames, {})).text;
         statusEl.textContent = r.frames.length + ' reference frames taken from the video (' + Math.round(r.durationSeconds) + ' s long)' +
           (r.sceneCount ? ', which would be ' + r.sceneCount + ' scenes of up to 5 s' : '') + '. The remake itself is not built yet. Nothing was charged.';
       });
