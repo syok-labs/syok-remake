@@ -325,6 +325,15 @@
         keyForm.hidden = plan.canRun || !(plan.missing && plan.missing.length);
         statusEl.textContent = plan.canRun ? describePlan(plan) : plan.note;
         if (!keyForm.hidden) keyInput.focus();
+        if (plan.canRun && plan.platform === 'youtube' && reader.readYouTube) {
+          statusEl.textContent = 'Reading the YouTube video details (free)…';
+          reader.readYouTube(link.value, deps.api).then(function (r) {
+            if (my !== checkSeq) return;
+            statusEl.textContent = r.ok
+              ? 'YouTube video: “' + r.title + '” by ' + r.author + '. Frames and sound are the next step and are not built yet. Nothing was charged.'
+              : r.error;
+          });
+        }
       });
     });
     on(keyForm, 'submit', function (ev) {

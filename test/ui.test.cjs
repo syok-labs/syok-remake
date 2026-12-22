@@ -245,6 +245,10 @@ function findChromium() {
         if (window.__reject) throw new Error("Apify didn't accept that token.");
         window.__apify = true; return { ok: true };
       }
+      if (path === '/v1/effects/remake/read') {
+        if (window.__ytFail) throw new Error('YouTube says this video is private, removed or not embeddable. Nothing was charged.');
+        return { ok: true, platform: 'youtube', title: 'Me at the zoo', author: 'jawed' };
+      }
       throw new Error('unexpected ' + path);
     };
     window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api });
@@ -253,7 +257,7 @@ function findChromium() {
   const press = async (u) => {
     await page2.locator('.rmk-link').fill(u);
     await page2.getByRole('button', { name: 'Check the link' }).click();
-    await page2.waitForFunction(() => !/Checking/.test(document.querySelector('[data-panel="remake"] .rmk-status').textContent));
+    await page2.waitForFunction(() => !/Checking|Reading the YouTube/.test(document.querySelector('[data-panel="remake"] .rmk-status').textContent));
   };
 
   await step('app mode: TikTok link without an Apify token asks for the token, fetches nothing', async () => {
@@ -272,12 +276,24 @@ function findChromium() {
     await page2.setViewportSize({ width: 1280, height: 800 });
   });
 
-  await step('app mode: YouTube link works with no token, no form, honest "not built yet"', async () => {
+  await step('app mode: YouTube link works with no token, shows title and channel, honest "not built yet"', async () => {
     await press('https://youtu.be/jNQXAC9IVRw?si=x');
     const t = await status2();
-    assert.ok(/Link understood \(youtube\)/.test(t), t);
-    assert.ok(/not built yet/.test(t) && /nothing was fetched/.test(t), t);
+    assert.ok(/Me at the zoo/.test(t) && /jawed/.test(t), t);
+    assert.ok(/not built yet/.test(t) && /Nothing was charged/.test(t), t);
     assert.ok(!(await page2.locator('.rmk-keyform').isVisible()));
+    const calls = await page2.evaluate(() => window.__calls);
+    const rd = calls.filter((c) => c[0] === '/v1/effects/remake/read');
+    assert.strictEqual(rd.length, 1);
+    assert.strictEqual(rd[0][1], 'POST');
+    assert.ok(!/si=x/.test(rd[0][2]), 'tracking params are stripped: ' + rd[0][2]);
+  });
+
+  await step('app mode: a YouTube read failure shows the reason and nothing breaks', async () => {
+    await page2.evaluate(() => { window.__ytFail = true; });
+    await press('https://youtu.be/jNQXAC9IVRw');
+    assert.ok(/private, removed or not embeddable/.test(await status2()), await status2());
+    await page2.evaluate(() => { window.__ytFail = false; });
   });
 
   await step('app mode: a bad link is refused with the reason', async () => {
