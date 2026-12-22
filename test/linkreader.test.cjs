@@ -83,7 +83,7 @@ test('route table covers every platform the core can return', () => {
   }
 });
 
-const { checkLink, saveScraperKey } = require('../src/linkreader.js');
+const { checkLink, saveScraperKey, readYouTube } = require('../src/linkreader.js');
 const fakeApi = (services, log) => async (path, opts) => {
   if (log) log.push([path, opts && opts.method, opts && opts.body]);
   if (path === '/v1/effects/keys') return Array.isArray(services) ? services : { services };
@@ -151,4 +151,26 @@ test('saveScraperKey: a rejected token gives the router message, never the token
   assert.strictEqual(r2.ok, false);
   assert.ok(!r2.error.includes(secret), 'the token is removed even if a message echoes it');
   assert.ok(r2.error.length <= 200);
+});
+
+test('readYouTube: posts the canonical link only, returns title and channel', async () => {
+  const log = [];
+  const api = async (path, opts) => { log.push([path, opts.method, opts.body]); return { ok: true, title: 'T', author: 'A', thumbnail: 'x' }; };
+  const r = await readYouTube('https://youtu.be/jNQXAC9IVRw?si=zzz', api);
+  assert.deepStrictEqual(r, { ok: true, title: 'T', author: 'A' });
+  assert.strictEqual(log.length, 1);
+  assert.strictEqual(log[0][0], '/v1/effects/remake/read');
+  assert.ok(!log[0][2].includes('zzz'));
+});
+
+test('readYouTube: other platforms and bad links make no call', async () => {
+  let n = 0;
+  const api = async () => { n++; return {}; };
+  for (const l of ['https://www.tiktok.com/@a/video/1', 'nope', 'http://localhost/watch?v=jNQXAC9IVRw']) assert.strictEqual((await readYouTube(l, api)).ok, false);
+  assert.strictEqual(n, 0);
+});
+
+test('readYouTube: a failing route or odd answer gives a plain message', async () => {
+  assert.strictEqual((await readYouTube('https://youtu.be/jNQXAC9IVRw', async () => { throw new Error('boom'); })).error, 'boom');
+  assert.strictEqual((await readYouTube('https://youtu.be/jNQXAC9IVRw', async () => ({ nope: 1 }))).ok, false);
 });

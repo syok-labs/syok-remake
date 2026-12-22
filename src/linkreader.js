@@ -123,5 +123,19 @@
     });
   }
 
-  return { readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys };
+  // Free read of a YouTube link (title + channel through the router; no key, nothing charged). Other platforms: refused here, no call.
+  function readYouTube(link, api) {
+    var plan = readPlan(link, {});
+    if (!plan.ok || plan.platform !== 'youtube') return Promise.resolve({ ok: false, error: 'Only YouTube links can be read for free right now.' });
+    return Promise.resolve().then(function () {
+      return api('/v1/effects/remake/read', { method: 'POST', body: JSON.stringify({ link: plan.canonicalUrl }) });
+    }).then(function (r) {
+      if (!r || r.ok !== true) return { ok: false, error: 'YouTube did not give a usable answer. Nothing was charged.' };
+      return { ok: true, title: String(r.title || '').slice(0, 300), author: String(r.author || '').slice(0, 120) };
+    }, function (e) {
+      return { ok: false, error: (msgOf(e) || 'Could not read the video.').slice(0, 200) };
+    });
+  }
+
+  return { readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys, readYouTube: readYouTube };
 });
