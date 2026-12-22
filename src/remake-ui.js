@@ -145,14 +145,7 @@
                 '<a class="rmk-keylink" href="https://console.apify.com/account/integrations" target="_blank" rel="noopener noreferrer">Where do I find it?</a></div>' +
                 '<p class="rmk-note rmk-keynote">Your own Apify account pays for each read (the free plan includes about $5 a month). Set a usage limit in Apify first. Syok checks the token with a free call and stores it encrypted.</p>' +
               '</form>' +
-              '<form class="rmk-hsform" aria-label="Connect your Hindsight key (optional)">' +
-                '<label class="rmk-label" for="' + uid + '-hindsight">Hindsight memory key (optional)</label>' +
-                '<input class="rmk-input rmk-hsinput" id="' + uid + '-hindsight" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Hindsight key">' +
-                '<div class="rmk-row"><button type="submit" class="rmk-btn rmk-primary rmk-hssave">Save Hindsight key</button>' +
-                '<a class="rmk-keylink" href="https://ui.hindsight.ai" target="_blank" rel="noopener noreferrer">Where do I find it?</a></div>' +
-                '<p class="rmk-note rmk-keynote">You can skip this. It lets Remake keep long-term memory in your own Hindsight account. Syok checks the key with Hindsight and keeps it, encrypted, on your own router. Saving it spends nothing.</p>' +
-                '<p class="rmk-note rmk-hsstatus" role="status" aria-live="polite"></p>' +
-              '</form>' +
+              '<p class="rmk-note rmk-keybooknote">Keys for link reading (Apify) and memory (Hindsight) are kept in your Key book (Settings).</p>' +
             '</div>' +
             '<div class="rmk-modes" role="group" aria-label="Mode">' +
               ['Remake a video', 'Create from an idea', 'Swap the character'].map(function (m, i) { return '<button type="button" class="rmk-chip" data-mode="' + i + '" aria-pressed="' + (i === 0) + '">' + m + '</button>'; }).join('') + '</div>' +
@@ -316,10 +309,6 @@
     var reader = deps.reader || (typeof window !== 'undefined' && window.SyokRemakeLinkReader) || null;
     var keyForm = q('.rmk-keyform');
     var keyInput = q('.rmk-keyinput');
-    var hsForm = q('.rmk-hsform');
-    var hsInput = q('.rmk-hsinput');
-    var hsStatus = q('.rmk-hsstatus');
-    var hindsight = deps.hindsight || (typeof window !== 'undefined' && window.SyokRemakeHindsight) || null;
     var checkSeq = 0;
     var refs = q('.rmk-refs');
     var strip = q('.rmk-strip');
@@ -395,23 +384,6 @@
           statusEl.textContent = 'Apify token connected. Press Check the link again.';
         } else {
           statusEl.textContent = r.error;
-        }
-      });
-    });
-
-    on(hsForm, 'submit', function (ev) {
-      ev.preventDefault();
-      if (!deps.api || !hindsight) { hsStatus.textContent = 'Saving keys works only inside the Syok app.'; return; }
-      var btn = q('.rmk-hssave');
-      btn.disabled = true;
-      hsStatus.textContent = 'Checking your Hindsight key…';
-      hindsight.saveHindsightKey(deps.api, hsInput.value).then(function (r) {
-        btn.disabled = false;
-        if (r.ok) {
-          hsInput.value = '';
-          hsStatus.textContent = 'Hindsight key connected. Nothing was charged.';
-        } else {
-          hsStatus.textContent = r.error;
         }
       });
     });
