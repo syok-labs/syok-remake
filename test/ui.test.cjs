@@ -280,11 +280,11 @@ function findChromium() {
     await page2.setViewportSize({ width: 1280, height: 800 });
   });
 
-  await step('app mode: YouTube link works with no token, shows title and channel, honest "not built yet"', async () => {
+  await step('app mode: YouTube link works with no token, shows title and channel, says how to get frames and that sound is not read', async () => {
     await press('https://youtu.be/jNQXAC9IVRw?si=x');
     const t = await status2();
     assert.ok(/Me at the zoo/.test(t) && /jawed/.test(t), t);
-    assert.ok(/not built yet/.test(t) && /Nothing was charged/.test(t), t);
+    assert.ok(/Get reference frames/.test(t) && /sound is not read/.test(t) && /Nothing was charged/.test(t), t);
     assert.ok(!(await page2.locator('.rmk-keyform').isVisible()));
     const calls = await page2.evaluate(() => window.__calls);
     const rd = calls.filter((c) => c[0] === '/v1/effects/remake/read');
