@@ -245,10 +245,6 @@ function findChromium() {
         if (window.__reject) throw new Error("Apify didn't accept that token.");
         window.__apify = true; return { ok: true };
       }
-      if (path === '/v1/effects/keys/hindsight') {
-        if (window.__hsReject) throw new Error('Hindsight did not accept that key ' + JSON.parse(opts.body).apiKey);
-        return { ok: true, masked: 'hs…' };
-      }
       if (path === '/v1/effects/remake/read') {
         if (window.__ytFail) throw new Error('YouTube says this video is private, removed or not embeddable. Nothing was charged.');
         return { ok: true, platform: 'youtube', title: 'Me at the zoo', author: 'jawed' };
@@ -359,34 +355,10 @@ function findChromium() {
     await page2.waitForFunction(() => /Link understood \(tiktok\)/.test(document.querySelector('[data-panel="remake"] .rmk-status').textContent));
   });
 
-  await step('app mode: Hindsight key box exists, is a password field and says it is optional', async () => {
-    assert.ok(await page2.locator('.rmk-hsform').isVisible());
-    assert.strictEqual(await page2.locator('.rmk-hsinput').getAttribute('type'), 'password');
-    const t = await page2.locator('.rmk-hsform').innerText();
-    assert.ok(/optional/i.test(t) && /own router/.test(t) && /spends nothing/.test(t), t);
-  });
-
-  await step('app mode: a rejected Hindsight key shows an error without the key and stays in the box', async () => {
-    await page2.evaluate(() => { window.__hsReject = true; });
-    await page2.locator('.rmk-hsinput').fill('hs_live_SECRETSECRET123');
-    await page2.getByRole('button', { name: 'Save Hindsight key' }).click();
-    await page2.waitForFunction(() => /did not accept/.test(document.querySelector('.rmk-hsstatus').textContent));
-    assert.ok(!(await page2.locator('.rmk-hsstatus').innerText()).includes('SECRETSECRET123'));
-    assert.ok(!(await status2()).includes('SECRETSECRET123'));
-  });
-
-  await step('app mode: a good Hindsight key is sent once, the box is cleared and the key is never shown', async () => {
-    await page2.evaluate(() => { window.__hsReject = false; window.__calls.length = 0; });
-    await page2.locator('.rmk-hsinput').fill('hs_live_goodkey123456');
-    await page2.getByRole('button', { name: 'Save Hindsight key' }).click();
-    await page2.waitForFunction(() => /Hindsight key connected/.test(document.querySelector('.rmk-hsstatus').textContent));
-    assert.strictEqual(await page2.locator('.rmk-hsinput').inputValue(), '');
-    assert.ok(!(await page2.locator('.rmk-hsstatus').innerText()).includes('goodkey123456'));
-    assert.ok(!(await status2()).includes('goodkey123456'));
-    const puts = (await page2.evaluate(() => window.__calls)).filter((c) => c[1] === 'PUT' && c[0] === '/v1/effects/keys/hindsight');
-    assert.strictEqual(puts.length, 1);
-    assert.deepStrictEqual(JSON.parse(puts[0][2]), { apiKey: 'hs_live_goodkey123456' });
-    assert.ok(!(await page2.evaluate(() => document.body.innerText)).includes('goodkey123456'));
+  await step('app mode: a note says Apify and Hindsight keys live in the Key book (Settings)', async () => {
+    const t = await page2.locator('.rmk-keybooknote').innerText();
+    assert.strictEqual(t, 'Keys for link reading (Apify) and memory (Hindsight) are kept in your Key book (Settings).');
+    assert.strictEqual(await page2.locator('.rmk-hsform').count(), 0);
   });
 
   await step('app mode: no console errors', async () => {
