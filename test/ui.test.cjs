@@ -253,6 +253,12 @@ function findChromium() {
         if (window.__frFail) throw new Error('The cloud browser is not set up on this Worker yet.');
         return { ok: true, durationSeconds: 14, frames: [{ atSeconds: 3, jpegBase64: 'QUJD' }, { atSeconds: 6, jpegBase64: 'REVG' }, { atSeconds: 9, jpegBase64: 'R0hJ' }] };
       }
+      if (path === '/v1/effects/remake/memory') {
+        if (window.__memFail) throw new Error('Connect your Hindsight key in the Key book first.');
+        const b = JSON.parse(opts.body);
+        if (b.action === 'recall') return { ok: true, results: Array.from({ length: 7 }, (_, i) => ({ text: 'Remembered note ' + (i + 1), type: 'world', context: '' })) };
+        if (b.action === 'retain') return { ok: true, items: 1, tokens: 3000, estCostUsd: 0.03 };
+      }
       throw new Error('unexpected ' + path);
     };
     window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api });
@@ -309,6 +315,57 @@ function findChromium() {
     assert.strictEqual(calls.length, 1);
   });
 
+  const memCalls = () => page2.evaluate(() => window.__calls.filter((c) => c[0] === '/v1/effects/remake/memory').map((c) => JSON.parse(c[2])));
+
+  await step('memory: the block is hidden before a plan exists and nothing runs by itself', async () => {
+    await press('https://youtu.be/jNQXAC9IVRw');
+    assert.ok(!(await page2.locator('.rmk-memory').isVisible()));
+    assert.strictEqual((await memCalls()).length, 0);
+  });
+
+  await step('memory: after a plan the block appears with its two buttons, still no calls', async () => {
+    await page2.locator('.rmk-getframes').click();
+    await page2.waitForFunction(() => document.querySelectorAll('.rmk-frame').length === 3);
+    assert.ok(await page2.locator('.rmk-memory').isVisible());
+    assert.ok(/Memory \(Hindsight\)/.test(await page2.locator('.rmk-memory').innerText()));
+    assert.ok(await page2.getByRole('button', { name: 'Show what Remake remembers' }).isVisible());
+    assert.ok(await page2.getByRole('button', { name: 'Remember this plan' }).isVisible());
+    assert.ok(!(await page2.getByRole('button', { name: /Yes, store it/ }).isVisible()));
+    assert.strictEqual((await memCalls()).length, 0);
+  });
+
+  await step('memory: "Show what Remake remembers" lists at most 5 notes using the video title', async () => {
+    await page2.getByRole('button', { name: 'Show what Remake remembers' }).click();
+    await page2.waitForFunction(() => document.querySelectorAll('.rmk-memnotes li').length > 0);
+    assert.strictEqual(await page2.locator('.rmk-memnotes li').count(), 5);
+    assert.ok(/Remembered note 1/.test(await page2.locator('.rmk-memnotes').innerText()));
+    const c = await memCalls();
+    assert.strictEqual(c.length, 1);
+    assert.deepStrictEqual(c[0], { action: 'recall', query: 'Me at the zoo' });
+  });
+
+  await step('memory: "Remember this plan" shows the cost first and makes no call until the second click', async () => {
+    await page2.getByRole('button', { name: 'Remember this plan' }).click();
+    assert.ok(/about \$0\.03/.test(await page2.locator('.rmk-memstatus').innerText()));
+    assert.ok(await page2.getByRole('button', { name: 'Yes, store it (about $0.03)' }).isVisible());
+    assert.strictEqual((await memCalls()).filter((b) => b.action === 'retain').length, 0);
+    await page2.getByRole('button', { name: 'Yes, store it (about $0.03)' }).click();
+    await page2.waitForFunction(() => /Stored/.test(document.querySelector('.rmk-memstatus').textContent));
+    const r = (await memCalls()).filter((b) => b.action === 'retain');
+    assert.strictEqual(r.length, 1);
+    assert.ok(/Me at the zoo/.test(r[0].text) && /3 scenes/.test(r[0].text), r[0].text);
+    assert.ok(!(await page2.getByRole('button', { name: /Yes, store it/ }).isVisible()));
+  });
+
+  await step('memory: not connected shows the Key book message and nothing was charged', async () => {
+    await page2.evaluate(() => { window.__memFail = true; });
+    await page2.getByRole('button', { name: 'Show what Remake remembers' }).click();
+    await page2.waitForFunction(() => /Key book/.test(document.querySelector('.rmk-memstatus').textContent));
+    const t = await page2.locator('.rmk-memstatus').innerText();
+    assert.ok(/Connect your Hindsight key in the Key book first\./.test(t) && /Nothing was charged/.test(t), t);
+    await page2.evaluate(() => { window.__memFail = false; });
+  });
+
   await step('app mode: a frames failure shows the reason; changing the link hides the strip', async () => {
     await page2.evaluate(() => { window.__frFail = true; });
     await page2.locator('.rmk-getframes').click();
@@ -317,6 +374,7 @@ function findChromium() {
     await page2.locator('.rmk-link').fill('https://youtu.be/other123456');
     assert.ok(!(await page2.locator('.rmk-refs').isVisible()));
     assert.strictEqual(await page2.locator('.rmk-frame').count(), 0);
+    assert.ok(!(await page2.locator('.rmk-memory').isVisible()), 'memory block hides when the link changes');
   });
 
   await step('app mode: a YouTube read failure shows the reason and nothing breaks', async () => {

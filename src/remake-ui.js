@@ -155,6 +155,14 @@
               '<p class="rmk-note">Opens the video page in your own cloud browser and takes a few pictures of it. It uses a few of your free cloud-browser minutes. The video file and its sound are not downloaded.</p>' +
               '<div class="rmk-strip" aria-label="Reference frames"></div>' +
               '<p class="rmk-plan"></p>' +
+              '<div class="rmk-memory" hidden>' +
+                '<h2 class="rmk-label">Memory (Hindsight)</h2>' +
+                '<p class="rmk-note rmk-memstatus" role="status" aria-live="polite">Optional. Uses your own Hindsight key from the Key book. Nothing runs until you press a button.</p>' +
+                '<div class="rmk-row"><button type="button" class="rmk-btn rmk-memshow">Show what Remake remembers</button>' +
+                '<button type="button" class="rmk-btn rmk-memremember">Remember this plan</button></div>' +
+                '<div class="rmk-row rmk-memconfirm" hidden><button type="button" class="rmk-btn rmk-primary rmk-memyes">Yes, store it (about $0.03)</button></div>' +
+                '<ul class="rmk-list rmk-memnotes" aria-label="Remembered notes"></ul>' +
+              '</div>' +
             '</div>' +
           '</section>' +
           /* 2 starters */
@@ -315,13 +323,25 @@
     var planEl = q('.rmk-plan');
     var pipe = deps.pipeline || (typeof window !== 'undefined' && window.SyokRemakePipeline) || null;
     var getFrames = q('.rmk-getframes');
+    var mem = deps.memory || (typeof window !== 'undefined' && window.SyokRemakeMemory) || null;
+    var memBox = q('.rmk-memory');
+    var memStatus = q('.rmk-memstatus');
+    var memNotes = q('.rmk-memnotes');
+    var memConfirm = q('.rmk-memconfirm');
+    var lastPlan = null;
+    var lastTitle = '';
+    var memBusy = false;
+    function resetMemory() {
+      lastPlan = null; memBox.hidden = true; memConfirm.hidden = true; memNotes.textContent = '';
+      memStatus.textContent = 'Optional. Uses your own Hindsight key from the Key book. Nothing runs until you press a button.';
+    }
     var PART_NAMES = { caption: 'caption', frames: 'frames', video: 'video file' };
     function describePlan(plan) {
       var parts = ['caption', 'frames', 'video'].filter(function (k) { return plan.gets[k] && plan.gets[k] !== 'needs_key'; }).map(function (k) { return PART_NAMES[k]; });
       return 'Link understood (' + plan.platform + '). Can be read: ' + (parts.join(', ') || 'nothing yet') + '.' +
         (plan.note ? ' ' + plan.note : '') + ' Reading it is the next step and is not built yet: nothing was fetched or charged.';
     }
-    on(link, 'input', function () { checkSeq++; keyForm.hidden = true; refs.hidden = true; strip.textContent = ''; planEl.textContent = ''; });
+    on(link, 'input', function () { checkSeq++; keyForm.hidden = true; refs.hidden = true; strip.textContent = ''; planEl.textContent = ''; lastTitle = ''; resetMemory(); });
     on(check, 'click', function () {
       if (!deps.api || !reader) {
         statusEl.textContent = 'Preview only: nothing was sent. Aspect ' + state.aspect + ', length ' + state.length + '.';
@@ -341,6 +361,7 @@
           statusEl.textContent = 'Reading the YouTube video details (free)…';
           reader.readYouTube(link.value, deps.api).then(function (r) {
             if (my !== checkSeq) return;
+            lastTitle = r.ok ? r.title : '';
             statusEl.textContent = r.ok
               ? 'YouTube video: “' + r.title + '” by ' + r.author + '. Press “Get reference frames” below for pictures from the video (its sound is not read). Nothing was charged.'
               : r.error;
@@ -357,7 +378,7 @@
       reader.readFrames(link.value, deps.api, 4).then(function (r) {
         getFrames.disabled = false;
         if (my !== checkSeq) return;
-        strip.textContent = ''; planEl.textContent = '';
+        strip.textContent = ''; planEl.textContent = ''; resetMemory();
         if (!r.ok) { statusEl.textContent = r.error; return; }
         r.frames.forEach(function (f) {
           var img = document.createElement('img');
@@ -366,8 +387,47 @@
         });
         if (pipe && r.scenes && r.scenes.length) planEl.textContent = 'Clip plan: ' + pipe.describePlan(pipe.planClips(r.scenes, r.frames, {})).text;
         if (pipe && r.scenes && r.scenes.length) planEl.textContent += ' After each clip: the character swap (Model A; not available in the US, EU, UK or South Korea), then an AI check on 4 points with up to 2 redos, then your Approve.';
+        if (mem && r.scenes && r.scenes.length) {
+          lastPlan = { title: lastTitle, link: link.value, scenes: r.scenes, durationSeconds: r.durationSeconds };
+          memBox.hidden = false;
+        }
         statusEl.textContent = r.frames.length + ' reference frames taken from the video (' + Math.round(r.durationSeconds) + ' s long)' +
           (r.sceneCount ? ', which would be ' + r.sceneCount + ' scenes of up to 5 s' : '') + '. The remake itself is not built yet. Nothing was charged.';
+      });
+    });
+    function memFail(r) {
+      memStatus.textContent = /Key book/.test(r.error || '') ? 'Memory is not connected. ' + r.error + ' Nothing was charged.' : r.error;
+    }
+    on(q('.rmk-memshow'), 'click', function () {
+      if (!deps.api || !mem || memBusy) return;
+      memBusy = true; memConfirm.hidden = true; memNotes.textContent = '';
+      memStatus.textContent = 'Looking in your Hindsight notes… (a read costs a tiny fraction of a cent)';
+      mem.recallNotes(deps.api, (lastPlan && lastPlan.title) || 'previous remakes').then(function (r) {
+        memBusy = false;
+        if (!r.ok) { memFail(r); return; }
+        if (!r.notes.length) { memStatus.textContent = 'Nothing remembered yet.'; return; }
+        memStatus.textContent = 'Remake remembers ' + r.notes.length + ' note' + (r.notes.length === 1 ? '' : 's') + ':';
+        r.notes.forEach(function (n) {
+          var li = document.createElement('li'); li.className = 'rmk-li';
+          var sp = document.createElement('span'); sp.className = 'rmk-li-t'; sp.textContent = n.text;
+          li.appendChild(sp); memNotes.appendChild(li);
+        });
+      });
+    });
+    on(q('.rmk-memremember'), 'click', function () {
+      if (!mem || !lastPlan) return;
+      var r = mem.planRetainText(lastPlan);
+      memStatus.textContent = 'This stores a short note about this plan (' + r.length + ' characters) in your own Hindsight memory. It costs about $0.03 from your Hindsight credit. Press the button below to go ahead.';
+      memConfirm.hidden = false;
+    });
+    on(q('.rmk-memyes'), 'click', function () {
+      if (!deps.api || !mem || !lastPlan || memBusy) return;
+      memBusy = true; memConfirm.hidden = true;
+      memStatus.textContent = 'Storing the note…';
+      mem.retainNote(deps.api, mem.planRetainText(lastPlan), 'Syok Remake plan', true).then(function (r) {
+        memBusy = false;
+        if (!r.ok) { memFail(r); return; }
+        memStatus.textContent = 'Stored. About $' + (r.estCostUsd || 0.03).toFixed(2) + ' was used from your Hindsight credit.';
       });
     });
     on(keyForm, 'submit', function (ev) {
