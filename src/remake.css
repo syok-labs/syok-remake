@@ -271,7 +271,7 @@
   .rmk-side { transition: none; }
 }
 
-.rmk-keyform { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rmk-line, rgba(127,127,127,.25)); }
+.rmk-keyform, .rmk-hsform { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rmk-line, rgba(127,127,127,.25)); }
 .rmk-keyform[hidden] { display: none; }
 .rmk-keylink { font-size: 13px; align-self: center; }
 .rmk-keynote { margin: 0; font-size: 12.5px; }
