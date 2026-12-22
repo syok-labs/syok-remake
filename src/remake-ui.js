@@ -149,6 +149,11 @@
             '<div class="rmk-modes" role="group" aria-label="Mode">' +
               ['Remake a video', 'Create from an idea', 'Swap the character'].map(function (m, i) { return '<button type="button" class="rmk-chip" data-mode="' + i + '" aria-pressed="' + (i === 0) + '">' + m + '</button>'; }).join('') + '</div>' +
             '<p class="rmk-status" role="status" aria-live="polite"></p>' +
+            '<div class="rmk-refs" hidden>' +
+              '<button type="button" class="rmk-btn rmk-getframes">Get reference frames</button>' +
+              '<p class="rmk-note">Opens the video page in your own cloud browser and takes a few pictures of it. It uses a few of your free cloud-browser minutes. The video file and its sound are not downloaded.</p>' +
+              '<div class="rmk-strip" aria-label="Reference frames"></div>' +
+            '</div>' +
           '</section>' +
           /* 2 starters */
           '<section class="rmk-panel" data-panel="starters" aria-labelledby="' + uid + '-h-starters" hidden>' +
@@ -303,13 +308,16 @@
     var keyForm = q('.rmk-keyform');
     var keyInput = q('.rmk-keyinput');
     var checkSeq = 0;
+    var refs = q('.rmk-refs');
+    var strip = q('.rmk-strip');
+    var getFrames = q('.rmk-getframes');
     var PART_NAMES = { caption: 'caption', frames: 'frames', video: 'video file' };
     function describePlan(plan) {
       var parts = ['caption', 'frames', 'video'].filter(function (k) { return plan.gets[k] && plan.gets[k] !== 'needs_key'; }).map(function (k) { return PART_NAMES[k]; });
       return 'Link understood (' + plan.platform + '). Can be read: ' + (parts.join(', ') || 'nothing yet') + '.' +
         (plan.note ? ' ' + plan.note : '') + ' Reading it is the next step and is not built yet: nothing was fetched or charged.';
     }
-    on(link, 'input', function () { checkSeq++; keyForm.hidden = true; });
+    on(link, 'input', function () { checkSeq++; keyForm.hidden = true; refs.hidden = true; strip.textContent = ''; });
     on(check, 'click', function () {
       if (!deps.api || !reader) {
         statusEl.textContent = 'Preview only: nothing was sent. Aspect ' + state.aspect + ', length ' + state.length + '.';
@@ -332,8 +340,28 @@
             statusEl.textContent = r.ok
               ? 'YouTube video: “' + r.title + '” by ' + r.author + '. Frames and sound are the next step and are not built yet. Nothing was charged.'
               : r.error;
+            refs.hidden = !r.ok;
           });
         }
+      });
+    });
+    on(getFrames, 'click', function () {
+      if (!deps.api || !reader || !reader.readFrames) return;
+      var my = checkSeq;
+      getFrames.disabled = true;
+      statusEl.textContent = 'Taking reference frames in your cloud browser… this can take up to a minute.';
+      reader.readFrames(link.value, deps.api, 4).then(function (r) {
+        getFrames.disabled = false;
+        if (my !== checkSeq) return;
+        strip.textContent = '';
+        if (!r.ok) { statusEl.textContent = r.error; return; }
+        r.frames.forEach(function (f) {
+          var img = document.createElement('img');
+          img.src = f.src; img.alt = 'Frame at ' + f.atSeconds + ' seconds'; img.className = 'rmk-frame';
+          strip.appendChild(img);
+        });
+        statusEl.textContent = r.frames.length + ' reference frames taken from the video (' + Math.round(r.durationSeconds) + ' s long)' +
+          (r.sceneCount ? ', which would be ' + r.sceneCount + ' scenes of up to 5 s' : '') + '. The remake itself is not built yet. Nothing was charged.';
       });
     });
     on(keyForm, 'submit', function (ev) {

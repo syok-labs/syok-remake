@@ -83,7 +83,7 @@ test('route table covers every platform the core can return', () => {
   }
 });
 
-const { checkLink, saveScraperKey, readYouTube } = require('../src/linkreader.js');
+const { checkLink, saveScraperKey, readYouTube, readFrames } = require('../src/linkreader.js');
 const fakeApi = (services, log) => async (path, opts) => {
   if (log) log.push([path, opts && opts.method, opts && opts.body]);
   if (path === '/v1/effects/keys') return Array.isArray(services) ? services : { services };
@@ -173,4 +173,25 @@ test('readYouTube: other platforms and bad links make no call', async () => {
 test('readYouTube: a failing route or odd answer gives a plain message', async () => {
   assert.strictEqual((await readYouTube('https://youtu.be/jNQXAC9IVRw', async () => { throw new Error('boom'); })).error, 'boom');
   assert.strictEqual((await readYouTube('https://youtu.be/jNQXAC9IVRw', async () => ({ nope: 1 }))).ok, false);
+});
+
+test('readFrames: posts the canonical link and count (max 6), keeps only clean base64 frames', async () => {
+  const log = [];
+  const api = async (path, opts) => { log.push([path, JSON.parse(opts.body)]); return { ok: true, durationSeconds: 60, frames: [{ atSeconds: 12, jpegBase64: 'QUJD' }, { atSeconds: 24, jpegBase64: '<script>' }, { atSeconds: 36, jpegBase64: 'REVG' }] }; };
+  const r = await readFrames('https://youtu.be/jNQXAC9IVRw?si=zzz', api, 99);
+  assert.strictEqual(log.length, 1);
+  assert.strictEqual(log[0][0], '/v1/effects/remake/frames');
+  assert.strictEqual(log[0][1].count, 6);
+  assert.ok(!JSON.stringify(log[0][1]).includes('zzz'));
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.frames.length, 2);
+  assert.ok(r.frames.every((f) => f.src.startsWith('data:image/jpeg;base64,')));
+});
+
+test('readFrames: other platforms make no call; failures and empty answers give plain messages', async () => {
+  let n = 0;
+  assert.strictEqual((await readFrames('https://www.tiktok.com/@a/video/1', async () => { n++; })).ok, false);
+  assert.strictEqual(n, 0);
+  assert.strictEqual((await readFrames('https://youtu.be/jNQXAC9IVRw', async () => { throw new Error('The cloud browser is not set up'); })).error, 'The cloud browser is not set up');
+  assert.strictEqual((await readFrames('https://youtu.be/jNQXAC9IVRw', async () => ({ ok: true, frames: [] }))).ok, false);
 });

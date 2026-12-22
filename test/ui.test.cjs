@@ -249,6 +249,10 @@ function findChromium() {
         if (window.__ytFail) throw new Error('YouTube says this video is private, removed or not embeddable. Nothing was charged.');
         return { ok: true, platform: 'youtube', title: 'Me at the zoo', author: 'jawed' };
       }
+      if (path === '/v1/effects/remake/frames') {
+        if (window.__frFail) throw new Error('The cloud browser is not set up on this Worker yet.');
+        return { ok: true, durationSeconds: 14, frames: [{ atSeconds: 3, jpegBase64: 'QUJD' }, { atSeconds: 6, jpegBase64: 'REVG' }, { atSeconds: 9, jpegBase64: 'R0hJ' }] };
+      }
       throw new Error('unexpected ' + path);
     };
     window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api });
@@ -287,6 +291,28 @@ function findChromium() {
     assert.strictEqual(rd.length, 1);
     assert.strictEqual(rd[0][1], 'POST');
     assert.ok(!/si=x/.test(rd[0][2]), 'tracking params are stripped: ' + rd[0][2]);
+  });
+
+  await step('app mode: after a YouTube read the frames button appears; pressing it shows frames and a scene count', async () => {
+    await press('https://youtu.be/jNQXAC9IVRw');
+    assert.ok(await page2.locator('.rmk-getframes').isVisible());
+    assert.strictEqual(await page2.locator('.rmk-frame').count(), 0);
+    await page2.locator('.rmk-getframes').click();
+    await page2.waitForFunction(() => document.querySelectorAll('.rmk-frame').length === 3);
+    const t = await status2();
+    assert.ok(/3 reference frames/.test(t) && /3 scenes of up to 5 s/.test(t) && /Nothing was charged/.test(t), t);
+    const calls = await page2.evaluate(() => window.__calls.filter((c) => c[0] === '/v1/effects/remake/frames'));
+    assert.strictEqual(calls.length, 1);
+  });
+
+  await step('app mode: a frames failure shows the reason; changing the link hides the strip', async () => {
+    await page2.evaluate(() => { window.__frFail = true; });
+    await page2.locator('.rmk-getframes').click();
+    await page2.waitForFunction(() => /not set up/.test(document.querySelector('[data-panel="remake"] .rmk-status').textContent));
+    await page2.evaluate(() => { window.__frFail = false; });
+    await page2.locator('.rmk-link').fill('https://youtu.be/other123456');
+    assert.ok(!(await page2.locator('.rmk-refs').isVisible()));
+    assert.strictEqual(await page2.locator('.rmk-frame').count(), 0);
   });
 
   await step('app mode: a YouTube read failure shows the reason and nothing breaks', async () => {
