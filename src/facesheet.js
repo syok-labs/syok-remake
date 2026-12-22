@@ -9,6 +9,8 @@
   var GENDERS = ['female', 'male'];
   var ETHNICITIES = ['middle_eastern', 'asian', 'white', 'black'];
   var DEFAULT_EXPRESSIONS = ['happy', 'surprise', 'wink_left', 'smile_wide'];
+  // Same list as the model's own (a test compares them), so the page can show the choices before anything is downloaded.
+  var EXPRESSION_LABELS = ['surprise', 'disgust', 'suck', 'compress_face', 'stretch_face', 'happy', 'squint', 'platysma', 'blow', 'funneler', 'smile_wide', 'corners_down', 'pucker', 'wink_left', 'wink_right', 'mouth_left', 'mouth_right', 'lips_roll_in', 'snarl', 'tongue_center'];
   var MAX_EXPRESSIONS = 6;
   var MAX_SEED = 2147483647;
   var NOTE = 'Reference render of a 3D head (GNM). Not a photo. No hair, no skin texture.';
@@ -168,7 +170,7 @@
   }
 
   return {
-    GENDERS: GENDERS, ETHNICITIES: ETHNICITIES, DEFAULT_EXPRESSIONS: DEFAULT_EXPRESSIONS, MAX_EXPRESSIONS: MAX_EXPRESSIONS, NOTE: NOTE, COLORS: COLORS,
+    GENDERS: GENDERS, ETHNICITIES: ETHNICITIES, DEFAULT_EXPRESSIONS: DEFAULT_EXPRESSIONS, EXPRESSION_LABELS: EXPRESSION_LABELS, MAX_EXPRESSIONS: MAX_EXPRESSIONS, NOTE: NOTE, COLORS: COLORS,
     normalise: normalise, expressionSeed: expressionSeed, headVertices: headVertices, vertexAlbedo: vertexAlbedo,
     renderView: renderView, renderSheet: renderSheet, layoutSheet: layoutSheet, fileName: fileName, slug: slug
   };

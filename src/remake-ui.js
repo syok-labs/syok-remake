@@ -130,8 +130,10 @@
             '<div class="rmk-card-box">' +
               '<div class="rmk-field"><label class="rmk-label" for="' + uid + '-link">Post link</label>' +
               '<input class="rmk-input rmk-link" id="' + uid + '-link" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>' +
-              '<div class="rmk-ref-row"><span class="rmk-label">Reference</span><span class="rmk-ref-thumb" aria-hidden="true"></span>' +
-              '<button type="button" class="rmk-btn rmk-sm">Add reference</button></div>' +
+              '<div class="rmk-ref-row"><span class="rmk-label">Reference</span><span class="rmk-ref-thumb rmk-ref-main" aria-hidden="true"></span>' +
+              '<button type="button" class="rmk-btn rmk-sm rmk-addref">Add reference</button>' +
+              '<input class="rmk-refile" type="file" accept="image/*" hidden aria-label="Choose a reference picture"></div>' +
+              '<div class="rmk-face-host"></div>' +
               '<div class="rmk-row"><button type="button" class="rmk-btn rmk-character" aria-haspopup="listbox">Character</button></div>' +
               '<div class="rmk-row" role="group" aria-label="Aspect ratio"><span class="rmk-label">Aspect</span>' +
                 ['9:16', '1:1', '16:9'].map(function (a) { return '<button type="button" class="rmk-chip" data-aspect="' + a + '" aria-pressed="false">' + a + '</button>'; }).join('') + '</div>' +
@@ -314,6 +316,42 @@
       });
     });
     on(q('.rmk-character'), 'click', function () { statusEl.textContent = 'Character picker: not available in preview.'; });
+
+    /* ---------- character reference: ONE entry point (setReference) used by an uploaded picture and by the face sheet ---------- */
+    var reference = null; // {source, primary:{id,name,src}, extras:[...]}; the swap step takes reference.primary.src as its character image
+    var refThumb = q('.rmk-ref-main');
+    function setReference(ref) {
+      reference = ref || null;
+      if (reference && reference.primary) {
+        refThumb.style.backgroundImage = 'url("' + reference.primary.src + '")';
+        refThumb.style.backgroundSize = 'cover';
+        refThumb.setAttribute('role', 'img'); refThumb.removeAttribute('aria-hidden');
+        refThumb.setAttribute('aria-label', 'Character reference: ' + reference.primary.name);
+      } else { refThumb.style.backgroundImage = ''; refThumb.setAttribute('aria-hidden', 'true'); refThumb.removeAttribute('role'); refThumb.removeAttribute('aria-label'); }
+      if (typeof deps.onReference === 'function') deps.onReference(reference);
+    }
+    var refFile = q('.rmk-refile');
+    on(q('.rmk-addref'), 'click', function () { refFile.click(); });
+    on(refFile, 'change', function () {
+      var f = refFile.files && refFile.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { statusEl.textContent = 'That file is not a picture.'; return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        setReference({ source: 'upload', primary: { id: 'upload', name: f.name, src: String(fr.result) }, extras: [] });
+        statusEl.textContent = 'Reference picture set: ' + f.name + '. Nothing was sent or charged.';
+      };
+      fr.onerror = function () { statusEl.textContent = 'That picture could not be read.'; };
+      fr.readAsDataURL(f);
+      refFile.value = '';
+    });
+    var faceUI = null, FaceUI = deps.faceUI || (typeof window !== 'undefined' && window.SyokFaceUI) || null;
+    if (FaceUI && q('.rmk-face-host')) {
+      faceUI = FaceUI.mount(q('.rmk-face-host'), {
+        gnmModule: deps.gnmModule, gnmBase: deps.gnmBase, loadGnm: deps.loadGnm,
+        onUseReference: function (ref) { setReference(ref); }
+      });
+    }
     var reader = deps.reader || (typeof window !== 'undefined' && window.SyokRemakeLinkReader) || null;
     var keyForm = q('.rmk-keyform');
     var keyInput = q('.rmk-keyinput');
@@ -568,7 +606,9 @@
     route();
 
     return {
+      getReference: function () { return reference; },
       destroy: function () {
+        if (faceUI) faceUI.destroy();
         if (modal) modal.close();
         cleanups.forEach(function (fn) { fn(); });
         cleanups = [];

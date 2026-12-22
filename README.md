@@ -11,4 +11,45 @@ The app page is served from syok-ai.com/syok-remake.
 
 Status: work in progress.
 
+## Face reference sheet (GNM)
+
+**What it is.** Keeping one character's face the same from scene to scene is the hard part of a remake. This panel (open it on
+the Remake page, under "Reference") draws a **3D head** from five angles (front, left and right three-quarter, left and right
+profile) and a row of expressions (happy, surprise, wink and smile wide by default; you can pick up to six of the 20 the model
+knows). You choose gender, ethnicity, a random seed (the same seed always gives the same face) and the expressions.
+
+**What you get.** One sheet as a PNG, and every picture as its own PNG. "Use as character reference" puts the **front view** in
+the Reference box (the other views and the sheet go along with it). It only supplies a picture: it does not start a swap or
+any generation, and nothing is charged. "Left" and "right" always mean the subject's own left and right.
+
+**The download.** The 3D data is about **32 MB** (the biggest file is 13.5 MB). It is **not** loaded when the page opens, nor
+when you open the panel; it is fetched, from this site only, the first time you press "Make the sheet". After that it runs in
+your browser (plain Canvas 2D, a small software renderer; no WebGL, no extra libraries, nothing sent anywhere).
+
+**What it does not do.** This is a **3D reference render, not the swapped face and not a photo**. There is no hair, no skin
+texture and no skin colour: the skin is the same neutral grey for every choice (ethnicity changes the face *shape*, not the
+colour). The eyes look straight ahead. It will not make a clip look like the person; it gives you a consistent picture to feed
+the character step and to compare against.
+
+**How accurate is the 3D model?** The data is Google's own GNM Head weights, rounded to be small. Against Google's original
+weights the rounding costs **at most 0.17 mm** (0.0001, 0.067, 0.087 and 0.170 mm in the four test cases, the last one an extreme
+face; measured on 1,371 sample points of the head, not every point). The JavaScript port matches Google's own Python code
+(on the same rounded weights) to **0.0001 mm**. Both are checked by tests (`test/gnm.test.mjs`, 11 tests against numbers made by
+Google's code).
+
+**Licence.** GNM Head is by Google, Apache License 2.0, Copyright 2026 Google LLC. What is here is a derived JavaScript port with
+rounded data. See `NOTICE.md` and `gnm/LICENSE-GNM`. This tool keeps its **own copy** of GNM (`gnm/`) and loads it by relative
+address; it does not fetch GNM from any other site or Syok tool.
+
+**Where things are.** `gnm/` the model and data; `src/facecam.js` camera maths; `src/facerast.js` the rasteriser;
+`src/facesheet.js` sheet logic, layout and file names; `src/face-ui.js` the panel; `tools/` the one-off conversion tools (not run
+by anything).
+
+## Tests
+
+    node --test test/*.test.cjs test/*.test.mjs
+
+This runs every test, including the two browser tests (`test/ui.test.cjs`, `test/face-ui.test.cjs`; they need Chromium and
+`playwright-core`, see `.github/workflows/tests.yml`). The face-sheet tests only use the local files; none uses the network.
+
 Licence: MIT.

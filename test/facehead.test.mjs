@@ -135,3 +135,10 @@ test("the five neutral views are not all the same picture (the head really turns
   const hashes = new Set(sheet.views.slice(0, 5).map((v) => sha(v.rgba)));
   assert.equal(hashes.size, 5);
 });
+
+test("the expression list the page shows before loading is exactly the model's own list, and the gender and ethnicity lists too", () => {
+  assert.deepEqual(Sheet.EXPRESSION_LABELS, head.manifest.samplerLabels.expression);
+  assert.deepEqual(Sheet.GENDERS, head.manifest.samplerLabels.gender);
+  assert.deepEqual(Sheet.ETHNICITIES, head.manifest.samplerLabels.ethnicity);
+  for (const e of Sheet.DEFAULT_EXPRESSIONS) assert.ok(Sheet.EXPRESSION_LABELS.includes(e));
+});
