@@ -14,9 +14,12 @@ jobs:
           node-version: 20
       - name: Core tests
         run: node --test test/core.test.cjs test/linkreader.test.cjs
+      - name: Face sheet tests (camera, rasteriser, GNM port, real head)
+        run: node --test test/facecam.test.cjs test/facerast.test.cjs test/facesheet.test.cjs test/gnm.test.mjs test/facehead.test.mjs
       - name: Browser layout tests
         run: |
           npm init -y >/dev/null
           npm i --no-save playwright-core@1.49.1
           npx playwright-core install --with-deps chromium
           node test/ui.test.cjs
+          node test/face-ui.test.cjs
