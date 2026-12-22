@@ -364,6 +364,7 @@
           strip.appendChild(img);
         });
         if (pipe && r.scenes && r.scenes.length) planEl.textContent = 'Clip plan: ' + pipe.describePlan(pipe.planClips(r.scenes, r.frames, {})).text;
+        if (pipe && r.scenes && r.scenes.length) planEl.textContent += ' After each clip: the character swap (Model A; not available in the US, EU, UK or South Korea), then an AI check on 4 points with up to 2 redos, then your Approve.';
         statusEl.textContent = r.frames.length + ' reference frames taken from the video (' + Math.round(r.durationSeconds) + ' s long)' +
           (r.sceneCount ? ', which would be ' + r.sceneCount + ' scenes of up to 5 s' : '') + '. The remake itself is not built yet. Nothing was charged.';
       });

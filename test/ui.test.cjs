@@ -303,6 +303,7 @@ function findChromium() {
     assert.ok(/3 reference frames/.test(t) && /3 scenes of up to 5 s/.test(t) && /Nothing was charged/.test(t), t);
     const plan = await page2.locator('.rmk-plan').textContent();
     assert.ok(/3 clips of 5 s \(15 s in all\)\. Nothing runs until you confirm/.test(plan), plan);
+    assert.ok(/character swap/.test(plan) && /AI check on 4 points with up to 2 redos/.test(plan) && /your Approve/.test(plan), plan);
     assert.ok(!(await page2.evaluate(() => window.__calls.some((c) => /\/v1\/qwen\//.test(c[0])))), 'no clip route is called');
     const calls = await page2.evaluate(() => window.__calls.filter((c) => c[0] === '/v1/effects/remake/frames'));
     assert.strictEqual(calls.length, 1);
