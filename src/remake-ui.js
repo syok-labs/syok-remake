@@ -149,7 +149,7 @@
                 '<label class="rmk-label" for="' + uid + '-hindsight">Hindsight memory key (optional)</label>' +
                 '<input class="rmk-input rmk-hsinput" id="' + uid + '-hindsight" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Hindsight key">' +
                 '<div class="rmk-row"><button type="submit" class="rmk-btn rmk-primary rmk-hssave">Save Hindsight key</button>' +
-                '<a class="rmk-keylink" href="https://docs.hindsight.vectorize.io/api-keys" target="_blank" rel="noopener noreferrer">Where do I find it?</a></div>' +
+                '<a class="rmk-keylink" href="https://ui.hindsight.ai" target="_blank" rel="noopener noreferrer">Where do I find it?</a></div>' +
                 '<p class="rmk-note rmk-keynote">You can skip this. It lets Remake keep long-term memory in your own Hindsight account. Syok checks the key with Hindsight and keeps it, encrypted, on your own router. Saving it spends nothing.</p>' +
                 '<p class="rmk-note rmk-hsstatus" role="status" aria-live="polite"></p>' +
               '</form>' +
