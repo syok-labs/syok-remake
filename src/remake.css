@@ -280,3 +280,5 @@
 .rmk-refs[hidden] { display: none; }
 .rmk-strip { display: flex; gap: 8px; overflow-x: auto; }
 .rmk-frame { height: 90px; width: auto; border-radius: 8px; flex: 0 0 auto; }
+.rmk-plan { margin: 0; font-size: 13px; opacity: .85; }
+.rmk-plan:empty { display: none; }

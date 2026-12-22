@@ -153,7 +153,7 @@
       var dur = Number(r.durationSeconds);
       var scenes = null;
       try { if (core && dur > 0) scenes = core.planScenes(dur, [], { maxSceneSec: 5 }); } catch (e) { scenes = null; }
-      return { ok: true, durationSeconds: dur, frames: frames, sceneCount: scenes ? scenes.length : null };
+      return { ok: true, durationSeconds: dur, frames: frames, sceneCount: scenes ? scenes.length : null, scenes: scenes || [] };
     }, function (e) {
       return { ok: false, error: (msgOf(e) || 'Could not get frames.').slice(0, 200) };
     });
