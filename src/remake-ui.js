@@ -341,7 +341,7 @@
           reader.readYouTube(link.value, deps.api).then(function (r) {
             if (my !== checkSeq) return;
             statusEl.textContent = r.ok
-              ? 'YouTube video: “' + r.title + '” by ' + r.author + '. Frames and sound are the next step and are not built yet. Nothing was charged.'
+              ? 'YouTube video: “' + r.title + '” by ' + r.author + '. Press “Get reference frames” below for pictures from the video (its sound is not read). Nothing was charged.'
               : r.error;
             refs.hidden = !r.ok;
           });
