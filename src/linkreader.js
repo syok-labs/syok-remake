@@ -137,5 +137,27 @@
     });
   }
 
-  return { readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys, readYouTube: readYouTube };
+  // Reference frames of a YouTube video (the user's own cloud browser; uses a few of their free browser minutes).
+  var B64 = /^[A-Za-z0-9+\/=]+$/;
+  function readFrames(link, api, count) {
+    var plan = readPlan(link, {});
+    if (!plan.ok || plan.platform !== 'youtube') return Promise.resolve({ ok: false, error: 'Only YouTube links can be turned into frames for free right now.' });
+    var n = Math.max(1, Math.min(6, Math.floor(Number(count)) || 4));
+    return Promise.resolve().then(function () {
+      return api('/v1/effects/remake/frames', { method: 'POST', body: JSON.stringify({ link: plan.canonicalUrl, count: n }) });
+    }).then(function (r) {
+      if (!r || r.ok !== true || !Array.isArray(r.frames) || !r.frames.length) return { ok: false, error: 'No frames came back. Nothing was charged.' };
+      var frames = r.frames.filter(function (f) { return f && typeof f.jpegBase64 === 'string' && B64.test(f.jpegBase64) && f.jpegBase64.length < 600000; })
+        .map(function (f) { return { atSeconds: Number(f.atSeconds) || 0, src: 'data:image/jpeg;base64,' + f.jpegBase64 }; });
+      if (!frames.length) return { ok: false, error: 'The frames could not be read. Nothing was charged.' };
+      var dur = Number(r.durationSeconds);
+      var scenes = null;
+      try { if (core && dur > 0) scenes = core.planScenes(dur, [], { maxSceneSec: 5 }); } catch (e) { scenes = null; }
+      return { ok: true, durationSeconds: dur, frames: frames, sceneCount: scenes ? scenes.length : null };
+    }, function (e) {
+      return { ok: false, error: (msgOf(e) || 'Could not get frames.').slice(0, 200) };
+    });
+  }
+
+  return { readFrames: readFrames, readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys, readYouTube: readYouTube };
 });

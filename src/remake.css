@@ -275,3 +275,8 @@
 .rmk-keyform[hidden] { display: none; }
 .rmk-keylink { font-size: 13px; align-self: center; }
 .rmk-keynote { margin: 0; font-size: 12.5px; }
+
+.rmk-refs { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.rmk-refs[hidden] { display: none; }
+.rmk-strip { display: flex; gap: 8px; overflow-x: auto; }
+.rmk-frame { height: 90px; width: auto; border-radius: 8px; flex: 0 0 auto; }
