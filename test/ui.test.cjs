@@ -221,6 +221,19 @@ function findChromium() {
     assert.deepStrictEqual(errors, []);
   });
 
+  await step('final test card (preview): collapsed, button disabled, "Open this on syok-ai.com to run it"', async () => {
+    await page.evaluate(() => { location.hash = '#/remake'; });
+    assert.ok(!(await page.locator('details.rmk-final').evaluate((d) => d.open)));
+    assert.ok(/Final test \(one small paid test\)/.test(await page.locator('.rmk-final > summary').innerText()));
+    await page.locator('.rmk-final > summary').click();
+    assert.ok(await page.locator('.rmk-final-run').isDisabled());
+    assert.strictEqual(await page.locator('.rmk-final-note').innerText(), 'Open this on syok-ai.com to run it');
+    assert.strictEqual(await page.locator('.rmk-final-clip').getAttribute('accept'), 'video/*');
+    assert.strictEqual(await page.locator('.rmk-final-photo').getAttribute('accept'), 'image/*');
+    assert.ok(!(await page.locator('.rmk-final-consent').isChecked()) && !(await page.locator('.rmk-final-wan').isChecked()));
+    assert.ok(/\$0\.40/.test(await page.locator('.rmk-final-cost').innerText()));
+  });
+
   await step('destroy() empties the container', async () => {
     await page.evaluate(() => window.rmkHandle.destroy());
     assert.strictEqual(await page.locator('.rmk-app').count(), 0);
@@ -421,6 +434,88 @@ function findChromium() {
 
   await step('app mode: no console errors', async () => {
     assert.deepStrictEqual(errors2, []);
+  });
+
+  /* ---- final test card with fake api + apiRaw (no network) ---- */
+  const errors3 = [];
+  const page3 = await ctx.newPage();
+  page3.on('console', (m) => { if (m.type() === 'error') errors3.push('console: ' + m.text()); });
+  page3.on('pageerror', (e) => errors3.push('pageerror: ' + e.message));
+  await page3.goto(url);
+  await page3.waitForSelector('.rmk-app');
+  await page3.evaluate(() => {
+    window.rmkHandle.destroy();
+    window.__calls = []; window.__raws = []; window.__t451 = false;
+    const api = async (path, opts) => {
+      window.__calls.push([path, opts && opts.method]);
+      if (/\/status\//.test(path)) return { check: { state: 'ready' }, swap: { state: 'done' } };
+      if (/\/generate\//.test(path)) return { ok: true };
+      if (/\/save\//.test(path)) return { file: { url: 'data:video/mp4;base64,AAAA', name: 'x.mp4' } };
+      throw new Error('unexpected ' + path);
+    };
+    const apiRaw = async (path, opts) => {
+      window.__raws.push([path, opts.headers['Content-Type'], opts.body instanceof Blob]);
+      if (window.__t451) return { ok: false, status: 451, json: async () => ({ error: 'territory' }) };
+      return { ok: true, status: 200, json: async () => ({ job: '0123456789abcdef' }) };
+    };
+    window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api, apiRaw });
+  });
+  await page3.locator('.rmk-final > summary').click();
+  const clipF = { name: 'mine.mp4', mimeType: 'video/mp4', buffer: Buffer.from('vid') };
+  const photoF = { name: 'c.png', mimeType: 'image/png', buffer: Buffer.from('img') };
+
+  await step('final test card (app): button stays disabled until both files AND the consent box', async () => {
+    assert.ok(await page3.locator('.rmk-final-run').isDisabled());
+    await page3.locator('.rmk-final-clip').setInputFiles(clipF);
+    assert.ok(await page3.locator('.rmk-final-run').isDisabled());
+    await page3.locator('.rmk-final-photo').setInputFiles(photoF);
+    assert.ok(await page3.locator('.rmk-final-run').isDisabled());
+    assert.strictEqual(await page3.locator('.rmk-final-note').innerText(), '');
+    assert.strictEqual((await page3.evaluate(() => window.__calls.length + window.__raws.length)), 0);
+    await page3.locator('.rmk-final-consent').check();
+    assert.ok(!(await page3.locator('.rmk-final-run').isDisabled()));
+    assert.strictEqual((await page3.evaluate(() => window.__calls.length + window.__raws.length)), 0, 'nothing runs on its own');
+  });
+
+  await step('final test card (app): the wan tick changes the cost lines ($0.58 with, none without)', async () => {
+    assert.ok(!/\$0\.58/.test(await page3.locator('.rmk-final-cost').innerText()));
+    await page3.locator('.rmk-final-wan').check();
+    assert.ok(/\$0\.18/.test(await page3.locator('.rmk-final-cost').innerText()) && /\$0\.58/.test(await page3.locator('.rmk-final-cost').innerText()));
+    await page3.locator('.rmk-final-wan').uncheck();
+  });
+
+  await step('final test card (app): run sends one multipart upload, polls, and shows the saved video', async () => {
+    await page3.locator('.rmk-final-run').click();
+    await page3.waitForFunction(() => !document.querySelector('.rmk-final-video').hidden);
+    const raws = await page3.evaluate(() => window.__raws);
+    assert.strictEqual(raws.length, 1);
+    assert.strictEqual(raws[0][0], '/v1/effects/modal/h3/swap?model=ref2va');
+    assert.ok(/^multipart\/form-data; boundary=/.test(raws[0][1]) && raws[0][2] === true);
+    assert.ok(/Done/.test(await page3.locator('.rmk-final-steps').innerText()));
+    assert.ok(await page3.locator('.rmk-final-run').isDisabled(), 'cannot be pressed twice');
+    assert.ok(!(await page3.evaluate(() => window.__calls.some((c) => /qwen/.test(c[0])))), 'no Wan call when unticked');
+  });
+
+  await step('final test card (app): territory 451 shows the plain message and stops', async () => {
+    await page3.evaluate(() => { window.__t451 = true; window.__raws = []; window.__calls = []; });
+    await page3.evaluate(() => { window.rmkHandle.destroy(); });
+    await page3.evaluate(() => {
+      const api = async (p) => { window.__calls.push([p]); return {}; };
+      const apiRaw = async (p, o) => { window.__raws.push([p]); return { ok: false, status: 451, json: async () => ({ error: 'territory' }) }; };
+      window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api, apiRaw });
+    });
+    await page3.locator('.rmk-final > summary').click();
+    await page3.locator('.rmk-final-clip').setInputFiles(clipF);
+    await page3.locator('.rmk-final-photo').setInputFiles(photoF);
+    await page3.locator('.rmk-final-consent').check();
+    await page3.locator('.rmk-final-run').click();
+    await page3.waitForFunction(() => /not available where you are/.test(document.querySelector('.rmk-final-err').textContent));
+    assert.strictEqual(await page3.evaluate(() => window.__calls.length), 0);
+    assert.ok(await page3.locator('.rmk-final-video').isHidden());
+  });
+
+  await step('final test card: no console errors', async () => {
+    assert.deepStrictEqual(errors3, []);
   });
 
   await browser.close();
