@@ -53,3 +53,12 @@ This runs every test, including the two browser tests (`test/ui.test.cjs`, `test
 `playwright-core`, see `.github/workflows/tests.yml`). The face-sheet tests only use the local files; none uses the network.
 
 Licence: MIT.
+
+## Final test (one small paid test)
+
+A collapsed card on the Remake page (below the Memory block) lets the owner run ONE small paid test from inside Remake: their own
+short source clip plus one character picture, optionally one 5 s Wan clip first (Alibaba, about $0.18), then one character swap on
+MiniMax H3 "Model A" (their own Modal app, estimated about $0.40, never read from a bill). The card shows the cost in plain English,
+needs a ticked consent box, and the button stays off until both files are chosen; nothing runs by itself, nothing is retried, and the
+first failure (including the 451 territory refusal) stops the run. The upload is a multipart form sent through `apiRaw`, built in
+`src/finaltest.js` the same way the Syok Swap page does it. Tests: `test/finaltest.test.cjs` and the card steps in `test/ui.test.cjs`.

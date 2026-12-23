@@ -299,3 +299,12 @@
 .rmk-face-canvas { display: block; width: 100%; max-width: 1400px; height: auto; border-radius: 10px; margin: 8px 0 12px; background: #f4f3f7; }
 .rmk-face-views { flex-wrap: wrap; }
 .rmk-face-msg { min-height: 20px; color: var(--rmk-muted); font-size: 13px; margin: 8px 0 0; }
+
+.rmk-final { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.rmk-final > summary { cursor: pointer; }
+.rmk-final[open] > * { margin-top: 8px; }
+.rmk-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.rmk-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.rmk-final-video { max-width: 100%; border-radius: 8px; }
+.rmk-final-video[hidden] { display: none; }
+.rmk-final-err:empty { display: none; }

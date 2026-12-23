@@ -166,6 +166,20 @@
                 '<ul class="rmk-list rmk-memnotes" aria-label="Remembered notes"></ul>' +
               '</div>' +
             '</div>' +
+            '<details class="rmk-final">' +
+              '<summary class="rmk-label">Final test (one small paid test)</summary>' +
+              '<p class="rmk-note">Your own short clip and one character picture. Nothing here runs until you tick the box and press the button.</p>' +
+              '<label class="rmk-field">Your source clip<input type="file" class="rmk-final-clip" accept="video/*"></label>' +
+              '<label class="rmk-field">Character picture<input type="file" class="rmk-final-photo" accept="image/*"></label>' +
+              '<label class="rmk-check"><input type="checkbox" class="rmk-final-wan"> Also make one 5 s Wan 720P clip first (about $0.18)</label>' +
+              '<ul class="rmk-list rmk-final-cost" aria-label="What this costs"></ul>' +
+              '<label class="rmk-check"><input type="checkbox" class="rmk-final-consent"> I understand this spends my own Alibaba and Modal credits. About $0.58, I will be stopped at $0.70.</label>' +
+              '<div class="rmk-row"><button type="button" class="rmk-btn rmk-primary rmk-final-run" disabled>Run the final test</button></div>' +
+              '<p class="rmk-note rmk-final-note" role="status" aria-live="polite"></p>' +
+              '<ul class="rmk-list rmk-final-steps" aria-label="Progress"></ul>' +
+              '<p class="rmk-note rmk-final-err" role="alert"></p>' +
+              '<video class="rmk-final-video" controls playsinline hidden></video>' +
+            '</details>' +
           '</section>' +
           /* 2 starters */
           '<section class="rmk-panel" data-panel="starters" aria-labelledby="' + uid + '-h-starters" hidden>' +
@@ -467,6 +481,43 @@
         if (!r.ok) { memFail(r); return; }
         memStatus.textContent = 'Stored. About $' + (r.estCostUsd || 0.03).toFixed(2) + ' was used from your Hindsight credit.';
       });
+    });
+    /* ---------- final test card: nothing runs until the button is pressed with both files and the consent box ---------- */
+    var FT = deps.finalTest || (typeof window !== 'undefined' && window.SyokRemakeFinalTest) || null;
+    var finalReady = !!(deps.api && deps.apiRaw && FT);
+    var fClip = q('.rmk-final-clip'), fPhoto = q('.rmk-final-photo'), fWan = q('.rmk-final-wan'), fConsent = q('.rmk-final-consent');
+    var fRun = q('.rmk-final-run'), fNote = q('.rmk-final-note'), fSteps = q('.rmk-final-steps'), fErr = q('.rmk-final-err');
+    var fVideo = q('.rmk-final-video'), fCost = q('.rmk-final-cost'), fBusy = false, fDone = false;
+    function finalCost() {
+      fCost.innerHTML = '';
+      if (!FT) return;
+      FT.describeCost({ wanResolution: '720P', wanSeconds: 5, includeWan: fWan.checked }).lines.forEach(function (t) {
+        var li = document.createElement('li'); li.className = 'rmk-li';
+        var sp = document.createElement('span'); sp.className = 'rmk-li-t'; sp.textContent = t;
+        li.appendChild(sp); fCost.appendChild(li);
+      });
+    }
+    function finalButton() {
+      fRun.disabled = !(finalReady && !fBusy && !fDone && fClip.files && fClip.files[0] && fPhoto.files && fPhoto.files[0] && fConsent.checked);
+      fNote.textContent = finalReady ? '' : 'Open this on syok-ai.com to run it';
+    }
+    [fClip, fPhoto, fConsent].forEach(function (el) { on(el, 'change', finalButton); });
+    on(fWan, 'change', function () { finalCost(); });
+    finalCost(); finalButton();
+    on(fRun, 'click', function () {
+      if (!finalReady || fBusy || fDone || !fConsent.checked || !fClip.files[0] || !fPhoto.files[0]) return;
+      fBusy = true; fErr.textContent = ''; fSteps.innerHTML = ''; fVideo.hidden = true; finalButton();
+      FT.runFinalTest({ api: deps.api, apiRaw: deps.apiRaw, pipeline: pipe, swap: deps.swap || (typeof window !== 'undefined' && window.SyokRemakeSwap) || null },
+        { clip: fClip.files[0], photo: fPhoto.files[0] },
+        { confirmed: true, includeWan: fWan.checked, wanResolution: '720P', onStage: function (s) {
+          var li = document.createElement('li'); li.className = 'rmk-li';
+          var sp = document.createElement('span'); sp.className = 'rmk-li-t'; sp.textContent = s.text; li.appendChild(sp); fSteps.appendChild(li);
+        } }).then(function (r) {
+        fBusy = false;
+        if (r.ok) { fDone = true; fVideo.src = r.savedUrl; fVideo.hidden = false; }
+        else fErr.textContent = r.error + ' Nothing more was started. Nothing was retried.';
+        finalButton();
+      }, function (e) { fBusy = false; fErr.textContent = String((e && e.message) || e); finalButton(); });
     });
     on(keyForm, 'submit', function (ev) {
       ev.preventDefault();
