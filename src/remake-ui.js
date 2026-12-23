@@ -430,6 +430,7 @@
     var planEl = q('.rmk-plan');
     var pipe = deps.pipeline || (typeof window !== 'undefined' && window.SyokRemakePipeline) || null;
     var getFrames = q('.rmk-getframes');
+    var tasksMod = deps.tasks || (typeof window !== 'undefined' && window.SyokRemakeTasks) || null;
     var mem = deps.memory || (typeof window !== 'undefined' && window.SyokRemakeMemory) || null;
     var memBox = q('.rmk-memory');
     var memStatus = q('.rmk-memstatus');
@@ -494,6 +495,9 @@
         });
         if (pipe && r.scenes && r.scenes.length) planEl.textContent = 'Clip plan: ' + pipe.describePlan(pipe.planClips(r.scenes, r.frames, {})).text;
         if (pipe && r.scenes && r.scenes.length) planEl.textContent += ' After each clip: the character swap (Model A; not available in the US, EU, UK or South Korea), then an AI check on 4 points with up to 2 redos, then your Approve.';
+        if (tasksMod && r.scenes && r.scenes.length && r.durationSeconds > 0) {
+          planEl.textContent += ' ' + tasksMod.describeLength(tasksMod.lengthCheck({ durationSec: r.durationSeconds, scenes: r.scenes }), r.scenes.length);
+        }
         if (mem && r.scenes && r.scenes.length) {
           lastPlan = { title: lastTitle, link: link.value, scenes: r.scenes, durationSeconds: r.durationSeconds };
           memBox.hidden = false;
