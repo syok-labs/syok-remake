@@ -241,6 +241,13 @@
     var q = function (sel, r) { return (r || app).querySelector(sel); };
     var qa = function (sel, r) { return Array.prototype.slice.call((r || app).querySelectorAll(sel)); };
     var overlay = q('.rmk-overlay');
+    /* Workspace layout (Popost-style tool page, syok-ai.com/syok-remake/workspace/): one slim bar, a big heading and one big prompt card.
+       Only a look: the same elements, handlers and rules as the app layout. The app keeps its own layout (deps.layout is not set there). */
+    if (deps.layout === 'workspace') {
+      app.classList.add('rmk-ws', 'rmk-light', 'rmk-collapsed');
+      var wsH = q('.rmk-h1'); if (wsH) wsH.textContent = 'Let\u2019s remake a post you like';
+      var wsB = q('.rmk-check'); if (wsB) wsB.setAttribute('aria-label', 'Check the link');
+    }
     var link = q('.rmk-link');
     var check = q('.rmk-check');
     var statusEl = q('[data-panel="remake"] .rmk-status');

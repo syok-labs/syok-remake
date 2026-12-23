@@ -738,6 +738,25 @@ function findChromium() {
     assert.ok(await page5.locator('.rmk-final-run').isDisabled());
   });
 
+  await step('workspace layout (deps.layout "workspace"): one slim bar, heading, one big prompt card; the app layout is unchanged without it; nothing is called', async () => {
+    await page5.evaluate(() => {
+      window.rmkHandle.destroy();
+      window.__calls = [];
+      window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { layout: 'workspace' });
+    });
+    assert.ok(await page5.locator('.rmk-app.rmk-ws').count() === 1);
+    assert.ok(await page5.locator('.rmk-bar-nav').isHidden() && await page5.locator('.rmk-bar-right').isHidden(), 'the landing links are not in the workspace bar');
+    assert.ok(await page5.locator('.rmk-collage').isHidden() && await page5.locator('.rmk-side').isHidden(), 'no collage, sidebar closed');
+    assert.match(await page5.locator('.rmk-h1').first().innerText(), /remake a post you like/i);
+    assert.strictEqual(await page5.locator('.rmk-herobar .rmk-check').getAttribute('aria-label'), 'Check the link');
+    const card = await page5.locator('.rmk-herobar').boundingBox();
+    assert.ok(card.height >= 200, 'prompt card is big: ' + card.height);
+    assert.deepStrictEqual(await page5.evaluate(() => window.__calls), []);
+    await page5.evaluate(() => { window.rmkHandle.destroy(); window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), {}); });
+    assert.strictEqual(await page5.locator('.rmk-app.rmk-ws').count(), 0, 'without the option the layout is the app one');
+    assert.ok(await page5.locator('.rmk-bar-nav').isVisible());
+  });
+
   await browser.close();
   console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
 })().catch((e) => { console.error(e); process.exit(1); });

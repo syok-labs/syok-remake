@@ -354,3 +354,23 @@
   .rmk-herobar .rmk-input { padding: 6px 8px; }
   .rmk-tilt { width: 96px; } .rmk-tilt-img { height: 90px; }
 }
+
+/* ---- Workspace layout (deps.layout === "workspace"): Popost-style tool page. A look only. ---- */
+.rmk-app.rmk-ws { --rmk-bg: #ffffff; background: #fff; color: #14102b; min-height: 100vh; }
+.rmk-ws .rmk-bar { border-bottom: 1px solid #eee; }
+.rmk-ws .rmk-bar-nav, .rmk-ws .rmk-bar-right { display: none; }
+.rmk-ws .rmk-main { padding: 40px clamp(16px, 4vw, 48px) 48px; }
+.rmk-ws .rmk-hero { background: transparent; border: 0; box-shadow: none; padding: 24px 0 8px; }
+.rmk-ws .rmk-collage, .rmk-ws .rmk-kicker, .rmk-ws .rmk-sub { display: none; }
+.rmk-ws .rmk-hero-in { max-width: 820px; }
+.rmk-ws .rmk-h1 { color: #14102b; font-size: clamp(32px, 6vw, 56px); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 28px; }
+.rmk-ws .rmk-plats { display: inline-flex; gap: 4px; padding: 6px; margin: 0 auto 20px; list-style: none; border-radius: 999px; background: #f1f1f3; }
+.rmk-ws .rmk-plats li { padding: 8px 18px; border-radius: 999px; color: #5b5575; font-weight: 600; background: transparent; border: 0; }
+.rmk-ws .rmk-plats li:first-child { background: #fff; color: #14102b; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.rmk-ws .rmk-herobar { position: relative; display: flex; flex-direction: column; align-items: stretch; max-width: 820px; min-height: 220px; padding: 22px 22px 78px; border-radius: 28px; background: #f4f4f6; }
+.rmk-ws .rmk-herobar .rmk-input { flex: 1 1 auto; font-size: 18px; padding: 4px 0 90px; }
+.rmk-ws .rmk-herobar .rmk-check { position: absolute; right: 18px; bottom: 18px; width: 52px; min-height: 52px; height: 52px; padding: 0; font-size: 0; border-radius: 50%; }
+.rmk-ws .rmk-herobar .rmk-check::after { content: "\27A4"; font-size: 22px; line-height: 52px; }
+.rmk-ws .rmk-herobar .rmk-check:disabled { background: #e4dff5; color: #504a6b; }
+.rmk-ws .rmk-modeline { color: #5b5575; text-align: center; }
+@media (max-width: 480px) { .rmk-ws .rmk-herobar { flex-direction: column; border-radius: 24px; padding: 18px 18px 76px; } .rmk-ws .rmk-plats li { padding: 8px 12px; } }
