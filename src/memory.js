@@ -13,7 +13,7 @@
   var MAX_NOTE = 1500;      // our own limit (the router allows 4000)
   var MAX_CONTEXT = 200;
   var MAX_QUERY = 500;
-  var CONFIRM_TEXT = 'Confirm to store this note (about $0.03 from your Hindsight credit).';
+  var CONFIRM_TEXT = 'Confirm to store this note (under 1 cent from your Hindsight credit).';
 
   function msgOf(e) {
     var m = e && e.message ? String(e.message) : '';

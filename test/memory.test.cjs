@@ -68,7 +68,7 @@ test('retainNote refuses unless confirmed === true and makes ZERO api calls', as
   const f = fake(() => ({ ok: true }));
   for (const c of [undefined, false, 'true', 1, null, {}]) {
     const r = await retainNote(f.api, 'note', 'ctx', c);
-    assert.deepStrictEqual(r, { ok: false, needsConfirm: true, estCostUsd: 0.03, error: 'Confirm to store this note (about $0.03 from your Hindsight credit).' });
+    assert.deepStrictEqual(r, { ok: false, needsConfirm: true, estCostUsd: 0.03, error: 'Confirm to store this note (under 1 cent from your Hindsight credit).' });
   }
   assert.strictEqual(f.calls.length, 0);
 });

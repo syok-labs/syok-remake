@@ -366,10 +366,10 @@ function findChromium() {
 
   await step('memory: "Remember this plan" shows the cost first and makes no call until the second click', async () => {
     await page2.getByRole('button', { name: 'Remember this plan' }).click();
-    assert.ok(/about \$0\.03/.test(await page2.locator('.rmk-memstatus').innerText()));
-    assert.ok(await page2.getByRole('button', { name: 'Yes, store it (about $0.03)' }).isVisible());
+    assert.ok(/under 1 cent/.test(await page2.locator('.rmk-memstatus').innerText()));
+    assert.ok(await page2.getByRole('button', { name: 'Yes, store it (under 1 cent)' }).isVisible());
     assert.strictEqual((await memCalls()).filter((b) => b.action === 'retain').length, 0);
-    await page2.getByRole('button', { name: 'Yes, store it (about $0.03)' }).click();
+    await page2.getByRole('button', { name: 'Yes, store it (under 1 cent)' }).click();
     await page2.waitForFunction(() => /Stored/.test(document.querySelector('.rmk-memstatus').textContent));
     const r = (await memCalls()).filter((b) => b.action === 'retain');
     assert.strictEqual(r.length, 1);
@@ -401,7 +401,7 @@ function findChromium() {
   await step('memory: the same 502 on store still shows the real error', async () => {
     await page2.evaluate(() => { window.__memDown = true; });
     await page2.getByRole('button', { name: 'Remember this plan' }).click();
-    await page2.getByRole('button', { name: 'Yes, store it (about $0.03)' }).click();
+    await page2.getByRole('button', { name: 'Yes, store it (under 1 cent)' }).click();
     await page2.waitForFunction(() => /did not store the note|Could not store/.test(document.querySelector('.rmk-memstatus').textContent) || /did not answer/.test(document.querySelector('.rmk-memstatus').textContent));
     const t = await page2.locator('.rmk-memstatus').innerText();
     assert.ok(!/Nothing remembered yet/.test(t) && !/^Stored/.test(t), t);
