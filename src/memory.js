@@ -64,6 +64,9 @@
         .slice(0, 5).map(function (x) { return { text: clean(x.text, 600), type: clean(x.type, 40) }; });
       return { ok: true, notes: notes };
     }, function (e) {
+      // The router answers 502 "Hindsight did not answer" when the bank does not exist yet (nothing stored). The page's api()
+      // drops the status and keeps the message, so accept the message with no status or with 502. Only for recall: store keeps its errors.
+      if (/Hindsight did not answer/i.test(msgOf(e)) && (e.status === undefined || e.status === 502)) return { ok: true, notes: [] };
       return { ok: false, error: msgOf(e) || 'Could not read your notes.' };
     });
   }

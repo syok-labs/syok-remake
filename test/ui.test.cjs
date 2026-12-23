@@ -65,6 +65,11 @@ function findChromium() {
     assert.strictEqual(await page.locator('.rmk-side .rmk-tasks li').count(), 5);
   });
 
+  await step('mode line: true preview (no deps) shows the preview text', async () => {
+    assert.strictEqual(await page.locator('.rmk-modeline').innerText(), 'Preview: this is the layout with sample data. Nothing is generated or charged yet.');
+    assert.strictEqual(await page.locator('.rmk-bar-open').count(), 0);
+  });
+
   await step('only one panel visible at a time, routes switch panels', async () => {
     for (const [hash, name] of [['#/remake', 'remake'], ['#/starters', 'starters'], ['#/assets', 'assets'], ['#/inspiration', 'inspiration'], ['#/task/1', 'task']]) {
       await page.evaluate((h) => { location.hash = h; }, hash);
@@ -269,6 +274,8 @@ function findChromium() {
       if (path === '/v1/effects/remake/memory') {
         if (window.__memFail) throw new Error('Connect your Hindsight key in the Key book first.');
         const b = JSON.parse(opts.body);
+        if (window.__memNoBank && b.action === 'recall') throw new Error('Hindsight did not answer. Nothing was changed.');
+        if (window.__memDown && b.action === 'retain') throw new Error('Hindsight did not answer. Nothing was changed.');
         if (b.action === 'recall') return { ok: true, results: Array.from({ length: 7 }, (_, i) => ({ text: 'Remembered note ' + (i + 1), type: 'world', context: '' })) };
         if (b.action === 'retain') return { ok: true, items: 1, tokens: 3000, estCostUsd: 0.03 };
       }
@@ -379,6 +386,28 @@ function findChromium() {
     await page2.evaluate(() => { window.__memFail = false; });
   });
 
+  await step('memory: recall with no bank yet (router 502 "Hindsight did not answer") shows "Nothing remembered yet."', async () => {
+    await page2.evaluate(() => { window.__memNoBank = true; });
+    await page2.locator('.rmk-memnotes').evaluate((el) => { el.innerHTML = ''; });
+    await page2.getByRole('button', { name: 'Show what Remake remembers' }).click();
+    await page2.waitForFunction(() => /Nothing remembered yet\./.test(document.querySelector('.rmk-memstatus').textContent));
+    const t = await page2.locator('.rmk-memstatus').innerText();
+    assert.strictEqual(t, 'Nothing remembered yet.');
+    assert.ok(!/did not answer/.test(t));
+    assert.strictEqual(await page2.locator('.rmk-memnotes li').count(), 0);
+    await page2.evaluate(() => { window.__memNoBank = false; });
+  });
+
+  await step('memory: the same 502 on store still shows the real error', async () => {
+    await page2.evaluate(() => { window.__memDown = true; });
+    await page2.getByRole('button', { name: 'Remember this plan' }).click();
+    await page2.getByRole('button', { name: 'Yes, store it (about $0.03)' }).click();
+    await page2.waitForFunction(() => /did not store the note|Could not store/.test(document.querySelector('.rmk-memstatus').textContent) || /did not answer/.test(document.querySelector('.rmk-memstatus').textContent));
+    const t = await page2.locator('.rmk-memstatus').innerText();
+    assert.ok(!/Nothing remembered yet/.test(t) && !/^Stored/.test(t), t);
+    await page2.evaluate(() => { window.__memDown = false; });
+  });
+
   await step('app mode: a frames failure shows the reason; changing the link hides the strip', async () => {
     await page2.evaluate(() => { window.__frFail = true; });
     await page2.locator('.rmk-getframes').click();
@@ -484,6 +513,26 @@ function findChromium() {
     await page3.locator('.rmk-final-wan').uncheck();
   });
 
+  await step('final test card (app): the consent line follows the Wan tick, same numbers as the cost lines', async () => {
+    const consent = () => page3.locator('.rmk-final-consent').locator('xpath=..').innerText();
+    await page3.locator('.rmk-final-wan').uncheck();
+    let t = await consent();
+    assert.ok(/About \$0\.40, I will be stopped at \$0\.70\./.test(t) && !/\$0\.58/.test(t), t);
+    assert.ok(/Total: about \$0\.40/.test(await page3.locator('.rmk-final-cost').innerText()));
+    await page3.locator('.rmk-final-wan').check();
+    t = await consent();
+    assert.ok(/About \$0\.58, I will be stopped at \$0\.70\./.test(t) && !/\$0\.40/.test(t), t);
+    assert.ok(/Total: about \$0\.58/.test(await page3.locator('.rmk-final-cost').innerText()));
+    await page3.locator('.rmk-final-wan').uncheck();
+    assert.ok(/About \$0\.40/.test(await consent()));
+  });
+
+  await step('mode line: app mode shows the accurate paid-step line, not the preview text', async () => {
+    const t = await page3.locator('.rmk-modeline').innerText();
+    assert.ok(/^Free steps run on their own\. Paid steps \(Wan clip, character swap\) only run from the Final test card/.test(t), t);
+    assert.ok(!/Nothing is generated or charged yet/.test(t));
+  });
+
   await step('final test card (app): run sends one multipart upload, polls, and shows the saved video', async () => {
     await page3.locator('.rmk-final-run').click();
     await page3.waitForFunction(() => !document.querySelector('.rmk-final-video').hidden);
@@ -530,7 +579,7 @@ function findChromium() {
   await page4.waitForSelector('.rmk-app');
   await page4.evaluate(() => { location.hash = '#/remake'; });
 
-  await step('app hero: top bar has logo, 5 links, EN chip, GitHub pill and a black "Open the app" button on white', async () => {
+  await step('app hero: top bar has logo, 5 links, EN chip, GitHub pill on white, and no "Open the app" button', async () => {
     const bar = page4.locator('header.rmk-bar');
     assert.ok(await bar.isVisible());
     assert.strictEqual(await bar.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
@@ -540,9 +589,9 @@ function findChromium() {
     const gh = bar.getByRole('link', { name: 'GitHub' });
     assert.strictEqual(await gh.getAttribute('href'), 'https://github.com/syok-labs/syok-remake');
     assert.ok(/noopener/.test(await gh.getAttribute('rel')));
-    const open = bar.getByRole('link', { name: 'Open the app' });
-    assert.strictEqual(await open.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(0, 0, 0)');
-    assert.strictEqual(await open.getAttribute('href'), '#/remake');
+    assert.strictEqual(await bar.getByRole('link', { name: 'Open the app' }).count(), 0);
+    assert.strictEqual(await bar.locator('.rmk-bar-open').count(), 0);
+    assert.deepStrictEqual(await bar.locator('.rmk-bar-right a').allInnerTexts(), ['GitHub']);
     for (const a of await bar.locator('.rmk-bar-nav a').all()) assert.ok((await a.getAttribute('href')).startsWith('https://syok-ai.com/syok-remake#'));
   });
 
@@ -606,7 +655,7 @@ function findChromium() {
       const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
       const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.a > 0.95) return c; } return { r: 7, g: 5, b: 14, a: 1 }; };
       const out = [];
-      const sels = ['.rmk-brand', '.rmk-bar-nav a', '.rmk-bar-chip', '.rmk-bar-gh', '.rmk-bar-open', '.rmk-kicker', '.rmk-hero .rmk-h1', '.rmk-sub', '.rmk-plats li', '.rmk-herobar .rmk-link', '.rmk-herobar .rmk-check', '.rmk-herobar .rmk-check:disabled'];
+      const sels = ['.rmk-brand', '.rmk-bar-nav a', '.rmk-bar-chip', '.rmk-bar-gh', '.rmk-kicker', '.rmk-hero .rmk-h1', '.rmk-sub', '.rmk-plats li', '.rmk-herobar .rmk-link', '.rmk-herobar .rmk-check', '.rmk-herobar .rmk-check:disabled'];
       for (const theme of ['dark', 'light']) {
         document.querySelector('.rmk-app').classList.toggle('rmk-light', theme === 'light');
         for (const s of sels) {
@@ -645,11 +694,11 @@ function findChromium() {
       await page4.waitForTimeout(300);
       const o = await page4.evaluate(() => {
         const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { l: b.left, r: b.right }; };
-        return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, app: document.querySelector('.rmk-app').scrollWidth, bar: r('.rmk-bar'), input: r('.rmk-herobar .rmk-link'), btn: r('.rmk-herobar .rmk-check'), open: r('.rmk-bar-open') };
+        return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, app: document.querySelector('.rmk-app').scrollWidth, bar: r('.rmk-bar'), input: r('.rmk-herobar .rmk-link'), btn: r('.rmk-herobar .rmk-check') };
       });
       assert.ok(o.sw <= o.cw && o.app <= o.cw, w + ' overflows ' + JSON.stringify(o));
-      for (const k of ['input', 'btn', 'open']) assert.ok(o[k].l >= 0 && o[k].r <= o.cw, w + ' ' + k + ' is off screen');
-      assert.ok(await page4.locator('.rmk-bar-open').isVisible());
+      for (const k of ['input', 'btn']) assert.ok(o[k].l >= 0 && o[k].r <= o.cw, w + ' ' + k + ' is off screen');
+      assert.strictEqual(await page4.locator('.rmk-bar-open').count(), 0, 'Open the app button is gone');
       if (w <= 699) assert.ok(await page4.locator('.rmk-bar .rmk-burger').isVisible());
     }
     await page4.setViewportSize({ width: 1280, height: 800 });
@@ -673,10 +722,11 @@ function findChromium() {
     };
     window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api, apiRaw: async () => { window.__calls.push('raw'); return {}; } });
   });
-  await step('app hero (app mode): bar links and the Open the app button make no api calls; no paid call can start from the hero', async () => {
+  await step('app hero (app mode): bar links make no api calls, and there is no Open the app button; no paid call can start from the hero', async () => {
     await page5.waitForTimeout(300);
     const before = await page5.evaluate(() => window.__calls.slice());
-    await page5.locator('.rmk-bar-open').click();
+    assert.strictEqual(await page5.locator('.rmk-bar-open').count(), 0);
+    assert.strictEqual(await page5.locator('.rmk-bar a', { hasText: 'Open the app' }).count(), 0);
     await page5.locator('.rmk-bar-chip').click();
     await page5.locator('.rmk-brand').evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));
     await page5.locator('.rmk-bar-nav a').first().evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));
