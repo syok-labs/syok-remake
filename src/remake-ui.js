@@ -264,9 +264,62 @@
     /* Workspace layout (Popost-style tool page, syok-ai.com/syok-remake/workspace/): one slim bar, a big heading and one big prompt card.
        Only a look: the same elements, handlers and rules as the app layout. The app keeps its own layout (deps.layout is not set there). */
     if (deps.layout === 'workspace') {
-      app.classList.add('rmk-ws', 'rmk-light', 'rmk-collapsed');
-      var wsH = q('.rmk-h1'); if (wsH) wsH.textContent = 'Let\u2019s remake a post you like';
+      app.classList.add('rmk-ws', 'rmk-light');
+      var wsH = q('.rmk-h1'); if (wsH) wsH.textContent = 'Let\u2019s remake a viral video';
       var wsB = q('.rmk-check'); if (wsB) wsB.setAttribute('aria-label', 'Check the link');
+      /* the sidebar stays open on a wide screen (Popost-style); on a phone it is the off-canvas menu again */
+      var wsBar = q('.rmk-bar .rmk-burger'); if (wsBar) wsBar.classList.add('rmk-ws-burger');
+      /* the extra controls move into one "Options" row under the prompt card, the way the card keeps them tidy */
+      var wsHome = q('[data-panel="remake"]'), wsBox = q('.rmk-card-box'), wsModes = q('.rmk-modes'), wsHero = q('.rmk-hero');
+      if (wsHome && wsBox && wsModes && wsHero) {
+        var wsOpts = document.createElement('details'); wsOpts.className = 'rmk-ws-opts';
+        wsOpts.innerHTML = '<summary>Options: reference picture, character, aspect, length, mode</summary>';
+        wsOpts.appendChild(wsBox); wsOpts.appendChild(wsModes);
+        wsHero.parentNode.insertBefore(wsOpts, wsHero.nextSibling);
+      }
+      /* Community strip: the explainer film styles, first 10 as cards, the rest on /syok-remake/templates/ */
+      if (wsHome && EXS.length) {
+        var wsThumb = 'https://syok-labs.github.io/explainer-video/cards/';
+        var wsSec = document.createElement('section'); wsSec.className = 'rmk-wscomm'; wsSec.setAttribute('aria-label', 'Template community');
+        var wsCats = exCats.slice(0, 6);
+        function wsCards(cat, term) {
+          var t = (term || '').toLowerCase();
+          return EXS.filter(function (x) {
+            return (!cat || x.category === cat) && (!t || (x.title + ' ' + x.tagline + ' ' + x.category).toLowerCase().indexOf(t) >= 0);
+          }).slice(0, 10).map(function (x) {
+            return '<article class="rmk-wscard"><div class="rmk-wsimg"><img loading="lazy" alt="" src="' + wsThumb + esc(x.id) + '.webp">' +
+              '<button type="button" class="rmk-wsuse" data-exuse="' + esc(x.id) + '" aria-label="Use the look ' + esc(x.title) + '">Use</button></div>' +
+              '<h3>' + esc(x.title) + '</h3><p class="rmk-wsdesc">' + esc(x.tagline) + '</p>' +
+              '<p class="rmk-wsby"><span class="rmk-wsav" aria-hidden="true">S</span>' + esc(x.category) + '</p></article>';
+          }).join('') || '<p class="rmk-note">No styles match.</p>';
+        }
+        wsSec.innerHTML = '<div class="rmk-wstop"><div class="rmk-wstabs" role="tablist" aria-label="Templates">' +
+          '<button type="button" role="tab" aria-selected="true" class="rmk-wstab">Community</button>' +
+          '<button type="button" role="tab" aria-selected="false" class="rmk-wstab" disabled title="Not built yet">Saved</button>' +
+          '<button type="button" role="tab" aria-selected="false" class="rmk-wstab" disabled title="Not built yet">Mine</button></div>' +
+          '<input class="rmk-wssearch" type="search" aria-label="Search templates" placeholder="Search templates"></div>' +
+          '<div class="rmk-wschips" role="group" aria-label="Category"><button type="button" class="rmk-wschip" data-wscat="" aria-pressed="true">All</button>' +
+          wsCats.map(function (c) { return '<button type="button" class="rmk-wschip" data-wscat="' + esc(c) + '" aria-pressed="false">' + esc(c) + '</button>'; }).join('') + '</div>' +
+          '<div class="rmk-wsgrid">' + wsCards('', '') + '</div>' +
+          '<p class="rmk-wsall"><a href="/syok-remake/templates/">Browse all ' + EXS.length + ' styles</a></p>';
+        var wsAfter = q('.rmk-refs') || q('.rmk-status');
+        (wsAfter ? wsAfter.parentNode : wsHome).insertBefore(wsSec, wsAfter ? wsAfter.nextSibling : null);
+        var wsCat = '', wsGrid = wsSec.querySelector('.rmk-wsgrid');
+        wsSec.addEventListener('click', function (e) {
+          var c = e.target.closest('[data-wscat]');
+          if (!c) return;
+          wsCat = c.getAttribute('data-wscat');
+          Array.prototype.forEach.call(wsSec.querySelectorAll('[data-wscat]'), function (b) { b.setAttribute('aria-pressed', String(b === c)); });
+          wsGrid.innerHTML = wsCards(wsCat, wsSec.querySelector('.rmk-wssearch').value);
+        });
+        wsSec.querySelector('.rmk-wssearch').addEventListener('input', function (e) { wsGrid.innerHTML = wsCards(wsCat, e.target.value); });
+        wsGrid.addEventListener('click', function (e) {
+          var u = e.target.closest('[data-exuse]'); if (!u) return;
+          exStyle = EXS.filter(function (x) { return x.id === u.getAttribute('data-exuse'); })[0] || null;
+          paintChip();
+          var chip = q('.rmk-exchip'); if (chip) { chip.hidden = !exStyle; if (chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest' }); }
+        });
+      }
     }
     var link = q('.rmk-link');
     var check = q('.rmk-check');
@@ -644,6 +697,13 @@
       if (!exChip) return;
       exChip.hidden = !exStyle;
       if (exStyle) q('.rmk-exchip-t', exChip).textContent = 'Look noted: ' + exStyle.title + '. Nothing is generated or charged by this.';
+    }
+    /* ?style=<id> (from the Templates page "Use") notes that look, like the Use button does */
+    if (deps.layout === 'workspace' && EXS.length) {
+      try {
+        var wsQs = new URLSearchParams(location.search).get('style');
+        if (wsQs && /^[a-z0-9-]+$/.test(wsQs)) { exStyle = EXS.filter(function (x) { return x.id === wsQs; })[0] || null; paintChip(); }
+      } catch (e) { /* no search params: nothing to note */ }
     }
     if (exGrid) {
       on(q('.rmk-ex-cat'), 'change', function (e) { exGrid.innerHTML = exCards(e.target.value); });
