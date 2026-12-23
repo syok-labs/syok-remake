@@ -518,6 +518,176 @@ function findChromium() {
     assert.deepStrictEqual(errors3, []);
   });
 
+
+  /* ---- app hero + top bar (same look as the public Syok Remake page) ---- */
+  const errors4 = [];
+  const page4 = await ctx.newPage();
+  page4.on('console', (m) => { if (m.type() === 'error') errors4.push('console: ' + m.text()); });
+  page4.on('pageerror', (e) => errors4.push('pageerror: ' + e.message));
+  page4.on('requestfailed', (r) => errors4.push('requestfailed: ' + r.url()));
+  await page4.setViewportSize({ width: 1280, height: 800 });
+  await page4.goto(url);
+  await page4.waitForSelector('.rmk-app');
+  await page4.evaluate(() => { location.hash = '#/remake'; });
+
+  await step('app hero: top bar has logo, 5 links, EN chip, GitHub pill and a black "Open the app" button on white', async () => {
+    const bar = page4.locator('header.rmk-bar');
+    assert.ok(await bar.isVisible());
+    assert.strictEqual(await bar.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
+    assert.strictEqual((await bar.locator('.rmk-brand').innerText()).trim(), 'Syok Remake');
+    assert.deepStrictEqual(await bar.locator('.rmk-bar-nav a').allInnerTexts(), ['Features', 'How it works', 'Open source', 'FAQ', 'Your own keys']);
+    assert.strictEqual((await bar.locator('.rmk-bar-chip').innerText()).trim(), 'EN');
+    const gh = bar.getByRole('link', { name: 'GitHub' });
+    assert.strictEqual(await gh.getAttribute('href'), 'https://github.com/syok-labs/syok-remake');
+    assert.ok(/noopener/.test(await gh.getAttribute('rel')));
+    const open = bar.getByRole('link', { name: 'Open the app' });
+    assert.strictEqual(await open.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(0, 0, 0)');
+    assert.strictEqual(await open.getAttribute('href'), '#/remake');
+    for (const a of await bar.locator('.rmk-bar-nav a').all()) assert.ok((await a.getAttribute('href')).startsWith('https://syok-ai.com/syok-remake#'));
+  });
+
+  await step('app hero: the bar stays at the top while the page scrolls', async () => {
+    await page4.evaluate(() => { document.querySelector('.rmk-main').scrollTop = 300; });
+    const top = await page4.locator('header.rmk-bar').evaluate((e) => Math.round(e.getBoundingClientRect().top));
+    assert.strictEqual(top, 0);
+    await page4.evaluate(() => { document.querySelector('.rmk-main').scrollTop = 0; });
+  });
+
+  await step('app hero: dark hero with tilted cards, big h1, YouTube/TikTok/Instagram chips', async () => {
+    const hero = page4.locator('.rmk-hero');
+    assert.ok(await hero.isVisible());
+    assert.strictEqual(await hero.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(7, 5, 14)');
+    assert.ok((await page4.locator('.rmk-collage .rmk-tilt').count()) >= 6);
+    assert.ok(await page4.locator('.rmk-collage').evaluate((e) => e.getAttribute('aria-hidden') === 'true'));
+    const rotated = await page4.locator('.rmk-tilt').evaluateAll((els) => els.filter((e) => getComputedStyle(e).transform !== 'none').length);
+    assert.ok(rotated >= 6, 'cards are not tilted');
+    assert.strictEqual(await page4.locator('h1.rmk-h1:visible').count(), 1);
+    assert.ok(await page4.locator('.rmk-hero .rmk-h1').evaluate((e) => parseFloat(getComputedStyle(e).fontSize) >= 30));
+    assert.deepStrictEqual(await page4.locator('.rmk-plats li').allInnerTexts(), ['YouTube', 'TikTok', 'Instagram']);
+  });
+
+  await step('app hero: the "Paste a post link" bar IS the app link field (one input, one check button, same handler)', async () => {
+    assert.strictEqual(await page4.locator('.rmk-link').count(), 1);
+    assert.strictEqual(await page4.locator('input[type="url"]').count(), 1);
+    assert.strictEqual(await page4.getByRole('button', { name: 'Check the link' }).count(), 1);
+    assert.ok(await page4.locator('.rmk-herobar .rmk-link').isVisible());
+    assert.ok(await page4.locator('.rmk-herobar .rmk-check').isVisible());
+    assert.strictEqual(await page4.locator('.rmk-link').getAttribute('placeholder'), 'Paste a post link');
+    assert.strictEqual(await page4.getByLabel('Post link').count(), 1);
+    const btn = page4.getByRole('button', { name: 'Check the link' });
+    assert.ok(await btn.isDisabled());
+    await page4.locator('.rmk-link').fill('https://example.com/post/9');
+    assert.ok(await btn.isEnabled());
+    await btn.click();
+    assert.ok(/^Preview only: nothing was sent/.test(await page4.locator('[data-panel="remake"] .rmk-status').innerText()));
+    await page4.locator('.rmk-link').fill('');
+  });
+
+  await step('app hero: Final test card, Memory block, options and preview mode are still there', async () => {
+    assert.strictEqual(await page4.locator('details.rmk-final').count(), 1);
+    assert.ok(await page4.locator('.rmk-final-run').isDisabled());
+    assert.strictEqual(await page4.locator('.rmk-memory').count(), 1);
+    assert.ok(await page4.locator('.rmk-memory').isHidden());
+    assert.strictEqual(await page4.locator('.rmk-modes .rmk-chip').count(), 3);
+    assert.strictEqual(await page4.locator('[data-aspect]').count(), 3);
+    assert.strictEqual(await page4.locator('[data-length]').count(), 3);
+  });
+
+  await step('app hero: no new network or key use in the source (hero and bar add no fetch / XHR / storage)', async () => {
+    const src = fs.readFileSync(path.resolve(__dirname, '..', 'src', 'remake-ui.js'), 'utf8');
+    const hero = src.slice(src.indexOf('var BOLT'), src.indexOf('container.innerHTML ='));
+    assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|localStorage|WebSocket/.test(hero), 'hero helpers touch the network or storage');
+    assert.ok(!/<img|url\(http|background-image:\s*url/.test(hero + fs.readFileSync(path.resolve(__dirname, '..', 'src', 'remake.css'), 'utf8')), 'hero uses an image file');
+  });
+
+  await step('app hero: bar and hero text contrast is at least 4.5:1 in both themes', async () => {
+    const worst = await page4.evaluate(() => {
+      const parse = (c) => { const m = c.match(/[\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 }; };
+      const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+      const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.a > 0.95) return c; } return { r: 7, g: 5, b: 14, a: 1 }; };
+      const out = [];
+      const sels = ['.rmk-brand', '.rmk-bar-nav a', '.rmk-bar-chip', '.rmk-bar-gh', '.rmk-bar-open', '.rmk-kicker', '.rmk-hero .rmk-h1', '.rmk-sub', '.rmk-plats li', '.rmk-herobar .rmk-link', '.rmk-herobar .rmk-check', '.rmk-herobar .rmk-check:disabled'];
+      for (const theme of ['dark', 'light']) {
+        document.querySelector('.rmk-app').classList.toggle('rmk-light', theme === 'light');
+        for (const s of sels) {
+          document.querySelectorAll(s).forEach((el) => {
+            if (el.offsetParent === null) return;
+            let bg = bgOf(el);
+            // translucent chips sit on the dark hero: use the hero colour
+            const own = parse(getComputedStyle(el).backgroundColor);
+            if (own.a > 0 && own.a < 0.95) bg = { r: 7, g: 5, b: 14, a: 1 };
+            const l1 = lum(parse(getComputedStyle(el).color)), l2 = lum(bg);
+            out.push({ theme, s, ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) });
+          });
+        }
+        // placeholder colour on the white bar
+        const inp = document.querySelector('.rmk-herobar .rmk-link');
+        const ph = parse(getComputedStyle(inp, '::placeholder').color);
+        out.push({ theme, s: 'placeholder', ratio: (1.05) / (lum(ph) + 0.05) });
+      }
+      document.querySelector('.rmk-app').classList.remove('rmk-light');
+      return out.sort((a, b) => a.ratio - b.ratio)[0];
+    });
+    assert.ok(worst.ratio >= 4.5, 'lowest contrast ' + worst.ratio.toFixed(2) + ' on ' + worst.s + ' (' + worst.theme + ')');
+  });
+
+  await step('app hero: collapsed sidebar on desktop shows the burger inside the bar', async () => {
+    assert.ok(await page4.locator('.rmk-bar .rmk-burger').isHidden());
+    await page4.locator('.rmk-collapse').click();
+    assert.ok(await page4.locator('.rmk-bar .rmk-burger').isVisible());
+    await page4.locator('.rmk-bar .rmk-burger').click();
+    assert.ok(await page4.locator('.rmk-side').isVisible());
+  });
+
+  await step('app hero: at 390px and 820px the bar and hero fit, no sideways scroll, link bar usable', async () => {
+    for (const w of [820, 390, 320]) {
+      await page4.setViewportSize({ width: w, height: 844 });
+      await page4.waitForTimeout(300);
+      const o = await page4.evaluate(() => {
+        const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return { l: b.left, r: b.right }; };
+        return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, app: document.querySelector('.rmk-app').scrollWidth, bar: r('.rmk-bar'), input: r('.rmk-herobar .rmk-link'), btn: r('.rmk-herobar .rmk-check'), open: r('.rmk-bar-open') };
+      });
+      assert.ok(o.sw <= o.cw && o.app <= o.cw, w + ' overflows ' + JSON.stringify(o));
+      for (const k of ['input', 'btn', 'open']) assert.ok(o[k].l >= 0 && o[k].r <= o.cw, w + ' ' + k + ' is off screen');
+      assert.ok(await page4.locator('.rmk-bar-open').isVisible());
+      if (w <= 699) assert.ok(await page4.locator('.rmk-bar .rmk-burger').isVisible());
+    }
+    await page4.setViewportSize({ width: 1280, height: 800 });
+  });
+
+  await step('app hero: no console errors', async () => {
+    assert.deepStrictEqual(errors4, []);
+  });
+
+  /* app mode: the hero bar drives the same api path, the bar links make no calls */
+  const page5 = await ctx.newPage();
+  await page5.goto(url);
+  await page5.waitForSelector('.rmk-app');
+  await page5.evaluate(() => {
+    window.rmkHandle.destroy();
+    window.__calls = [];
+    const api = async (path, opts) => {
+      window.__calls.push(path);
+      if (path === '/v1/effects/keys') return { services: [{ provider: 'apify', connected: false }] };
+      return { ok: true };
+    };
+    window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api, apiRaw: async () => { window.__calls.push('raw'); return {}; } });
+  });
+  await step('app hero (app mode): bar links and the Open the app button make no api calls; no paid call can start from the hero', async () => {
+    await page5.waitForTimeout(300);
+    const before = await page5.evaluate(() => window.__calls.slice());
+    await page5.locator('.rmk-bar-open').click();
+    await page5.locator('.rmk-bar-chip').click();
+    await page5.locator('.rmk-brand').evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));
+    await page5.locator('.rmk-bar-nav a').first().evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));
+    await page5.locator('.rmk-brand').click();
+    await page5.locator('.rmk-bar-nav a').first().click();
+    assert.deepStrictEqual(await page5.evaluate(() => window.__calls), before);
+    const paid = await page5.evaluate(() => window.__calls.filter((c) => /final|swap|frames|memory|wan/.test(c)));
+    assert.deepStrictEqual(paid, []);
+    assert.ok(await page5.locator('.rmk-final-run').isDisabled());
+  });
+
   await browser.close();
   console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
 })().catch((e) => { console.error(e); process.exit(1); });

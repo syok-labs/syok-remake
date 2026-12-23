@@ -105,6 +105,23 @@
         '<small>' + esc(r[1]) + ' · ' + esc(r[2]) + '</small></span><button type="button" class="rmk-btn rmk-sm" aria-label="Remake ' + esc(r[0]) + '">Remake</button></li>';
     }).join('');
 
+    var BOLT = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>';
+    var BARLINKS = [['Features', 'features'], ['How it works', 'how'], ['Open source', 'open-source'], ['FAQ', 'faq'], ['Your own keys', 'keys']];
+    var SITE = 'https://syok-ai.com/syok-remake';
+    var barHtml =
+      '<button type="button" class="rmk-icon-btn rmk-burger" aria-label="Open menu" aria-controls="' + uid + '-side" aria-expanded="false">☰</button>' +
+      '<a class="rmk-brand" href="' + SITE + '" target="_blank" rel="noopener noreferrer"><span class="rmk-brand-mark" aria-hidden="true">' + BOLT + '</span>Syok Remake</a>' +
+      '<nav class="rmk-bar-nav" aria-label="Syok Remake site"><ul>' + BARLINKS.map(function (l) {
+        return '<li><a href="' + SITE + '#' + l[1] + '" target="_blank" rel="noopener noreferrer">' + l[0] + '</a></li>';
+      }).join('') + '</ul></nav>' +
+      '<div class="rmk-bar-right"><span class="rmk-bar-chip" lang="en">EN</span>' +
+      '<a class="rmk-bar-gh" href="https://github.com/syok-labs/syok-remake" target="_blank" rel="noopener noreferrer">GitHub</a>' +
+      '<a class="rmk-bar-open" href="#/remake">Open the app</a></div>';
+    var TILTS = [[4, 12, -9, '#7c3aed,#6366f1'], [17, 50, 6, '#a855f7,#ec4899'], [31, 8, -4, '#6366f1,#22d3ee'], [46, 56, 8, '#4c1d95,#a855f7'], [60, 10, -7, '#312e81,#7c3aed'], [74, 54, 5, '#c084fc,#6366f1'], [86, 14, 9, '#7c3aed,#6366f1']];
+    var collageHtml = '<div class="rmk-collage" aria-hidden="true">' + TILTS.map(function (t) {
+      return '<div class="rmk-tilt" style="left:' + t[0] + '%;top:' + t[1] + '%;transform:rotate(' + t[2] + 'deg)"><div class="rmk-tilt-img" style="background:linear-gradient(145deg,' + t[3] + ')"></div><i></i><i class="rmk-s"></i></div>';
+    }).join('') + '</div>';
+
     container.innerHTML =
       '<div class="rmk-app" data-rmk-root>' +
       '<aside class="rmk-side" id="' + uid + '-side" aria-label="Syok Remake sidebar">' +
@@ -121,15 +138,22 @@
       '</aside>' +
       '<button type="button" class="rmk-scrim" aria-label="Close menu" tabindex="-1"></button>' +
       '<div class="rmk-col">' +
-        '<header class="rmk-top"><button type="button" class="rmk-icon-btn rmk-burger" aria-label="Open menu" aria-controls="' + uid + '-side" aria-expanded="false">☰</button>' +
-        '<p class="rmk-logo">Syok Remake</p></header>' +
+        '<header class="rmk-bar">' + barHtml + '</header>' +
         '<main class="rmk-main" id="' + uid + '-main" tabindex="-1">' +
           /* 1 remake */
           '<section class="rmk-panel rmk-home" data-panel="remake" aria-labelledby="' + uid + '-h-remake">' +
-            '<h1 class="rmk-h1" id="' + uid + '-h-remake">Paste a post link, get an editable remake</h1>' +
+            '<div class="rmk-hero">' + collageHtml +
+              '<div class="rmk-hero-in">' +
+                '<p class="rmk-kicker">Preview</p>' +
+                '<h1 class="rmk-h1" id="' + uid + '-h-remake">Turn a post you like into your own remake</h1>' +
+                '<p class="rmk-sub">Paste a link. The check is free and plans the scenes. Anything paid runs on your own keys and asks you first.</p>' +
+                '<ul class="rmk-plats" aria-label="Links it can read"><li>YouTube</li><li>TikTok</li><li>Instagram</li></ul>' +
+                '<div class="rmk-herobar"><label class="rmk-sr" for="' + uid + '-link">Post link</label>' +
+                '<input class="rmk-input rmk-link" id="' + uid + '-link" type="url" inputmode="url" autocomplete="off" placeholder="Paste a post link">' +
+                '<button type="button" class="rmk-btn rmk-primary rmk-check" disabled>Check the link</button></div>' +
+              '</div>' +
+            '</div>' +
             '<div class="rmk-card-box">' +
-              '<div class="rmk-field"><label class="rmk-label" for="' + uid + '-link">Post link</label>' +
-              '<input class="rmk-input rmk-link" id="' + uid + '-link" type="url" inputmode="url" autocomplete="off" placeholder="https://"></div>' +
               '<div class="rmk-ref-row"><span class="rmk-label">Reference</span><span class="rmk-ref-thumb rmk-ref-main" aria-hidden="true"></span>' +
               '<button type="button" class="rmk-btn rmk-sm rmk-addref">Add reference</button>' +
               '<input class="rmk-refile" type="file" accept="image/*" hidden aria-label="Choose a reference picture"></div>' +
@@ -139,7 +163,6 @@
                 ['9:16', '1:1', '16:9'].map(function (a) { return '<button type="button" class="rmk-chip" data-aspect="' + a + '" aria-pressed="false">' + a + '</button>'; }).join('') + '</div>' +
               '<div class="rmk-row" role="group" aria-label="Length"><span class="rmk-label">Length</span>' +
                 ['auto', '15s', '30s'].map(function (a) { return '<button type="button" class="rmk-chip" data-length="' + a + '" aria-pressed="false">' + a + '</button>'; }).join('') + '</div>' +
-              '<div class="rmk-row"><button type="button" class="rmk-btn rmk-primary rmk-check" disabled>Check the link</button></div>' +
               '<form class="rmk-keyform" hidden aria-label="Connect your Apify token">' +
                 '<label class="rmk-label" for="' + uid + '-apify">Your Apify token</label>' +
                 '<input class="rmk-input rmk-keyinput" id="' + uid + '-apify" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Apify token">' +
