@@ -190,7 +190,7 @@
                 '<p class="rmk-note rmk-memstatus" role="status" aria-live="polite">Optional. Uses your own Hindsight key from the Key book. Nothing runs until you press a button.</p>' +
                 '<div class="rmk-row"><button type="button" class="rmk-btn rmk-memshow">Show what Remake remembers</button>' +
                 '<button type="button" class="rmk-btn rmk-memremember">Remember this plan</button></div>' +
-                '<div class="rmk-row rmk-memconfirm" hidden><button type="button" class="rmk-btn rmk-primary rmk-memyes">Yes, store it (about $0.03)</button></div>' +
+                '<div class="rmk-row rmk-memconfirm" hidden><button type="button" class="rmk-btn rmk-primary rmk-memyes">Yes, store it (under 1 cent)</button></div>' +
                 '<ul class="rmk-list rmk-memnotes" aria-label="Remembered notes"></ul>' +
               '</div>' +
             '</div>' +
@@ -497,7 +497,7 @@
     on(q('.rmk-memremember'), 'click', function () {
       if (!mem || !lastPlan) return;
       var r = mem.planRetainText(lastPlan);
-      memStatus.textContent = 'This stores a short note about this plan (' + r.length + ' characters) in your own Hindsight memory. It costs about $0.03 from your Hindsight credit. Press the button below to go ahead.';
+      memStatus.textContent = 'This stores a short note about this plan (' + r.length + ' characters) in your own Hindsight memory. It costs under 1 cent from your Hindsight credit. Press the button below to go ahead.';
       memConfirm.hidden = false;
     });
     on(q('.rmk-memyes'), 'click', function () {
@@ -507,7 +507,7 @@
       mem.retainNote(deps.api, mem.planRetainText(lastPlan), 'Syok Remake plan', true).then(function (r) {
         memBusy = false;
         if (!r.ok) { memFail(r); return; }
-        memStatus.textContent = 'Stored. About $' + (r.estCostUsd || 0.03).toFixed(2) + ' was used from your Hindsight credit.';
+        memStatus.textContent = 'Stored. This used under 1 cent of your Hindsight credit.';
       });
     });
     /* ---------- final test card: nothing runs until the button is pressed with both files and the consent box ---------- */
