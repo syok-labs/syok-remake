@@ -126,6 +126,25 @@
       return '<div class="rmk-tilt" style="left:' + t[0] + '%;top:' + t[1] + '%;transform:rotate(' + t[2] + 'deg)"><div class="rmk-tilt-img" style="background:linear-gradient(145deg,' + t[3] + ')"></div><i></i><i class="rmk-s"></i></div>';
     }).join('') + '</div>';
 
+    /* Explainer film styles (metadata + links only, from explainer-video, MIT; see NOTICE.md). Optional: shown only when src/explainer-styles.js is loaded. */
+    var EXS = (typeof window !== 'undefined' && window.SyokRemakeExplainerStyles) || [];
+    var EXDEMO = 'https://syok-labs.github.io/explainer-video/demos/';
+    EXS = EXS.filter(function (x) { return x && /^[a-z0-9-]+$/.test(x.id) && typeof x.demo === 'string' && x.demo.indexOf(EXDEMO) === 0; });
+    var exCats = []; EXS.forEach(function (x) { if (exCats.indexOf(x.category) < 0) exCats.push(x.category); });
+    function exCards(cat) {
+      return EXS.filter(function (x) { return !cat || x.category === cat; }).map(function (x) {
+        var dots = (x.palette || []).filter(function (c) { return /^#[0-9A-Fa-f]{6}$/.test(c); }).map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('');
+        return '<article class="rmk-excard"><div class="rmk-expal" aria-hidden="true">' + dots + '</div>' +
+          '<h3>' + esc(x.title) + '</h3><p class="rmk-desc">' + esc(x.tagline) + '</p><p class="rmk-excat">' + esc(x.category) + '</p>' +
+          '<div class="rmk-exact"><a class="rmk-btn rmk-sm" href="' + esc(x.demo) + '" target="_blank" rel="noopener noreferrer" aria-label="Preview ' + esc(x.title) + ' (opens its public demo page)">Preview</a>' +
+          '<button type="button" class="rmk-btn rmk-sm rmk-primary" data-exuse="' + esc(x.id) + '" aria-label="Use the look ' + esc(x.title) + '">Use this look</button></div></article>';
+      }).join('');
+    }
+    var exHtml = EXS.length ? '<section class="rmk-ex" aria-labelledby="' + uid + '-h-ex"><h2 id="' + uid + '-h-ex">Explainer film styles</h2>' +
+      '<p class="rmk-note">' + EXS.length + ' film looks from explainer-video (MIT, by Crazy Mei). Preview opens the style\u2019s public demo page. Use this look only notes it for your remake: nothing is generated or charged.</p>' +
+      '<label class="rmk-excatpick">Category <select class="rmk-ex-cat"><option value="">All</option>' + exCats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') + '</select></label>' +
+      '<div class="rmk-exgrid">' + exCards('') + '</div></section>' : '';
+
     container.innerHTML =
       '<div class="rmk-app" data-rmk-root>' +
       '<aside class="rmk-side" id="' + uid + '-side" aria-label="Syok Remake sidebar">' +
@@ -158,6 +177,7 @@
               '</div>' +
             '</div>' +
             '<p class="rmk-note rmk-modeline">' + (isApp ? APP_LINE : PREVIEW_LINE) + '</p>' +
+            '<p class="rmk-note rmk-exchip" role="status" hidden><span class="rmk-exchip-t"></span> <button type="button" class="rmk-btn rmk-sm rmk-exclear">Clear</button></p>' +
             '<div class="rmk-card-box">' +
               '<div class="rmk-ref-row"><span class="rmk-label">Reference</span><span class="rmk-ref-thumb rmk-ref-main" aria-hidden="true"></span>' +
               '<button type="button" class="rmk-btn rmk-sm rmk-addref">Add reference</button>' +
@@ -211,7 +231,7 @@
           '</section>' +
           /* 2 starters */
           '<section class="rmk-panel" data-panel="starters" aria-labelledby="' + uid + '-h-starters" hidden>' +
-            '<h1 class="rmk-h1" id="' + uid + '-h-starters">Starters</h1><div class="rmk-grid">' + cardsHtml + '</div></section>' +
+            '<h1 class="rmk-h1" id="' + uid + '-h-starters">Starters</h1><div class="rmk-grid">' + cardsHtml + '</div>' + exHtml + '</section>' +
           /* 3 assets */
           '<section class="rmk-panel" data-panel="assets" aria-labelledby="' + uid + '-h-assets" hidden>' +
             '<h1 class="rmk-h1" id="' + uid + '-h-assets">My assets</h1>' +
@@ -612,6 +632,25 @@
     on(q('.rmk-approve'), 'click', function () {
       q('.rmk-task-msg').textContent = 'Preview only: nothing was released.';
     });
+
+    /* ---------- explainer film styles ---------- */
+    var exStyle = null;
+    var exGrid = q('.rmk-exgrid'), exChip = q('.rmk-exchip');
+    function paintChip() {
+      if (!exChip) return;
+      exChip.hidden = !exStyle;
+      if (exStyle) q('.rmk-exchip-t', exChip).textContent = 'Look noted: ' + exStyle.title + '. Nothing is generated or charged by this.';
+    }
+    if (exGrid) {
+      on(q('.rmk-ex-cat'), 'change', function (e) { exGrid.innerHTML = exCards(e.target.value); });
+      on(exGrid, 'click', function (e) {
+        var u = e.target.closest('[data-exuse]'); if (!u) return;
+        var id = u.getAttribute('data-exuse');
+        exStyle = EXS.filter(function (x) { return x.id === id; })[0] || null;
+        paintChip(); go('remake');
+      });
+      on(q('.rmk-exclear'), 'click', function () { exStyle = null; paintChip(); });
+    }
 
     /* ---------- starters modal ---------- */
     on(q('.rmk-grid'), 'click', function (e) {

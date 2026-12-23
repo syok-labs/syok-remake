@@ -374,3 +374,19 @@
 .rmk-ws .rmk-herobar .rmk-check:disabled { background: #e4dff5; color: #504a6b; }
 .rmk-ws .rmk-modeline { color: #5b5575; text-align: center; }
 @media (max-width: 480px) { .rmk-ws .rmk-herobar { flex-direction: column; border-radius: 24px; padding: 18px 18px 76px; } .rmk-ws .rmk-plats li { padding: 8px 12px; } }
+
+/* ---- Explainer film styles (Starters tab) ---- */
+.rmk-ex { margin-top: 36px; }
+.rmk-excatpick { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 16px; font-weight: 600; }
+.rmk-excatpick select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--rmk-line); background: var(--rmk-panel); color: var(--rmk-text); }
+.rmk-exgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.rmk-excard { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--rmk-line); border-radius: 16px; background: var(--rmk-panel); }
+.rmk-excard h3 { margin: 4px 0 0; font-size: 16px; }
+.rmk-expal { display: flex; height: 26px; border-radius: 8px; overflow: hidden; }
+.rmk-expal i { flex: 1 1 0; }
+.rmk-excat { margin: 0; color: var(--rmk-muted); font-size: 12.5px; }
+.rmk-exact { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
+.rmk-exact a { text-decoration: none; display: inline-flex; align-items: center; }
+.rmk-exchip { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+@media (max-width: 999px) { .rmk-exgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 699px) { .rmk-exgrid { grid-template-columns: minmax(0, 1fr); } }
