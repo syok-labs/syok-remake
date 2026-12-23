@@ -105,6 +105,11 @@
         '<small>' + esc(r[1]) + ' · ' + esc(r[2]) + '</small></span><button type="button" class="rmk-btn rmk-sm" aria-label="Remake ' + esc(r[0]) + '">Remake</button></li>';
     }).join('');
 
+    /* true preview = mounted with no deps at all (no api). In app mode the paid steps are the Final test card only
+       (Remake and Approve and release are still preview buttons that send nothing), and it shows the cost first. */
+    var isApp = !!(deps.api || deps.apiRaw);
+    var PREVIEW_LINE = 'Preview: this is the layout with sample data. Nothing is generated or charged yet.';
+    var APP_LINE = 'Free steps run on their own. Paid steps (Wan clip, character swap) only run from the Final test card, after you tick the consent box and press its button, and it always shows the cost first.';
     var BOLT = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>';
     var BARLINKS = [['Features', 'features'], ['How it works', 'how'], ['Open source', 'open-source'], ['FAQ', 'faq'], ['Your own keys', 'keys']];
     var SITE = 'https://syok-ai.com/syok-remake';
@@ -115,8 +120,7 @@
         return '<li><a href="' + SITE + '#' + l[1] + '" target="_blank" rel="noopener noreferrer">' + l[0] + '</a></li>';
       }).join('') + '</ul></nav>' +
       '<div class="rmk-bar-right"><span class="rmk-bar-chip" lang="en">EN</span>' +
-      '<a class="rmk-bar-gh" href="https://github.com/syok-labs/syok-remake" target="_blank" rel="noopener noreferrer">GitHub</a>' +
-      '<a class="rmk-bar-open" href="#/remake">Open the app</a></div>';
+      '<a class="rmk-bar-gh" href="https://github.com/syok-labs/syok-remake" target="_blank" rel="noopener noreferrer">GitHub</a></div>';
     var TILTS = [[4, 12, -9, '#7c3aed,#6366f1'], [17, 50, 6, '#a855f7,#ec4899'], [31, 8, -4, '#6366f1,#22d3ee'], [46, 56, 8, '#4c1d95,#a855f7'], [60, 10, -7, '#312e81,#7c3aed'], [74, 54, 5, '#c084fc,#6366f1'], [86, 14, 9, '#7c3aed,#6366f1']];
     var collageHtml = '<div class="rmk-collage" aria-hidden="true">' + TILTS.map(function (t) {
       return '<div class="rmk-tilt" style="left:' + t[0] + '%;top:' + t[1] + '%;transform:rotate(' + t[2] + 'deg)"><div class="rmk-tilt-img" style="background:linear-gradient(145deg,' + t[3] + ')"></div><i></i><i class="rmk-s"></i></div>';
@@ -153,6 +157,7 @@
                 '<button type="button" class="rmk-btn rmk-primary rmk-check" disabled>Check the link</button></div>' +
               '</div>' +
             '</div>' +
+            '<p class="rmk-note rmk-modeline">' + (isApp ? APP_LINE : PREVIEW_LINE) + '</p>' +
             '<div class="rmk-card-box">' +
               '<div class="rmk-ref-row"><span class="rmk-label">Reference</span><span class="rmk-ref-thumb rmk-ref-main" aria-hidden="true"></span>' +
               '<button type="button" class="rmk-btn rmk-sm rmk-addref">Add reference</button>' +
@@ -196,7 +201,7 @@
               '<label class="rmk-field">Character picture<input type="file" class="rmk-final-photo" accept="image/*"></label>' +
               '<label class="rmk-check"><input type="checkbox" class="rmk-final-wan"> Also make one 5 s Wan 720P clip first (about $0.18)</label>' +
               '<ul class="rmk-list rmk-final-cost" aria-label="What this costs"></ul>' +
-              '<label class="rmk-check"><input type="checkbox" class="rmk-final-consent"> I understand this spends my own Alibaba and Modal credits. About $0.58, I will be stopped at $0.70.</label>' +
+              '<label class="rmk-check"><input type="checkbox" class="rmk-final-consent"> I understand this spends my own Alibaba and Modal credits. <span class="rmk-final-consent-cost"></span></label>' +
               '<div class="rmk-row"><button type="button" class="rmk-btn rmk-primary rmk-final-run" disabled>Run the final test</button></div>' +
               '<p class="rmk-note rmk-final-note" role="status" aria-live="polite"></p>' +
               '<ul class="rmk-list rmk-final-steps" aria-label="Progress"></ul>' +
@@ -510,11 +515,14 @@
     var finalReady = !!(deps.api && deps.apiRaw && FT);
     var fClip = q('.rmk-final-clip'), fPhoto = q('.rmk-final-photo'), fWan = q('.rmk-final-wan'), fConsent = q('.rmk-final-consent');
     var fRun = q('.rmk-final-run'), fNote = q('.rmk-final-note'), fSteps = q('.rmk-final-steps'), fErr = q('.rmk-final-err');
-    var fVideo = q('.rmk-final-video'), fCost = q('.rmk-final-cost'), fBusy = false, fDone = false;
+    var fConsentCost = q('.rmk-final-consent-cost'), fVideo = q('.rmk-final-video'), fCost = q('.rmk-final-cost'), fBusy = false, fDone = false;
     function finalCost() {
       fCost.innerHTML = '';
+      fConsentCost.textContent = '';
       if (!FT) return;
-      FT.describeCost({ wanResolution: '720P', wanSeconds: 5, includeWan: fWan.checked }).lines.forEach(function (t) {
+      var dc = FT.describeCost({ wanResolution: '720P', wanSeconds: 5, includeWan: fWan.checked });
+      fConsentCost.textContent = 'About $' + dc.totalUsd.toFixed(2) + ', I will be stopped at $' + dc.stopLimitUsd.toFixed(2) + '.';
+      dc.lines.forEach(function (t) {
         var li = document.createElement('li'); li.className = 'rmk-li';
         var sp = document.createElement('span'); sp.className = 'rmk-li-t'; sp.textContent = t;
         li.appendChild(sp); fCost.appendChild(li);

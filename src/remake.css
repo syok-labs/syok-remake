@@ -136,13 +136,8 @@
   display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid #e6e1f3;
   border-radius: 999px; font-size: 14px; font-weight: 600; color: #14102b; text-decoration: none; background: #fff;
 }
-.rmk-bar-open {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px;
-  border-radius: 12px; background: #000; color: #fff; font-weight: 700; text-decoration: none;
-}
-.rmk-bar-open:hover { background: #2a2540; }
 @media (max-width: 900px) { .rmk-bar-nav { display: none; } }
-@media (max-width: 480px) { .rmk-bar-gh, .rmk-bar-chip { display: none; } .rmk-bar { padding: 8px 12px; gap: 10px; } .rmk-bar-open { padding: 0 12px; min-height: 38px; font-size: 14px; } }
+@media (max-width: 480px) { .rmk-bar-gh, .rmk-bar-chip { display: none; } .rmk-bar { padding: 8px 12px; gap: 10px; } }
 .rmk-col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .rmk-app.rmk-collapsed .rmk-side { display: none; }
 .rmk-app.rmk-collapsed .rmk-bar .rmk-burger { display: inline-flex; }

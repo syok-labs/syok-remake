@@ -104,3 +104,21 @@ test('retainNote: errors become {ok:false,error}, never throw', async () => {
   const h = () => { throw new Error('sync boom'); };
   assert.strictEqual((await retainNote(h, 'n', 'c', true)).error, 'sync boom');
 });
+
+test('recallNotes: the 502 "Hindsight did not answer" (no bank yet) is an empty list, not an error', async () => {
+  const msg = 'Hindsight did not answer. Nothing was changed.';
+  const a = fake(() => { throw new Error(msg); });
+  assert.deepStrictEqual(await recallNotes(a.api, 'q'), { ok: true, notes: [] });
+  const b = fake(() => { const e = new Error(msg); e.status = 502; throw e; });
+  assert.deepStrictEqual(await recallNotes(b.api, 'q'), { ok: true, notes: [] });
+  // other statuses and other errors stay errors
+  const c = fake(() => { const e = new Error(msg); e.status = 500; throw e; });
+  assert.strictEqual((await recallNotes(c.api, 'q')).ok, false);
+  const d = fake(() => { const e = new Error('The Hindsight key was rejected.'); e.status = 502; throw e; });
+  assert.strictEqual((await recallNotes(d.api, 'q')).ok, false);
+});
+
+test('retainNote: the same 502 message on store is still an error (never hidden)', async () => {
+  const f = fake(() => { throw new Error('Hindsight did not answer. Nothing was changed.'); });
+  assert.deepStrictEqual(await retainNote(f.api, 'n', 'c', true), { ok: false, error: 'Hindsight did not answer. Nothing was changed.' });
+});
