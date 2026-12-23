@@ -757,6 +757,25 @@ function findChromium() {
     assert.ok(await page5.locator('.rmk-bar-nav').isVisible());
   });
 
+  await step('explainer film styles in Starters: 132 cards, category filter, Preview links are the public demo pages, Use this look only notes it (no call, no charge)', async () => {
+    await page5.evaluate(() => { window.rmkHandle.destroy(); window.__calls = []; window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api: async (p) => { window.__calls.push(p); return {}; }, apiRaw: async () => { window.__calls.push('raw'); return {}; } }); });
+    await page5.locator('[data-nav="starters"], .rmk-nav [data-go="starters"], .rmk-nav button:has-text("Starters")').first().click();
+    assert.strictEqual(await page5.locator('.rmk-excard').count(), 132);
+    const cats = await page5.locator('.rmk-ex-cat option').count();
+    assert.strictEqual(cats, 9);
+    await page5.selectOption('.rmk-ex-cat', { index: 1 });
+    const n1 = await page5.locator('.rmk-excard').count();
+    assert.ok(n1 > 0 && n1 < 132, 'filtered to ' + n1);
+    const hrefs = await page5.locator('.rmk-excard a').evaluateAll((as) => as.map((a) => [a.href, a.rel, a.target]));
+    for (const [h, rel, t] of hrefs) { assert.match(h, /^https:\/\/syok-labs\.github\.io\/explainer-video\/demos\/[a-z0-9-]+\/$/); assert.match(rel, /noopener/); assert.strictEqual(t, '_blank'); }
+    await page5.locator('.rmk-excard [data-exuse]').first().click();
+    assert.ok(await page5.locator('.rmk-exchip').isVisible());
+    assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Look noted: .*Nothing is generated or charged/);
+    assert.deepStrictEqual(await page5.evaluate(() => window.__calls), []);
+    await page5.locator('.rmk-exclear').click();
+    assert.ok(await page5.locator('.rmk-exchip').isHidden());
+  });
+
   await browser.close();
   console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
 })().catch((e) => { console.error(e); process.exit(1); });

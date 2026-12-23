@@ -21,3 +21,10 @@ What is in this repository is **derived work**, and it has been changed from Goo
 This is an independent project. It is not made, endorsed or supported by Google.
 
 Syok Remake's own code is under the MIT licence (see `LICENSE`). The GNM parts stay under Apache-2.0.
+
+## explainer-video styles list (Starters tab)
+
+The "Explainer film styles" section of the Starters tab lists the 132 Three.js film styles of **explainer-video** (https://github.com/doorlessai/explainer-video, our fork https://github.com/syok-labs/explainer-video). `src/explainer-styles.js` holds only metadata and links: id, title, tagline, category, colour palette and the link to each style's public demo page. No template code, film or music is copied; the demo pages carry their own credits.
+
+MIT License. Copyright (c) 2026 Crazy Mei (@CrazyKaomei / github.com/kaomei).
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
