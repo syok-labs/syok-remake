@@ -117,15 +117,35 @@
 .rmk-menu button { text-align: left; background: transparent; border: 0; padding: 9px 12px; border-radius: 10px; }
 .rmk-menu button:hover { background: var(--rmk-ph2); color: #fff; }
 
-/* ---------- top bar (mobile / collapsed) ---------- */
-.rmk-top {
-  display: none; align-items: center; gap: 12px; padding: 10px 14px; background: var(--rmk-panel);
-  border-bottom: 1px solid var(--rmk-line);
+/* ---------- top bar (same look as the public Syok Remake page) ---------- */
+.rmk-bar {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 20px;
+  padding: 10px 20px; background: #fff; color: #14102b; border-bottom: 1px solid #e6e1f3;
 }
-.rmk-top .rmk-logo { font-size: 18px; }
+.rmk-bar .rmk-burger { display: none; border-color: #e6e1f3; color: #14102b; }
+.rmk-bar .rmk-burger:hover { background: #f6f3ff; }
+.rmk-bar :focus-visible { outline-color: #6d28d9; }
+.rmk-brand { display: inline-flex; align-items: center; gap: 9px; font: 800 18px/1 var(--rmk-sans); color: #14102b; text-decoration: none; white-space: nowrap; }
+.rmk-brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(90deg, #7c3aed, #6366f1); color: #fff; }
+.rmk-bar-nav { margin: 0 auto; }
+.rmk-bar-nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; }
+.rmk-bar-nav a { color: #5b5575; text-decoration: none; font-size: 15px; font-weight: 600; }
+.rmk-bar-nav a:hover { color: #14102b; }
+.rmk-bar-right { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.rmk-bar-chip, .rmk-bar-gh {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid #e6e1f3;
+  border-radius: 999px; font-size: 14px; font-weight: 600; color: #14102b; text-decoration: none; background: #fff;
+}
+.rmk-bar-open {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px;
+  border-radius: 12px; background: #000; color: #fff; font-weight: 700; text-decoration: none;
+}
+.rmk-bar-open:hover { background: #2a2540; }
+@media (max-width: 900px) { .rmk-bar-nav { display: none; } }
+@media (max-width: 480px) { .rmk-bar-gh, .rmk-bar-chip { display: none; } .rmk-bar { padding: 8px 12px; gap: 10px; } .rmk-bar-open { padding: 0 12px; min-height: 38px; font-size: 14px; } }
 .rmk-col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .rmk-app.rmk-collapsed .rmk-side { display: none; }
-.rmk-app.rmk-collapsed .rmk-top { display: flex; }
+.rmk-app.rmk-collapsed .rmk-bar .rmk-burger { display: inline-flex; }
 .rmk-scrim { display: none; }
 
 /* ---------- main ---------- */
@@ -254,7 +274,7 @@
 }
 @media (max-width: 699px) {
   .rmk-app { flex-direction: column; }
-  .rmk-top { display: flex; }
+  .rmk-bar .rmk-burger { display: inline-flex; }
   .rmk-side {
     position: absolute; top: 0; bottom: 0; left: 0; z-index: 40; width: min(300px, 86vw); flex: none;
     transform: translateX(-102%); visibility: hidden; transition: transform .18s ease, visibility .18s;
@@ -308,3 +328,34 @@
 .rmk-final-video { max-width: 100%; border-radius: 8px; }
 .rmk-final-video[hidden] { display: none; }
 .rmk-final-err:empty { display: none; }
+
+/* ---------- hero (dark, tilted cards, link bar) ---------- */
+.rmk-hero {
+  position: relative; overflow: hidden; margin: 0 0 24px; padding: clamp(40px, 8vw, 80px) 20px clamp(36px, 6vw, 64px);
+  border-radius: 24px; background-color: #07050e; background-image: radial-gradient(900px 500px at 50% 0, #2a1065 0, transparent 70%);
+  color: #fff; text-align: center;
+}
+.rmk-hero :focus-visible { outline-color: #fff; }
+.rmk-collage { position: absolute; inset: 0; opacity: .5; pointer-events: none; }
+.rmk-tilt { position: absolute; width: 130px; padding: 8px; border-radius: 18px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .2); box-shadow: 0 14px 40px rgba(0, 0, 0, .5); }
+.rmk-tilt-img { height: 130px; border-radius: 12px; }
+.rmk-tilt i { display: block; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .35); margin-top: 8px; }
+.rmk-tilt i.rmk-s { width: 60%; }
+.rmk-hero-in { position: relative; max-width: 720px; margin: 0 auto; }
+.rmk-kicker { display: inline-block; margin: 0 0 14px; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.rmk-hero .rmk-h1 { font: 800 clamp(30px, 5.4vw, 54px)/1.1 var(--rmk-sans); color: #fff; margin: 0 auto 14px; max-width: 760px; text-wrap: balance; }
+.rmk-sub { max-width: 560px; margin: 0 auto 20px; color: #ddd9ee; font-size: clamp(15px, 2vw, 18px); }
+.rmk-plats { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0 0 24px; padding: 0; list-style: none; }
+.rmk-plats li { padding: 6px 16px; border-radius: 999px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .26); color: #fff; font-weight: 600; font-size: 14px; }
+.rmk-herobar { display: flex; align-items: center; gap: 10px; max-width: 680px; margin: 0 auto; padding: 8px 8px 8px 22px; border-radius: 999px; background: #fff; text-align: left; }
+.rmk-herobar .rmk-input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: #14102b; font-size: 16px; padding: 8px 0; box-shadow: none; }
+.rmk-herobar .rmk-input::placeholder { color: #5b5575; opacity: 1; }
+.rmk-herobar .rmk-input:focus-visible { outline: 0; }
+.rmk-herobar:focus-within { outline: 3px solid #c4b5fd; outline-offset: 2px; }
+.rmk-herobar .rmk-check { flex: none; border-radius: 999px; min-height: 46px; background: linear-gradient(90deg, #7c3aed, #6366f1); border-color: transparent; color: #fff; }
+.rmk-herobar .rmk-check:disabled { background: #e4dff5; color: #504a6b; }
+@media (max-width: 480px) {
+  .rmk-herobar { flex-direction: column; align-items: stretch; border-radius: 22px; padding: 12px; gap: 6px; }
+  .rmk-herobar .rmk-input { padding: 6px 8px; }
+  .rmk-tilt { width: 96px; } .rmk-tilt-img { height: 90px; }
+}
