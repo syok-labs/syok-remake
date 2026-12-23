@@ -16,9 +16,30 @@
   var MAX_NOTE = 500;
   var MAX_JSON = 4000000;      // whole saved task (chars)
   var MAX_REDOS = 2;
+  var LENGTH_TOLERANCE = 0.10; // the scenes together must be within 10% of the reference length
   var PLATFORMS = ['youtube', 'tiktok', 'instagram', 'x', 'facebook', 'other'];
   var STATUSES = ['pending', 'pass', 'fail', 'kept'];
   var CHECKLIST = ['Shot type', 'Subject position', 'Main colour', 'On-screen text'];
+
+  // A short fingerprint of some text (two 32-bit FNV-style passes, 16 hex chars). Not a secret and not for security:
+  // it only tells "same content" from "changed", the way a verdict is tied to the exact clip it was given for.
+  function hashText(str) {
+    var a = 0x811c9dc5, b = 0x01000193 ^ 0x9e3779b9, i, c;
+    str = String(str);
+    for (i = 0; i < str.length; i++) {
+      c = str.charCodeAt(i);
+      a = Math.imul(a ^ c, 0x01000193) >>> 0;
+      b = Math.imul(b ^ c, 0x85ebca6b) >>> 0;
+      b = (b ^ (b >>> 13)) >>> 0;
+    }
+    return ('00000000' + a.toString(16)).slice(-8) + ('00000000' + b.toString(16)).slice(-8);
+  }
+  function cleanHash(h) { return typeof h === 'string' && /^[0-9a-f]{16}$/.test(h) ? h : null; }
+  // What a clip was made from: the time span, the note and the swapped-in picture. If any of these change after the
+  // clip was made, the clip is out of date and that one scene must be made again (the other scenes stay as they are).
+  function inputsHash(s) {
+    return hashText([s.start, s.end, s.note || '', s.swap && s.swap.url ? s.swap.url : ''].join('|'));
+  }
 
   function isNum(n) { return typeof n === 'number' && isFinite(n); }
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -62,14 +83,20 @@
     var redos = isNum(s.redosUsed) ? Math.min(MAX_REDOS, Math.max(0, Math.floor(s.redosUsed))) : 0;
     var clip = cleanMedia(s.clip);
     var grade = cleanGrade(s.lastGrade);
+    // A verdict only counts for the exact clip it was given for (checkedHash). Any other clip: back to pending.
+    var checked = cleanHash(s.checkedHash);
+    var verdictStands = !!clip && !!checked && checked === hashText(clip.url);
+    if (!verdictStands && status !== 'pending') { status = 'pending'; grade = null; }
     if ((status === 'pass' || status === 'fail') && !grade) status = 'pending';
     if (status === 'pass' && !grade.pass) status = 'fail';
     if (status === 'fail' && grade.pass) status = 'pending';
     var approved = s.approved === true && !!clip && status !== 'fail' && status !== 'pending';
+    var fromHash = clip ? cleanHash(s.madeFrom) : null;
     return {
       id: s.id, start: s.start, end: s.end, note: cleanNote(s.note),
       redosUsed: redos, status: status, lastGrade: grade, keptAnyway: status === 'kept',
-      clip: clip, swap: cleanMedia(s.swap), approved: approved
+      clip: clip, swap: cleanMedia(s.swap), approved: approved,
+      checkedHash: status === 'pending' ? null : checked, madeFrom: fromHash
     };
   }
 
@@ -132,7 +159,7 @@
       var timing = false;
       if (has(patch, 'start') && patch.start !== s.start) { ch.start = patch.start; timing = true; }
       if (has(patch, 'end') && patch.end !== s.end) { ch.end = patch.end; timing = true; }
-      if (timing) { ch.clip = null; ch.swap = null; ch.status = 'pending'; ch.lastGrade = null; ch.approved = false; ch.keptAnyway = false; }
+      if (timing) { ch.clip = null; ch.swap = null; ch.status = 'pending'; ch.lastGrade = null; ch.approved = false; ch.keptAnyway = false; ch.checkedHash = null; ch.madeFrom = null; }
       return merge(s, ch);
     });
   }
@@ -141,7 +168,7 @@
   function recordClip(task, sceneId, clip) {
     if (!cleanMedia(clip)) throw new Error('recordClip needs {url} with an https link or a small data: image/video');
     return change(task, sceneId, function (s) {
-      return merge(s, { clip: clip, status: 'pending', lastGrade: null, keptAnyway: false, approved: false });
+      return merge(s, { clip: clip, status: 'pending', lastGrade: null, keptAnyway: false, approved: false, checkedHash: null, madeFrom: inputsHash(s) });
     });
   }
 
@@ -157,11 +184,11 @@
       if (!s.clip) throw new Error('Scene ' + sceneId + ' has no clip to check yet');
       if (verdict.kept === true) {
         if (s.status !== 'fail' || s.redosUsed < MAX_REDOS) throw new Error('Keep anyway is only allowed after a failed check with all ' + MAX_REDOS + ' redos used');
-        return merge(s, { status: 'kept', keptAnyway: true, approved: false });
+        return merge(s, { status: 'kept', keptAnyway: true, approved: false, checkedHash: hashText(s.clip.url) });
       }
       var g = cleanGrade(verdict);
       if (!g) throw new Error('recordVerdict needs {pass:true} or {pass:false, failed:[checklist names]}');
-      return merge(s, { status: g.pass ? 'pass' : 'fail', lastGrade: g, keptAnyway: false, approved: false });
+      return merge(s, { status: g.pass ? 'pass' : 'fail', lastGrade: g, keptAnyway: false, approved: false, checkedHash: hashText(s.clip.url) });
     });
   }
 
@@ -169,25 +196,39 @@
   function approveScene(task, sceneId) {
     return change(task, sceneId, function (s) {
       if (!s.clip) throw new Error('Scene ' + sceneId + ' has no clip, so it cannot be approved');
+      if (isStale(s)) throw new Error('Scene ' + sceneId + ' changed after its clip was made, so make that scene again first');
       if (s.status !== 'pass' && s.status !== 'kept') throw new Error('Scene ' + sceneId + ' has no passing check, so it cannot be approved');
       return merge(s, { approved: true });
     });
   }
 
+  function isStale(s) { return !!s && !!s.clip && s.madeFrom !== inputsHash(s); }
+
+  // The scenes together must be within 10% of the reference length, or the remake would run noticeably long or short.
+  function lengthCheck(task) {
+    var scenes = task && Array.isArray(task.scenes) ? task.scenes : [];
+    var dur = task && isNum(task.durationSec) ? task.durationSec : 0;
+    var total = 0;
+    scenes.forEach(function (s) { total += (s.end - s.start); });
+    var off = dur > 0 ? Math.abs(total - dur) / dur : 1;
+    return { ok: dur > 0 && off <= LENGTH_TOLERANCE + 1e-9, totalSec: Math.round(total * 10) / 10, referenceSec: dur, off: Math.round(off * 1000) / 1000, tolerance: LENGTH_TOLERANCE };
+  }
+
   function summary(task) {
     var scenes = task && Array.isArray(task.scenes) ? task.scenes : [];
-    var done = 0, approved = 0, needsLook = 0, ids = [];
+    var done = 0, approved = 0, needsLook = 0, ids = [], staleIds = [];
     scenes.forEach(function (s) {
       if (s.clip) done++;
       if (s.approved) approved++;
       if (s.clip && !s.approved) { needsLook++; ids.push(s.id); }
+      if (isStale(s)) staleIds.push(s.id);
     });
-    return { total: scenes.length, done: done, approved: approved, needsLook: needsLook, needsLookIds: ids };
+    return { total: scenes.length, done: done, approved: approved, needsLook: needsLook, needsLookIds: ids, staleIds: staleIds, length: lengthCheck(task) };
   }
 
   function canFinish(task) {
-    return !!task && Array.isArray(task.scenes) && task.scenes.length > 0 &&
-      task.scenes.every(function (s) { return !!s && s.approved === true && !!s.clip; });
+    return !!task && Array.isArray(task.scenes) && task.scenes.length > 0 && lengthCheck(task).ok &&
+      task.scenes.every(function (s) { return !!s && s.approved === true && !!s.clip && !isStale(s); });
   }
 
   function serialize(task) {
@@ -213,6 +254,7 @@
     VERSION: VERSION, MAX_SCENES: MAX_SCENES, MAX_DATA_URI: MAX_DATA_URI, MAX_JSON: MAX_JSON,
     createTask: createTask, updateScene: updateScene, recordClip: recordClip, recordSwap: recordSwap,
     recordVerdict: recordVerdict, approveScene: approveScene, summary: summary, canFinish: canFinish,
+    hashText: hashText, lengthCheck: lengthCheck, isStale: isStale, LENGTH_TOLERANCE: LENGTH_TOLERANCE,
     serialize: serialize, parse: parse
   };
 });

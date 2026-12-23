@@ -81,10 +81,11 @@ test('approveScene: never approves a scene with no clip, a failed check, or no c
 
 test('summary: done / approved / needing a look', () => {
   let t = mk();
-  assert.deepStrictEqual(T.summary(t), { total: 3, done: 0, approved: 0, needsLook: 0, needsLookIds: [] });
+  const pick = (x) => ({ total: x.total, done: x.done, approved: x.approved, needsLook: x.needsLook, needsLookIds: x.needsLookIds });
+  assert.deepStrictEqual(pick(T.summary(t)), { total: 3, done: 0, approved: 0, needsLook: 0, needsLookIds: [] });
   t = T.recordClip(t, 1, clip(1)); t = T.recordVerdict(t, 1, PASS); t = T.approveScene(t, 1);
   t = T.recordClip(t, 2, clip(2));
-  assert.deepStrictEqual(T.summary(t), { total: 3, done: 2, approved: 1, needsLook: 1, needsLookIds: [2] });
+  assert.deepStrictEqual(pick(T.summary(t)), { total: 3, done: 2, approved: 1, needsLook: 1, needsLookIds: [2] });
 });
 
 test('canFinish: true only when every scene is approved', () => {
@@ -132,7 +133,8 @@ test('parse: unknown fields dropped, hostile values cleaned, approval cannot be 
   assert.strictEqual(p.scenes[1].clip, null); assert.strictEqual(p.scenes[1].approved, false);
   assert.strictEqual(p.scenes[1].status, 'pending');
   assert.deepStrictEqual(p.scenes[2].clip, { url: 'https://cdn.example.com/c.mp4', note: '' });
-  assert.deepStrictEqual(p.scenes[2].lastGrade.failed, ['Shot type']);
+  // a verdict written by hand has no fingerprint of this clip, so it does not count: back to pending
+  assert.strictEqual(p.scenes[2].status, 'pending'); assert.strictEqual(p.scenes[2].lastGrade, null);
   assert.strictEqual(p.scenes[2].redosUsed, 2);
   assert.strictEqual(p.scenes[2].approved, false);          // failed check
   assert.strictEqual(T.canFinish(p), false);
@@ -145,4 +147,56 @@ test('parse: oversize data: URIs are dropped, small ones kept', () => {
   const p = T.parse(JSON.stringify(g));
   assert.strictEqual(p.scenes[0].clip, null);
   assert.strictEqual(p.scenes[1].clip.url, 'data:image/png;base64,AAAA');
+});
+
+// ---- ideas adopted from reading how others check remakes (our own code): verdict tied to the exact clip,
+// ---- a fingerprint of what each clip was made from, and the 10% length check.
+test('verdict is tied to the exact clip: a different clip resets it, even through parse', () => {
+  let t = mk(); t = T.recordClip(t, 1, clip(1)); t = T.recordVerdict(t, 1, PASS); t = T.approveScene(t, 1);
+  assert.strictEqual(t.scenes[0].approved, true);
+  assert.strictEqual(T.parse(T.serialize(t)).scenes[0].approved, true);       // same clip: stays approved
+  const o = JSON.parse(T.serialize(t)); o.scenes[0].clip.url = 'https://cdn.example.com/other.mp4';
+  const p = T.parse(JSON.stringify(o));                                        // clip swapped behind our back
+  assert.strictEqual(p.scenes[0].status, 'pending'); assert.strictEqual(p.scenes[0].approved, false); assert.strictEqual(p.scenes[0].lastGrade, null);
+  const forged = JSON.parse(T.serialize(t)); forged.scenes[0].checkedHash = '0000000000000000';
+  assert.strictEqual(T.parse(JSON.stringify(forged)).scenes[0].approved, false);
+  assert.strictEqual(T.hashText('a'), T.hashText('a')); assert.notStrictEqual(T.hashText('a'), T.hashText('b'));
+  assert.ok(/^[0-9a-f]{16}$/.test(T.hashText('hello')));
+});
+
+test('a new clip resets the verdict and approval of that scene only', () => {
+  let t = allApproved();
+  t = T.recordClip(t, 2, clip(9));
+  assert.deepStrictEqual(t.scenes.map(s => s.approved), [true, false, true]);
+  assert.strictEqual(t.scenes[1].status, 'pending');
+  assert.strictEqual(T.canFinish(t), false);
+});
+
+test('changing a scene after its clip was made marks only that scene stale and blocks approval and finish', () => {
+  let t = allApproved();
+  assert.deepStrictEqual(T.summary(t).staleIds, []);
+  t = T.updateScene(t, 2, { note: 'new idea' });                               // note changed, clip kept
+  assert.deepStrictEqual(T.summary(t).staleIds, [2]);
+  assert.strictEqual(T.isStale(t.scenes[1]), true); assert.strictEqual(T.isStale(t.scenes[0]), false);
+  assert.strictEqual(T.canFinish(t), false);
+  assert.throws(() => T.approveScene(T.recordVerdict(t, 2, PASS), 2), /make that scene again/);
+  t = T.recordClip(t, 2, clip(5)); t = T.recordVerdict(t, 2, PASS); t = T.approveScene(t, 2);   // made again
+  assert.deepStrictEqual(T.summary(t).staleIds, []); assert.strictEqual(T.canFinish(t), true);
+  let u = allApproved(); u = T.recordSwap(u, 1, { url: 'https://cdn.example.com/face.png' });   // new face after the clip
+  assert.deepStrictEqual(T.summary(u).staleIds, [1]); assert.strictEqual(T.canFinish(u), false);
+});
+
+test('length check: scenes together must be within 10% of the reference, else the remake cannot finish', () => {
+  assert.strictEqual(T.lengthCheck(mk()).ok, true);
+  assert.strictEqual(T.LENGTH_TOLERANCE, 0.1);
+  const short = T.createTask({ link: 'https://youtu.be/abc', durationSec: 20, scenes: [{ id: 1, start: 0, end: 10 }, { id: 2, start: 10, end: 17 }] });
+  const r = T.lengthCheck(short);                                              // 17 of 20 seconds: 15% short
+  assert.strictEqual(r.ok, false); assert.strictEqual(r.totalSec, 17); assert.strictEqual(r.referenceSec, 20); assert.strictEqual(r.off, 0.15);
+  const edge = T.createTask({ link: 'https://youtu.be/abc', durationSec: 20, scenes: [{ id: 1, start: 0, end: 18 }] });
+  assert.strictEqual(T.lengthCheck(edge).ok, true);                            // exactly 10% short is allowed
+  let t = short;
+  [1, 2].forEach(i => { t = T.recordClip(t, i, clip(i)); t = T.recordVerdict(t, i, PASS); t = T.approveScene(t, i); });
+  assert.strictEqual(T.canFinish(t), false);                                   // everything approved but too short
+  assert.strictEqual(T.summary(t).length.ok, false);
+  assert.strictEqual(T.lengthCheck(null).ok, false);
 });
