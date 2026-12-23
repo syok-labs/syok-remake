@@ -214,6 +214,15 @@
     return { ok: dur > 0 && off <= LENGTH_TOLERANCE + 1e-9, totalSec: Math.round(total * 10) / 10, referenceSec: dur, off: Math.round(off * 1000) / 1000, tolerance: LENGTH_TOLERANCE };
   }
 
+  // One plain sentence about the length check, for the screen.
+  function describeLength(lc, sceneCount) {
+    var n = sceneCount > 0 ? 'the ' + sceneCount + ' planned scenes' : 'the planned scenes';
+    if (!lc || !isNum(lc.totalSec) || !isNum(lc.referenceSec) || lc.referenceSec <= 0) return '';
+    return lc.ok
+      ? 'Length check: ' + n + ' add up to ' + lc.totalSec + ' s of the ' + lc.referenceSec + ' s original (inside the 10% limit).'
+      : 'Length warning: ' + n + ' add up to ' + lc.totalSec + ' s but the original is ' + lc.referenceSec + ' s, more than 10% apart, so the remake could not be finished as planned.';
+  }
+
   function summary(task) {
     var scenes = task && Array.isArray(task.scenes) ? task.scenes : [];
     var done = 0, approved = 0, needsLook = 0, ids = [], staleIds = [];
@@ -254,7 +263,7 @@
     VERSION: VERSION, MAX_SCENES: MAX_SCENES, MAX_DATA_URI: MAX_DATA_URI, MAX_JSON: MAX_JSON,
     createTask: createTask, updateScene: updateScene, recordClip: recordClip, recordSwap: recordSwap,
     recordVerdict: recordVerdict, approveScene: approveScene, summary: summary, canFinish: canFinish,
-    hashText: hashText, lengthCheck: lengthCheck, isStale: isStale, LENGTH_TOLERANCE: LENGTH_TOLERANCE,
+    hashText: hashText, lengthCheck: lengthCheck, describeLength: describeLength, isStale: isStale, LENGTH_TOLERANCE: LENGTH_TOLERANCE,
     serialize: serialize, parse: parse
   };
 });

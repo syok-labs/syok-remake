@@ -200,3 +200,13 @@ test('length check: scenes together must be within 10% of the reference, else th
   assert.strictEqual(T.summary(t).length.ok, false);
   assert.strictEqual(T.lengthCheck(null).ok, false);
 });
+
+test('describeLength: one plain sentence, OK or warning, and nothing for missing data', () => {
+  const ok = T.describeLength(T.lengthCheck(mk()), 3);
+  assert.ok(/^Length check: the 3 planned scenes add up to 12 s of the 12 s original/.test(ok));
+  const short = T.createTask({ link: 'https://youtu.be/abc', durationSec: 20, scenes: [{ id: 1, start: 0, end: 10 }, { id: 2, start: 10, end: 17 }] });
+  const bad = T.describeLength(T.lengthCheck(short), 2);
+  assert.ok(/^Length warning: the 2 planned scenes add up to 17 s but the original is 20 s/.test(bad));
+  assert.strictEqual(T.describeLength(T.lengthCheck(null), 0), '');
+  assert.strictEqual(T.describeLength(null, 1), '');
+});
