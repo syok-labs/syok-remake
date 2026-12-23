@@ -746,12 +746,32 @@ function findChromium() {
     });
     assert.ok(await page5.locator('.rmk-app.rmk-ws').count() === 1);
     assert.ok(await page5.locator('.rmk-bar-nav').isHidden() && await page5.locator('.rmk-bar-right').isHidden(), 'the landing links are not in the workspace bar');
-    assert.ok(await page5.locator('.rmk-collage').isHidden() && await page5.locator('.rmk-side').isHidden(), 'no collage, sidebar closed');
-    assert.match(await page5.locator('.rmk-h1').first().innerText(), /remake a post you like/i);
+    assert.ok(await page5.locator('.rmk-collage').isHidden(), 'no collage');
+    assert.match(await page5.locator('.rmk-h1').first().innerText(), /remake a viral video/i);
     assert.strictEqual(await page5.locator('.rmk-herobar .rmk-check').getAttribute('aria-label'), 'Check the link');
     const card = await page5.locator('.rmk-herobar').boundingBox();
     assert.ok(card.height >= 200, 'prompt card is big: ' + card.height);
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), []);
+    const vw = page5.viewportSize().width;
+    if (vw >= 700) {
+      assert.ok(await page5.locator('.rmk-side').isVisible(), 'sidebar is open on a wide screen');
+      assert.strictEqual(Math.round((await page5.locator('.rmk-side').boundingBox()).width), 236);
+    }
+    const tabs = await page5.locator('.rmk-wstab').allInnerTexts();
+    assert.deepStrictEqual(tabs, ['Community', 'Saved', 'Mine']);
+    assert.ok(await page5.locator('.rmk-wstab:disabled').count() === 2, 'Saved and Mine say not built');
+    const n0 = await page5.locator('.rmk-wscard').count();
+    assert.ok(n0 > 0 && n0 <= 10, 'cards: ' + n0);
+    await page5.locator('.rmk-wssearch').fill('zzzznomatch');
+    assert.strictEqual(await page5.locator('.rmk-wscard').count(), 0);
+    await page5.locator('.rmk-wssearch').fill('');
+    assert.strictEqual(await page5.locator('.rmk-wscard').count(), n0);
+    await page5.locator('.rmk-wschip').nth(1).click();
+    assert.ok(await page5.locator('.rmk-wscard').count() > 0);
+    await page5.locator('.rmk-wscard .rmk-wsuse').first().click();
+    assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Look noted/);
+    assert.deepStrictEqual(await page5.evaluate(() => window.__calls), [], 'Use calls nothing');
+    assert.ok(await page5.locator('.rmk-wsall a[href="/syok-remake/templates/"]').count() === 1);
     await page5.evaluate(() => { window.rmkHandle.destroy(); window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), {}); });
     assert.strictEqual(await page5.locator('.rmk-app.rmk-ws').count(), 0, 'without the option the layout is the app one');
     assert.ok(await page5.locator('.rmk-bar-nav').isVisible());
