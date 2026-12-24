@@ -185,7 +185,7 @@
               '</div>' +
             '</div>' +
             '<p class="rmk-note rmk-modeline">' + (isApp ? APP_LINE : PREVIEW_LINE) + '</p>' +
-            '<p class="rmk-note rmk-exchip" role="status" hidden><span class="rmk-exchip-t"></span> <button type="button" class="rmk-btn rmk-sm rmk-exclear">Clear</button></p>' +
+            '<p class="rmk-note rmk-exchip" role="status" hidden><img class="rmk-exchip-i" alt="" width="64" height="86" hidden><span class="rmk-exchip-t"></span> <button type="button" class="rmk-btn rmk-sm rmk-exclear">Clear</button></p>' +
             '<div class="rmk-card-box">' +
               '<div class="rmk-ref-row"><span class="rmk-label">Reference</span><span class="rmk-ref-thumb rmk-ref-main" aria-hidden="true"></span>' +
               '<button type="button" class="rmk-btn rmk-sm rmk-addref">Add reference</button>' +
@@ -712,7 +712,12 @@
     function paintChip() {
       if (!exChip) return;
       exChip.hidden = !exStyle;
-      if (exStyle) q('.rmk-exchip-t', exChip).textContent = 'Look noted: ' + exStyle.title + '. Nothing is generated or charged by this.';
+      if (exStyle) {
+        q('.rmk-exchip-t', exChip).textContent = 'Style chosen: ' + exStyle.title + '. Nothing is generated or charged by this.';
+        var ci = q('.rmk-exchip-i', exChip); if (ci) { ci.src = 'https://syok-labs.github.io/explainer-video/cards/' + exStyle.id + '.webp'; ci.hidden = false; }
+        exChip.classList.remove('rmk-flash'); void exChip.offsetWidth; exChip.classList.add('rmk-flash');
+        if (exChip.scrollIntoView) exChip.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
     }
     /* ?style=<id> (from the Templates page "Use") notes that look, like the Use button does */
     if (deps.layout === 'workspace' && EXS.length) {

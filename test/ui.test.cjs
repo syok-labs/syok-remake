@@ -769,7 +769,7 @@ function findChromium() {
     await page5.locator('.rmk-wschip').nth(1).click();
     assert.ok(await page5.locator('.rmk-wscard').count() > 0);
     await page5.locator('.rmk-wscard .rmk-wsuse').first().click();
-    assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Look noted/);
+    assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Style chosen/);
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), [], 'Use calls nothing');
     assert.ok(await page5.locator('.rmk-wsall a[href="/syok-remake/templates/"]').count() === 1);
     await page5.evaluate(() => { window.rmkHandle.destroy(); window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), {}); });
@@ -790,7 +790,7 @@ function findChromium() {
     for (const [h, rel, t] of hrefs) { assert.match(h, /^https:\/\/syok-labs\.github\.io\/explainer-video\/demos\/[a-z0-9-]+\/$/); assert.match(rel, /noopener/); assert.strictEqual(t, '_blank'); }
     await page5.locator('.rmk-excard [data-exuse]').first().click();
     assert.ok(await page5.locator('.rmk-exchip').isVisible());
-    assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Look noted: .*Nothing is generated or charged/);
+    assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Style chosen: .*Nothing is generated or charged/);
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), []);
     await page5.locator('.rmk-exclear').click();
     assert.ok(await page5.locator('.rmk-exchip').isHidden());
