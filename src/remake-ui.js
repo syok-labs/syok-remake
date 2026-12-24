@@ -168,6 +168,9 @@
         '</div>' +
       '</aside>' +
       '<button type="button" class="rmk-scrim" aria-label="Close menu" tabindex="-1"></button>' +
+      '<nav class="rmk-tabbar" aria-label="Sections">' + NAV.map(function (n) {
+        return '<button type="button" class="rmk-tb" data-route="' + n[0] + '"><span class="rmk-tb-i" aria-hidden="true"></span><span>' + (n[0] === 'inspiration' ? 'Inspiration' : n[1]) + '</span></button>';
+      }).join('') + '<button type="button" class="rmk-tb rmk-tb-more" aria-haspopup="true"><span class="rmk-tb-i" aria-hidden="true">\u22EF</span><span>More</span></button></nav>' +
       '<div class="rmk-col">' +
         '<header class="rmk-bar">' + barHtml + '</header>' +
         '<main class="rmk-main" id="' + uid + '-main" tabindex="-1">' +
@@ -381,6 +384,9 @@
       qa('.rmk-nav-btn').forEach(function (b) {
         if (b.getAttribute('data-route') === r.name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       });
+      qa('.rmk-tb[data-route]').forEach(function (b) {
+        if (b.getAttribute('data-route') === r.name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
       qa('.rmk-task-link').forEach(function (a) {
         if (r.name === 'task' && a.getAttribute('data-task') === String(r.id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
@@ -392,9 +398,10 @@
     function go(name) { location.hash = '#/' + name; }
     on(window, 'hashchange', route);
 
-    qa('.rmk-nav-btn').forEach(function (b) {
-      on(b, 'click', function () { go(b.getAttribute('data-route')); });
+    qa('.rmk-nav-btn, .rmk-tb[data-route]').forEach(function (b) {
+      on(b, 'click', function () { app.classList.remove('rmk-open'); burger.setAttribute('aria-expanded', 'false'); go(b.getAttribute('data-route')); });
     });
+    on(q('.rmk-tb-more'), 'click', function () { if (!app.classList.contains('rmk-open')) toggleSide(); });
 
     /* ---------- sidebar collapse / hamburger ---------- */
     var mobile = function () { return window.matchMedia('(max-width: 699px)').matches; };
