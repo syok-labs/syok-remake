@@ -598,9 +598,13 @@
         window.open('https://syok-ai.com/syok-remake/#faq', '_blank', 'noopener');
         statusEl.textContent = 'Help: opened the FAQ in a new tab.';
       } else if (name === 'Log out') {
-        try { LS_KEYS.forEach(function (k) { window.localStorage.removeItem(k); }); } catch (err) { /* ignore */ }
-        statusEl.textContent = 'Logged out.';
-        window.location.href = '/';
+        /* the page does the full sign-out (same as the Syok app's Log out) when it can; otherwise only this site's sign-in is cleared */
+        if (typeof deps.signOut === 'function') { statusEl.textContent = 'Logging out\u2026'; deps.signOut(); }
+        else {
+          try { LS_KEYS.forEach(function (k) { window.localStorage.removeItem(k); }); } catch (err) { /* ignore */ }
+          statusEl.textContent = 'Logged out.';
+          window.location.href = '/';
+        }
       } else if (name === 'Sign in') {
         /* the page can sign in in place (a small window, without leaving Remake); otherwise the normal sign-in link */
         if (!(typeof deps.signIn === 'function' && deps.signIn())) window.location.href = '/app/?return=' + encodeURIComponent('/syok-remake/workspace/');

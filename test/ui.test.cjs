@@ -925,6 +925,18 @@ function findChromium() {
     assert.strictEqual(page5.url(), before);
   });
 
+  await step('signed in: Log out hands over to the page\u2019s full sign-out when one is given, and clears nothing by itself', async () => {
+    await page5.evaluate(() => { window.rmkHandle.destroy(); location.hash = '#/remake'; window.__so = 0; localStorage.setItem('syok_access_token', 'keep-me');
+      window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api: async () => ({}), apiRaw: async () => ({ ok: true, json: async () => ({ files: [] }) }), signOut: () => { window.__so++; } }); });
+    const before = page5.url();
+    await page5.getByRole('button', { name: 'Account menu' }).click();
+    await page5.locator('.rmk-menu [role="menuitem"]', { hasText: 'Log out' }).click();
+    assert.strictEqual(await page5.evaluate(() => window.__so), 1);
+    assert.strictEqual(await page5.evaluate(() => localStorage.getItem('syok_access_token')), 'keep-me', 'the page\u2019s sign-out owns the clearing');
+    assert.strictEqual(page5.url(), before);
+    await page5.evaluate(() => localStorage.removeItem('syok_access_token'));
+  });
+
   await browser.close();
   console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
 })().catch((e) => { console.error(e); process.exit(1); });
