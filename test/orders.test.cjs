@@ -24,12 +24,13 @@ test('make: needs a real title and an https link; gives a YouTube thumbnail and 
   assert.strictEqual(O.thumb(o), 'https://i.ytimg.com/vi/jNQXAC9IVRw/mqdefault.jpg');
   assert.strictEqual(O.statusLabel(o), 'Link checked');
 });
-test('withPlan: scenes and frames make it Scene plan ready; each scene gets its own frame only when one falls inside it', () => {
+test('withPlan: scenes and frames make it Scene plan ready; every scene gets the reference frame nearest to its start, so no scene is left without a picture', () => {
   const o = O.make({ title: 'T', link: YT, platform: 'youtube' }, 1e12, 0.1);
   const p = O.withPlan(o, { durationSeconds: 12, scenes: [{ id: 1, start: 0, end: 4 }, { id: 2, start: 4, end: 8 }, { id: 3, start: 8, end: 12 }], frames: [{ atSeconds: 3, src: 'data:image/jpeg;base64,QUJD' }, { atSeconds: 9, src: 'data:image/jpeg;base64,REVG' }] }, 1e12 + 5);
   assert.strictEqual(p.id, o.id); assert.strictEqual(O.statusLabel(p), 'Scene plan ready');
   assert.strictEqual(O.frameFor(p, p.scenes[0]), 'data:image/jpeg;base64,QUJD');
-  assert.strictEqual(O.frameFor(p, p.scenes[1]), '');
+  assert.strictEqual(O.frameFor(p, p.scenes[1]), 'data:image/jpeg;base64,QUJD', 'frame at 3 s is nearest to the scene that starts at 4 s');
+  assert.strictEqual(O.frameFor(O.make({ title: 'T', link: YT }, 1e12, 0.4), { start: 0, end: 4 }), '', 'no frames yet: no picture is invented');
   assert.strictEqual(O.frameFor(p, p.scenes[2]), 'data:image/jpeg;base64,REVG');
   assert.strictEqual(O.thumb(p), 'data:image/jpeg;base64,QUJD');
 });

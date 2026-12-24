@@ -457,7 +457,7 @@
       tl.innerHTML = o.scenes.map(function (sc, i) {
         var f = ordersMod.frameFor(o, sc);
         return '<li class="rmk-scene"><div class="rmk-scene-top"><span class="rmk-time">Scene ' + (i + 1) + ' \u00B7 ' + ordersMod.clock(sc.start) + ' - ' + ordersMod.clock(sc.end) + '</span>' +
-          '<span class="rmk-pill">Planned</span></div>' + (f ? '<img class="rmk-order-frame" alt="Reference frame for scene ' + (i + 1) + '" src="' + esc(f) + '">' : '') + '</li>';
+          '<span class="rmk-pill">Planned</span></div>' + (f ? '<img class="rmk-order-frame" alt="Nearest reference frame for scene ' + (i + 1) + '" src="' + esc(f) + '">' : '') + '</li>';
       }).join('');
       q('.rmk-order-reopen', info).onclick = function () { link.value = o.link; link.dispatchEvent(new Event('input', { bubbles: true })); curOrder = o; go('remake'); link.focus(); };
       q('.rmk-order-del', info).onclick = function () {
