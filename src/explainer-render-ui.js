@@ -45,8 +45,11 @@
     q('.rmk-rn-enh').addEventListener('click', function () {
       var idea = q('.rmk-rn-script').value, sid = q('.rmk-rn-style').value;
       var sty = styles.filter(function (s) { return s.id === sid; })[0] || {};
+      var langLine = function () {
+        try { var l = window.localStorage.getItem('syok_remake_script_lang'); return l && l !== 'English' && /^[^<>{}\n]{2,40}$/.test(l) ? '\nWrite every spoken line in ' + l + '. Keep the JSON keys in English.' : ''; } catch (e) { return ''; }
+      };
       var chat = typeof deps.api === 'function' ? function (p) {
-        return Promise.resolve(deps.api('/v1/chat', { method: 'POST', body: JSON.stringify({ privateChat: true, messages: [{ role: 'user', content: p }] }) })).then(replyText);
+        return Promise.resolve(deps.api('/v1/chat', { method: 'POST', body: JSON.stringify({ privateChat: true, messages: [{ role: 'user', content: p + langLine() }] }) })).then(replyText);
       } : null;
       q('.rmk-rn-warn').textContent = 'Working on it…';
       R.enhancePrompt({ idea: idea, style: sty.title || sid, aspect: q('.rmk-rn-asp').value, durationSec: Number(q('.rmk-rn-dur').value) }, { chat: chat })

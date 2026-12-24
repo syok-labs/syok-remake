@@ -449,25 +449,31 @@
 @keyframes rmkflash { 0% { box-shadow: 0 0 0 0 rgba(124,58,237,.55); } 100% { box-shadow: 0 0 0 16px rgba(124,58,237,0); } }
 @media (prefers-reduced-motion: reduce) { .rmk-exchip.rmk-flash { animation: none; } }
 
-/* ---------- narrow pane: bottom tab bar instead of a hamburger drawer ---------- */
-.rmk-tabbar { display: none; }
+/* ---------- narrow pane: the menu is a full-height drawer with a clear close button ---------- */
 @media (max-width: 699px) {
-  .rmk-bar .rmk-burger { display: none; }
-  .rmk-app { padding-bottom: 64px; }
-  .rmk-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: #fff; border-top: 1px solid #e6e1f3; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); gap: 2px; }
-  .rmk-tb { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border: 0; background: none; font: inherit; font-size: 11px; color: #6b6585; border-radius: 12px; cursor: pointer; }
-  .rmk-tb > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rmk-tb-i { width: 28px; height: 24px; border-radius: 12px; display: grid; place-items: center; font-size: 16px; line-height: 1; }
-  .rmk-tb[aria-current="page"] { color: #4c1d95; font-weight: 700; }
-  .rmk-tb[aria-current="page"] .rmk-tb-i { background: #ede9fe; }
-  .rmk-tb:not([data-route]) .rmk-tb-i { background: none; }
-  .rmk-app.rmk-open .rmk-tabbar { display: none; }
-  .rmk-collapse { font-size: 0; }
-  .rmk-collapse::after { content: "\2715"; font-size: 16px; }
+  .rmk-side { width: min(320px, 88vw); box-shadow: 0 0 40px rgba(0, 0, 0, .35); }
+  .rmk-side .rmk-nav-btn { min-height: 48px; font-size: 16px; }
+  .rmk-side .rmk-task-link { min-height: 44px; }
+  .rmk-collapse { font-size: 0; width: 44px; height: 44px; }
+  .rmk-collapse::after { content: "\2715"; font-size: 18px; }
+  .rmk-bar .rmk-burger { width: 44px; height: 44px; }
 }
-@media (max-width: 699px) {
-  .rmk-tb[data-route="remake"] .rmk-tb-i::before { content: "\26A1"; }
-  .rmk-tb[data-route="starters"] .rmk-tb-i::before { content: "\25A6"; }
-  .rmk-tb[data-route="assets"] .rmk-tb-i::before { content: "\1F4C1"; }
-  .rmk-tb[data-route="inspiration"] .rmk-tb-i::before { content: "\2606"; }
-}
+/* ---------- account menu dialogs ---------- */
+.rmk-sheet { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .55); display: grid; place-items: center; padding: 16px; }
+.rmk-sheet-box { width: min(480px, 100%); max-height: 86vh; overflow: auto; background: #fff; color: #14102b; border-radius: 18px; padding: 18px 20px 22px; }
+.rmk-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rmk-sheet-head h2 { margin: 0; font-size: 18px; color: #14102b; }
+.rmk-sheet-head .rmk-icon-btn { color: #14102b; border-color: #e6e1f3; }
+.rmk-sheet-body p, .rmk-sheet-body label { font-size: 14px; line-height: 1.5; color: #3b3654; margin: 12px 0 0; display: block; }
+.rmk-sheet-list { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid #ece8f6; }
+.rmk-sheet-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #ece8f6; font-size: 14px; color: #14102b; }
+.rmk-sheet-list a:not(.rmk-btn) { color: #6d28d9; font-weight: 600; }
+.rmk-sheet-body .rmk-btn { color: #14102b; border: 1px solid #d9d3ee; background: #f6f3ff; text-decoration: none; white-space: nowrap; }
+.rmk-sheet-body .rmk-langsel { margin-top: 8px; width: 100%; background: #fff; color: #14102b; border: 1px solid #d9d3ee; }
+@media (max-width: 699px) { .rmk-sheet { place-items: end center; padding: 0; } .rmk-sheet-box { width: 100%; border-radius: 18px 18px 0 0; } }
+/* ---------- templates strip: save star, result count, working Saved / Mine tabs ---------- */
+.rmk-wstab { cursor: pointer; }
+.rmk-wssave { position: absolute; right: 8px; top: 8px; width: 34px; height: 34px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .92); color: #14102b; font-size: 17px; line-height: 1; cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.rmk-wssave[aria-pressed="true"] { background: #6d28d9; color: #fff; }
+.rmk-wscount { margin: 10px 0 0; font-size: 13px; }
+@media (max-width: 699px) { .rmk-wssearch { width: 100%; height: 42px; font-size: 16px; } .rmk-wstabs { width: 100%; } }

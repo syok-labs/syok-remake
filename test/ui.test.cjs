@@ -163,13 +163,26 @@ function findChromium() {
       ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help', 'Sign in']);
     await page.keyboard.press('Escape');
     assert.ok(!(await page.locator('.rmk-menu').isVisible()));
-    for (const [item, want] of [['My orders', 'All tasks'], ['Connections & API keys', 'Apify token'], ['Language', 'only English'], ['Theme', 'Theme:']]) {
-      await page.getByRole('button', { name: 'Account menu' }).click();
-      await page.locator('.rmk-menu [role="menuitem"]', { hasText: item }).click();
-      const st = await page.locator('[role="status"]').allInnerTexts();
-      assert.ok(st.some((t) => t.includes(want)), item + ' gave no visible result: ' + JSON.stringify(st));
-      assert.ok(!/not available in preview/.test(st.join(' ')), item + ' still says not available');
-    }
+    const openItem = async (item) => { await page.getByRole('button', { name: 'Account menu' }).click(); await page.locator('.rmk-menu [role="menuitem"]', { hasText: item }).click(); };
+    await openItem('My orders');
+    assert.ok(await page.locator('.rmk-sheet-list li').count() >= 1, 'orders are listed');
+    assert.strictEqual(await page.locator('.rmk-sheet a[href="/app/?door=account"]').count(), 1);
+    await page.locator('.rmk-sheet-x').click();
+    assert.strictEqual(await page.locator('.rmk-sheet').count(), 0);
+    await openItem('Connections & API keys');
+    assert.match(await page.locator('.rmk-sheet').innerText(), /Apify[\s\S]*Hindsight[\s\S]*GitHub token/);
+    assert.ok(await page.locator('.rmk-sheet a[href="/app/?page=secrets"]').count() >= 1);
+    await page.locator('[data-sheet-apify]').click();
+    assert.ok(await page.locator('.rmk-keyform').isVisible(), 'Connect here opens the Apify token form');
+    await openItem('Language');
+    await page.locator('.rmk-langsel').selectOption('Bahasa Melayu');
+    assert.match(await page.locator('.rmk-sheet-note').innerText(), /Saved: Bahasa Melayu/);
+    assert.strictEqual(await page.evaluate(() => localStorage.getItem('syok_remake_script_lang')), 'Bahasa Melayu');
+    await page.keyboard.press('Escape');
+    assert.strictEqual(await page.locator('.rmk-sheet').count(), 0);
+    await page.evaluate(() => localStorage.removeItem('syok_remake_script_lang'));
+    await openItem('Theme');
+    assert.match((await page.locator('[role="status"]').allInnerTexts()).join(' '), /Theme: /);
     await page.getByRole('button', { name: 'Account menu' }).click();
     await page.locator('.rmk-menu [role="menuitem"]', { hasText: 'Theme' }).click();
   });
@@ -215,9 +228,9 @@ function findChromium() {
     assert.strictEqual(await cols(), 1);
   });
 
-  await step('at 390px sidebar collapses to a bottom tab bar, no horizontal scroll on any panel', async () => {
+  await step('at 390px sidebar collapses, hamburger visible, no horizontal scroll on any panel', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.ok(await page.locator('.rmk-tabbar').isVisible(), 'tab bar hidden');assert.ok(await page.locator('.rmk-burger').isHidden(), 'hamburger should be replaced by the tab bar');
+    assert.ok(await page.locator('.rmk-burger').isVisible(), 'hamburger hidden');
     // the drawer slides out over ~0.2s after the resize, so wait for it to be hidden
     await page.locator('.rmk-side').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => assert.fail('sidebar still visible at 390px'));
     for (const hash of ['#/remake', '#/starters', '#/assets', '#/inspiration', '#/task/1']) {
@@ -225,10 +238,15 @@ function findChromium() {
       const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bw: document.body.scrollWidth, app: document.querySelector('.rmk-app').scrollWidth }));
       assert.ok(o.sw <= o.cw && o.bw <= o.cw && o.app <= o.cw, hash + ' overflows: ' + JSON.stringify(o));
     }
-    await page.locator('.rmk-tb[data-route="starters"]').click();
-    assert.strictEqual(await page.evaluate(() => location.hash), '#/starters');
-    assert.strictEqual(await page.locator('.rmk-tb[data-route="starters"]').getAttribute('aria-current'), 'page');
-    await page.locator('.rmk-tb-more').click();
+    await page.locator('.rmk-burger').click();
+    await page.locator('.rmk-side').waitFor({ state: 'visible', timeout: 3000 });
+    // the close button inside the drawer is a real, labelled close control on a narrow pane
+    assert.strictEqual(await page.locator('.rmk-collapse').getAttribute('aria-label'), 'Close menu');
+    const cb = await page.locator('.rmk-collapse').boundingBox();
+    assert.ok(cb.width >= 44 && cb.height >= 44, 'close button is a full touch target');
+    await page.locator('.rmk-collapse').click();
+    await page.locator('.rmk-side').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => assert.fail('close button did not close the drawer'));
+    await page.locator('.rmk-burger').click();
     await page.locator('.rmk-side').waitFor({ state: 'visible', timeout: 3000 }).catch(async () => assert.fail('drawer did not open: ' + (await page.evaluate(() => document.querySelector('.rmk-app').className))));
     await page.locator('.rmk-side .rmk-nav-btn', { hasText: 'Starters' }).click();
     await page.locator('.rmk-side').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => assert.fail('drawer did not close after navigating'));
@@ -711,7 +729,7 @@ function findChromium() {
       assert.ok(o.sw <= o.cw && o.app <= o.cw, w + ' overflows ' + JSON.stringify(o));
       for (const k of ['input', 'btn']) assert.ok(o[k].l >= 0 && o[k].r <= o.cw, w + ' ' + k + ' is off screen');
       assert.strictEqual(await page4.locator('.rmk-bar-open').count(), 0, 'Open the app button is gone');
-      if (w <= 699) assert.ok(await page4.locator('.rmk-tabbar').isVisible());
+      if (w <= 699) assert.ok(await page4.locator('.rmk-bar .rmk-burger').isVisible());
     }
     await page4.setViewportSize({ width: 1280, height: 800 });
   });
@@ -771,7 +789,33 @@ function findChromium() {
     }
     const tabs = await page5.locator('.rmk-wstab').allInnerTexts();
     assert.deepStrictEqual(tabs, ['Community', 'Saved', 'Mine']);
-    assert.ok(await page5.locator('.rmk-wstab:disabled').count() === 2, 'Saved and Mine say not built');
+    assert.strictEqual(await page5.locator('.rmk-wstab:disabled').count(), 0, 'Saved and Mine are built now');
+    // Saved: empty at first, star a card, it appears under Saved, unstar removes it
+    await page5.locator('.rmk-wstab', { hasText: 'Saved' }).click();
+    assert.strictEqual(await page5.locator('.rmk-wscard').count(), 0);
+    assert.match(await page5.locator('.rmk-wsgrid').innerText(), /Nothing saved yet/);
+    await page5.locator('.rmk-wstab', { hasText: 'Community' }).click();
+    const savedTitle = await page5.locator('.rmk-wscard h3').nth(2).innerText();
+    await page5.locator('.rmk-wscard .rmk-wssave').nth(2).click();
+    assert.strictEqual(await page5.locator('.rmk-wscard .rmk-wssave').nth(2).getAttribute('aria-pressed'), 'true');
+    await page5.locator('.rmk-wstab', { hasText: 'Saved' }).click();
+    assert.deepStrictEqual(await page5.locator('.rmk-wscard h3').allInnerTexts(), [savedTitle]);
+    assert.match(await page5.locator('.rmk-wscount').innerText(), /Saved: 1 style/);
+    await page5.locator('.rmk-wscard .rmk-wssave').first().click();
+    assert.strictEqual(await page5.locator('.rmk-wscard').count(), 0);
+    // Mine: empty until a style is used
+    await page5.locator('.rmk-wstab', { hasText: 'Mine' }).click();
+    assert.match(await page5.locator('.rmk-wsgrid').innerText(), /No styles used yet/);
+    await page5.locator('.rmk-wstab', { hasText: 'Community' }).click();
+    // search: by style ID, with a visible count, and "/" focuses the box
+    const anId = await page5.locator('.rmk-wscard .rmk-wsuse').nth(1).getAttribute('data-exuse');
+    await page5.locator('.rmk-wssearch').fill(anId);
+    assert.ok(await page5.locator('.rmk-wscard').count() >= 1, 'search by ID finds the style');
+    assert.match(await page5.locator('.rmk-wscount').innerText(), /match/);
+    await page5.locator('.rmk-wssearch').fill('');
+    await page5.locator('.rmk-wscount').click();
+    await page5.keyboard.press('/');
+    assert.ok(await page5.locator('.rmk-wssearch').evaluate((e) => e === document.activeElement), 'slash focuses search');
     const n0 = await page5.locator('.rmk-wscard').count();
     assert.ok(n0 > 0 && n0 <= 10, 'cards: ' + n0);
     await page5.locator('.rmk-wssearch').fill('zzzznomatch');
@@ -782,6 +826,10 @@ function findChromium() {
     assert.ok(await page5.locator('.rmk-wscard').count() > 0);
     await page5.locator('.rmk-wscard .rmk-wsuse').first().click();
     assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Style chosen/);
+    const usedTitle = await page5.locator('.rmk-wscard h3').first().innerText();
+    await page5.locator('.rmk-wstab', { hasText: 'Mine' }).click();
+    assert.deepStrictEqual(await page5.locator('.rmk-wscard h3').allInnerTexts(), [usedTitle]);
+    await page5.locator('.rmk-wstab', { hasText: 'Community' }).click();
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), [], 'Use calls nothing');
     assert.ok(await page5.locator('.rmk-wsall a[href="/syok-remake/templates/"]').count() === 1);
     await page5.evaluate(() => { window.rmkHandle.destroy(); window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), {}); });
