@@ -51,7 +51,7 @@ jobs:
           npx playwright-core install --with-deps chromium
           sudo apt-get install -y -qq ffmpeg
       - name: Audio tools (the mixer needs numpy even without voice)
-        run: pip install --quiet numpy scipy
+        run: pip install --quiet numpy scipy pillow
       - name: Voice tools (only if voice is on)
         if: ${{ inputs.voice == 'true' }}
         run: pip install --quiet edge-tts
