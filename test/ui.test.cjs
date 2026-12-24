@@ -206,9 +206,9 @@ function findChromium() {
     assert.strictEqual(await cols(), 1);
   });
 
-  await step('at 390px sidebar collapses, hamburger visible, no horizontal scroll on any panel', async () => {
+  await step('at 390px sidebar collapses to a bottom tab bar, no horizontal scroll on any panel', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.ok(await page.locator('.rmk-burger').isVisible(), 'hamburger hidden');
+    assert.ok(await page.locator('.rmk-tabbar').isVisible(), 'tab bar hidden');assert.ok(await page.locator('.rmk-burger').isHidden(), 'hamburger should be replaced by the tab bar');
     // the drawer slides out over ~0.2s after the resize, so wait for it to be hidden
     await page.locator('.rmk-side').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => assert.fail('sidebar still visible at 390px'));
     for (const hash of ['#/remake', '#/starters', '#/assets', '#/inspiration', '#/task/1']) {
@@ -216,9 +216,12 @@ function findChromium() {
       const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bw: document.body.scrollWidth, app: document.querySelector('.rmk-app').scrollWidth }));
       assert.ok(o.sw <= o.cw && o.bw <= o.cw && o.app <= o.cw, hash + ' overflows: ' + JSON.stringify(o));
     }
-    await page.locator('.rmk-burger').click();
+    await page.locator('.rmk-tb[data-route="starters"]').click();
+    assert.strictEqual(await page.evaluate(() => location.hash), '#/starters');
+    assert.strictEqual(await page.locator('.rmk-tb[data-route="starters"]').getAttribute('aria-current'), 'page');
+    await page.locator('.rmk-tb-more').click();
     await page.locator('.rmk-side').waitFor({ state: 'visible', timeout: 3000 }).catch(async () => assert.fail('drawer did not open: ' + (await page.evaluate(() => document.querySelector('.rmk-app').className))));
-    await page.getByRole('button', { name: 'Starters' }).click();
+    await page.locator('.rmk-side .rmk-nav-btn', { hasText: 'Starters' }).click();
     await page.locator('.rmk-side').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => assert.fail('drawer did not close after navigating'));
   });
 
@@ -699,7 +702,7 @@ function findChromium() {
       assert.ok(o.sw <= o.cw && o.app <= o.cw, w + ' overflows ' + JSON.stringify(o));
       for (const k of ['input', 'btn']) assert.ok(o[k].l >= 0 && o[k].r <= o.cw, w + ' ' + k + ' is off screen');
       assert.strictEqual(await page4.locator('.rmk-bar-open').count(), 0, 'Open the app button is gone');
-      if (w <= 699) assert.ok(await page4.locator('.rmk-bar .rmk-burger').isVisible());
+      if (w <= 699) assert.ok(await page4.locator('.rmk-tabbar').isVisible());
     }
     await page4.setViewportSize({ width: 1280, height: 800 });
   });
