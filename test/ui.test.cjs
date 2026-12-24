@@ -173,7 +173,7 @@ function findChromium() {
     assert.match(await page.locator('.rmk-sheet').innerText(), /Apify[\s\S]*Hindsight[\s\S]*GitHub token/);
     assert.ok(await page.locator('.rmk-sheet a[href="/app/?page=secrets"]').count() >= 1);
     await page.locator('[data-sheet-apify]').click();
-    assert.ok(await page.locator('.rmk-keyform').isVisible(), 'Connect here opens the Apify token form');
+    await page.locator('.rmk-keyform').waitFor({ state: 'visible', timeout: 3000 }).catch(() => assert.fail('Connect here opens the Apify token form'));
     await openItem('Language');
     await page.locator('.rmk-langsel').selectOption('Bahasa Melayu');
     assert.match(await page.locator('.rmk-sheet-note').innerText(), /Saved: Bahasa Melayu/);
@@ -848,12 +848,72 @@ function findChromium() {
     assert.ok(n1 > 0 && n1 < 132, 'filtered to ' + n1);
     const hrefs = await page5.locator('.rmk-excard a').evaluateAll((as) => as.map((a) => [a.href, a.rel, a.target]));
     for (const [h, rel, t] of hrefs) { assert.match(h, /^https:\/\/syok-labs\.github\.io\/explainer-video\/demos\/[a-z0-9-]+\/$/); assert.match(rel, /noopener/); assert.strictEqual(t, '_blank'); }
+    // mounting reads the saved remakes once (a free list of the user's own storage); from here on Use must call nothing
+    assert.deepStrictEqual(await page5.evaluate(() => window.__calls), ['raw'], 'mount makes exactly one call: the list of saved remakes');
+    await page5.evaluate(() => { window.__calls = []; });
     await page5.locator('.rmk-excard [data-exuse]').first().click();
-    assert.ok(await page5.locator('.rmk-exchip').isVisible());
+    await page5.locator('.rmk-exchip').waitFor({ state: 'visible', timeout: 3000 });
     assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Style chosen: .*Nothing is generated or charged/);
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), []);
     await page5.locator('.rmk-exclear').click();
     assert.ok(await page5.locator('.rmk-exchip').isHidden());
+  });
+
+  await step('signed in: no sample data anywhere; a checked link becomes a real saved remake with a real picture, survives a reload, opens, and can be deleted', async () => {
+    await page5.evaluate(() => {
+      window.rmkHandle.destroy(); location.hash = '#/remake';
+      const files = []; let n = 0; window.__store = files;
+      const res = (ok, body) => ({ ok, status: ok ? 200 : 404, json: async () => body });
+      const apiRaw = async (path, opts) => {
+        const u = new URL('https://x' + path), m = (opts && opts.method) || 'GET';
+        if (u.pathname === '/v1/store/files' && m === 'GET') return res(true, { files: files.map((f) => ({ id: f.id, name: f.name, folder: f.folder, url: f.url, kind: 'file', createdAt: f.at })) });
+        if (u.pathname === '/v1/store/files' && m === 'PUT') { const f = { id: 'f' + (++n), name: u.searchParams.get('name'), folder: u.searchParams.get('folder'), body: opts.body, at: Date.now() + n }; f.url = 'https://media.example/m/' + f.id + '.json'; files.push(f); return res(true, { file: { id: f.id } }); }
+        const d = /^\/v1\/store\/files\/(.+)$/.exec(u.pathname);
+        if (d && m === 'DELETE') { const i = files.findIndex((f) => f.id === d[1]); if (i >= 0) files.splice(i, 1); return res(true, {}); }
+        return res(false, {});
+      };
+      const api = async (path) => {
+        if (path === '/v1/effects/keys') return { services: [] };
+        if (path === '/v1/effects/remake/read') return { ok: true, platform: 'youtube', title: 'Me at the zoo', author: 'jawed' };
+        if (path === '/v1/effects/remake/frames') return { ok: true, durationSeconds: 12, frames: [{ atSeconds: 1, jpegBase64: 'QUJD' }, { atSeconds: 5, jpegBase64: 'REVG' }, { atSeconds: 9, jpegBase64: 'R0hJ' }] };
+        return { ok: true };
+      };
+      const fetchFn = async (url) => { const f = files.find((x) => x.url === url); return { ok: !!f, text: async () => (f ? f.body : '') }; };
+      window.__deps = { api, apiRaw, fetch: fetchFn, layout: 'workspace' };
+      window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), window.__deps);
+    });
+    await page5.waitForTimeout(200);
+    for (const fake of ['Coffee shop morning reel', 'Sneaker unboxing', 'Saved link one', 'Spring launch reel', 'clip-01.mp4', 'Studio team']) {
+      assert.ok(!(await page5.locator('.rmk-app').innerHTML()).includes(fake), 'sample text still present: ' + fake);
+    }
+    assert.strictEqual(await page5.locator('.rmk-task-link').count(), 0);
+    assert.strictEqual(await page5.locator('.rmk-card').count(), 0, 'no made-up starter cards when signed in');
+    await page5.locator('.rmk-link').fill('https://www.youtube.com/watch?v=jNQXAC9IVRw');
+    await page5.locator('button.rmk-check').click();
+    await page5.locator('.rmk-task-link').first().waitFor({ state: 'attached', timeout: 4000 });
+    assert.deepStrictEqual(await page5.locator('.rmk-task-link .rmk-task-name').evaluateAll((e) => e.map((x) => x.textContent)), ['Me at the zoo']);
+    await page5.waitForFunction(() => window.__store.length === 1);
+    assert.strictEqual(await page5.evaluate(() => window.__store[0].folder), 'Syok Remake orders');
+    assert.strictEqual(await page5.locator('.rmk-inspo-list img').first().getAttribute('src'), 'https://i.ytimg.com/vi/jNQXAC9IVRw/mqdefault.jpg');
+    await page5.locator('.rmk-getframes').click();
+    await page5.waitForFunction(() => window.__store.length === 1 && /"scenes":\[\{/.test(window.__store[0].body));
+    // reload: a fresh mount reads it back from storage
+    await page5.evaluate(() => { window.rmkHandle.destroy(); window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), window.__deps); });
+    await page5.locator('.rmk-task-link').first().waitFor({ state: 'attached', timeout: 4000 });
+    const href = await page5.locator('.rmk-task-link').first().getAttribute('href');
+    await page5.evaluate((h) => { location.hash = h; }, href);
+    await page5.locator('.rmk-order-info').waitFor({ state: 'visible', timeout: 3000 });
+    assert.strictEqual(await page5.locator('.rmk-task-status').innerText(), 'Scene plan ready');
+    const sc = await page5.locator('.rmk-timeline .rmk-scene').count();
+    assert.ok(sc >= 2, 'scenes: ' + sc);
+    assert.ok(await page5.locator('.rmk-order-frame').count() >= 2, 'scenes show their real frames');
+    assert.strictEqual(await page5.locator('[data-panel="task"] .rmk-ph').count(), 0, 'no placeholder boxes on a real remake');
+    assert.ok(await page5.locator('.rmk-approve').isHidden());
+    await page5.locator('.rmk-order-del').click();
+    assert.strictEqual(await page5.evaluate(() => window.__store.length), 1, 'one press does not delete');
+    await page5.locator('.rmk-order-del').click();
+    await page5.waitForFunction(() => window.__store.length === 0);
+    await page5.waitForFunction(() => document.querySelectorAll('.rmk-task-link').length === 0);
   });
 
   await browser.close();

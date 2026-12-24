@@ -47,6 +47,7 @@
   };
 
   var STATUS_LABEL = { done: 'Done', checking: 'Checking', waiting: 'Waiting' };
+  var REAL = { tasks: [], starters: [], assets: { Projects: [], Tasks: [], Characters: [], 'My voices': [], 'Upload history': [] }, inspiration: [], scenes: [] };
   var NAV = [['remake', 'Remake'], ['starters', 'Starters'], ['assets', 'My assets'], ['inspiration', 'My inspiration']];
   var TABS = ['Projects', 'Tasks', 'Characters', 'My voices', 'Upload history'];
   var MENU = ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help'];
@@ -69,7 +70,11 @@
 
   function mount(container, deps) {
     deps = deps || {};
-    var data = deps.sample || SAMPLE;
+    /* Signed in (api given): no sample data anywhere, only the user's real remakes. Signed out: the labelled sample layout. */
+    var real = !!(deps.api || deps.apiRaw) && !deps.sample;
+    var data = deps.sample || (real ? REAL : SAMPLE);
+    var ordersMod = deps.orders || (typeof window !== 'undefined' && window.SyokRemakeOrders) || null;
+    var orders = [], curOrder = null;
     var uid = 'rmk' + Math.floor(Math.random() * 1e6);
     var state = {
       aspect: '9:16', length: 'auto', tab: 'Projects', favs: {},
@@ -170,6 +175,7 @@
         '<nav class="rmk-nav" aria-label="Main">' + navHtml + '</nav>' +
         '<h2 class="rmk-tasks-h">All tasks</h2>' +
         '<ul class="rmk-tasks" aria-label="All tasks">' + taskHtml + '</ul>' +
+        (real ? '<p class="rmk-note rmk-tasks-empty">No remakes yet. Check a link on the Remake page and it is saved here.</p>' : '') +
         '<div class="rmk-acct-wrap">' +
           '<div class="rmk-menu" role="menu" aria-label="Account" hidden>' + menuHtml + '</div>' +
           '<button type="button" class="rmk-acct-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">' +
@@ -248,7 +254,7 @@
           '</section>' +
           /* 2 starters */
           '<section class="rmk-panel" data-panel="starters" aria-labelledby="' + uid + '-h-starters" hidden>' +
-            '<h1 class="rmk-h1" id="' + uid + '-h-starters">Starters</h1><div class="rmk-grid">' + cardsHtml + '</div>' + exHtml + '</section>' +
+            '<h1 class="rmk-h1" id="' + uid + '-h-starters">Starters</h1>' + (cardsHtml ? '<div class="rmk-grid">' + cardsHtml + '</div>' : '') + exHtml + '</section>' +
           /* 3 assets */
           '<section class="rmk-panel" data-panel="assets" aria-labelledby="' + uid + '-h-assets" hidden>' +
             '<h1 class="rmk-h1" id="' + uid + '-h-assets">My assets</h1>' +
@@ -262,10 +268,12 @@
             '<select class="rmk-select" aria-label="Date filter"><option>Any date</option><option>Last 7 days</option><option>Last 30 days</option></select>' +
             '<select class="rmk-select" aria-label="Platform"><option>All platforms</option><option>Video sites</option><option>Photo sites</option></select>' +
             '<button type="button" class="rmk-btn">Import links</button></div>' +
-            '<ul class="rmk-list">' + inspoHtml + '</ul></section>' +
+            '<ul class="rmk-list rmk-inspo-list">' + inspoHtml + '</ul>' +
+            (real ? '<p class="rmk-note rmk-inspo-empty">No links yet. Every link you check on the Remake page is kept here.</p>' : '') + '</section>' +
           /* 5 task */
           '<section class="rmk-panel" data-panel="task" aria-labelledby="' + uid + '-h-task" hidden>' +
             '<div class="rmk-task-head"><h1 class="rmk-h1" id="' + uid + '-h-task"></h1><span class="rmk-pill rmk-task-status"></span></div>' +
+            '<div class="rmk-order-info" hidden></div>' +
             '<ol class="rmk-timeline" aria-label="Scenes"></ol>' +
             '<button type="button" class="rmk-btn rmk-primary rmk-approve" disabled>Approve and release</button>' +
             '<p class="rmk-status rmk-task-msg" role="status" aria-live="polite"></p></section>' +
@@ -390,11 +398,77 @@
       var h = (location.hash || '').replace(/^#\/?/, '');
       var parts = h.split('/');
       var name = parts[0] || 'remake';
-      if (name === 'task') return { name: 'task', id: parseInt(parts[1], 10) || 1 };
+      if (name === 'task') return { name: 'task', id: /^r[a-z0-9]{6,20}$/.test(parts[1] || '') ? parts[1] : (parseInt(parts[1], 10) || 1) };
       if (NAV.some(function (n) { return n[0] === name; })) return { name: name };
       return { name: 'remake' };
     }
+    /* ---------- real remakes (signed in): list, pictures and the order page all come from the saved orders ---------- */
+    function orderThumb(o) { var t = ordersMod.thumb(o); return t ? '<img class="rmk-ref-thumb rmk-order-thumb" alt="" loading="lazy" src="' + esc(t) + '">' : ''; }
+    function paintOrders() {
+      if (!real || !ordersMod) return;
+      var r = parseRoute();
+      q('.rmk-tasks').innerHTML = orders.map(function (o) {
+        return '<li><a class="rmk-task-link" href="#/task/' + o.id + '" data-task="' + o.id + '"' + (r.name === 'task' && r.id === o.id ? ' aria-current="page"' : '') + '>' +
+          '<span class="rmk-dot rmk-s-' + (o.status === 'planned' ? 'done' : 'checking') + '" aria-hidden="true"></span>' +
+          '<span class="rmk-task-name">' + esc(o.title) + '</span><span class="rmk-sr">' + esc(ordersMod.statusLabel(o)) + '</span></a></li>';
+      }).join('');
+      q('.rmk-tasks-empty').hidden = orders.length > 0;
+      q('.rmk-inspo-list').innerHTML = orders.map(function (o) {
+        return '<li class="rmk-li">' + orderThumb(o) + '<span class="rmk-li-t">' + esc(o.title) + '<small>' + esc(o.link.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + ' \u00B7 ' + esc(o.platform) + '</small></span>' +
+          '<a class="rmk-btn rmk-sm" href="#/task/' + o.id + '" aria-label="Open remake ' + esc(o.title) + '">Open</a></li>';
+      }).join('');
+      q('.rmk-inspo-empty').hidden = orders.length > 0;
+      if (typeof renderTabs === 'function') renderTabs();
+      if (r.name === 'task') renderTask(r.id);
+    }
+    function loadOrders() {
+      if (!real || !ordersMod || !deps.apiRaw) return Promise.resolve();
+      return ordersMod.list(deps.apiRaw, deps.fetch || window.fetch.bind(window)).then(function (a) { orders = a; paintOrders(); }, function (e) {
+        var em = q('.rmk-tasks-empty'); if (em) { em.hidden = false; em.textContent = String((e && e.message) || 'Could not load your remakes.').slice(0, 160); }
+      });
+    }
+    function saveOrder(o) {
+      if (!real || !ordersMod || !deps.apiRaw || !o) return Promise.resolve(null);
+      orders = [o].concat(orders.filter(function (x) { return x.id !== o.id; })); curOrder = o; paintOrders();
+      return ordersMod.save(deps.apiRaw, o).then(function () { return o; }, function (e) {
+        statusEl.textContent += ' This remake could not be saved to your storage: ' + String((e && e.message) || 'unknown error').slice(0, 140);
+        return null;
+      });
+    }
+    function renderOrder(id) {
+      var o = orders.filter(function (x) { return x.id === id; })[0];
+      var info = q('.rmk-order-info'), tl = q('.rmk-timeline'), pill = q('.rmk-task-status');
+      info.hidden = false; q('.rmk-approve').hidden = true; q('.rmk-task-msg').textContent = '';
+      if (!o) {
+        q('#' + uid + '-h-task').textContent = 'Remake not found';
+        pill.textContent = ''; pill.className = 'rmk-pill rmk-task-status'; tl.innerHTML = '';
+        info.innerHTML = '<p class="rmk-note">This remake is not in your storage (it may still be loading, or it was deleted). <a href="#/remake">Start a new one</a>.</p>';
+        return;
+      }
+      q('#' + uid + '-h-task').textContent = o.title;
+      pill.textContent = ordersMod.statusLabel(o); pill.className = 'rmk-pill rmk-task-status ' + (o.status === 'planned' ? 'rmk-pass' : 'rmk-fail');
+      var th = ordersMod.thumb(o);
+      info.innerHTML = (th ? '<img class="rmk-order-cover" alt="" src="' + esc(th) + '">' : '') +
+        '<p class="rmk-note">' + (o.author ? 'By ' + esc(o.author) + ' \u00B7 ' : '') + esc(o.platform) + (o.durationSec ? ' \u00B7 ' + ordersMod.clock(o.durationSec) + ' long' : '') +
+        ' \u00B7 <a href="' + esc(o.link) + '" target="_blank" rel="noopener noreferrer">Open the original</a></p>' +
+        '<p class="rmk-note">' + (o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. The clips themselves are made in the Final test step on the Remake page; none has been made or charged yet.'
+          : 'The link is checked. Next: reopen it and press \u201CGet reference frames\u201D to plan the scenes.') + '</p>' +
+        '<p class="rmk-row"><button type="button" class="rmk-btn rmk-primary rmk-order-reopen">Reopen on the Remake page</button> <button type="button" class="rmk-btn rmk-order-del">Delete this remake</button></p>';
+      tl.innerHTML = o.scenes.map(function (sc, i) {
+        var f = ordersMod.frameFor(o, sc);
+        return '<li class="rmk-scene"><div class="rmk-scene-top"><span class="rmk-time">Scene ' + (i + 1) + ' \u00B7 ' + ordersMod.clock(sc.start) + ' - ' + ordersMod.clock(sc.end) + '</span>' +
+          '<span class="rmk-pill">Planned</span></div>' + (f ? '<img class="rmk-order-frame" alt="Reference frame for scene ' + (i + 1) + '" src="' + esc(f) + '">' : '') + '</li>';
+      }).join('');
+      q('.rmk-order-reopen', info).onclick = function () { link.value = o.link; link.dispatchEvent(new Event('input', { bubbles: true })); curOrder = o; go('remake'); link.focus(); };
+      q('.rmk-order-del', info).onclick = function () {
+        var b = this; if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to delete for good'; return; }
+        b.disabled = true;
+        ordersMod.remove(deps.apiRaw, o.id).then(function () { orders = orders.filter(function (x) { return x.id !== o.id; }); if (curOrder && curOrder.id === o.id) curOrder = null; paintOrders(); go('remake'); statusEl.textContent = 'Remake deleted from your storage.'; },
+          function (e) { b.disabled = false; q('.rmk-task-msg').textContent = String((e && e.message) || 'Could not delete.').slice(0, 160); });
+      };
+    }
     function renderTask(id) {
+      if (real) { renderOrder(id); return; }
       var t = data.tasks.filter(function (x) { return x.id === id; })[0] || data.tasks[0];
       q('#' + uid + '-h-task').textContent = t.name;
       var all = state.scenes.every(function (s) { return s.state === 'pass'; });
@@ -504,15 +578,15 @@
           return '<li><a href="' + esc(a.getAttribute('href')) + '" data-sheet-close>' + esc(q('.rmk-task-name', a).textContent) + '</a><span>' + esc((q('.rmk-sr', a) || {}).textContent || '') + '</span></li>';
         }).join('');
         sheet('My orders', '<p>Every remake you start is an order. Open one to see its scenes and status.</p>' +
-          (rows ? '<ul class="rmk-sheet-list">' + rows + '</ul>' : '<p>No orders yet. Paste a link on the Remake page to start one.</p>') +
+          (rows ? '<ul class="rmk-sheet-list">' + rows + '</ul>' : '<p>No orders yet. Check a link on the Remake page to start one.</p>') +
           '<p>Syok Remake itself charges nothing: paid steps run on your own keys. Your Syok plan and payments are under Billing.</p>' +
           '<p><a class="rmk-btn" href="/app/?door=account">Open Billing in Syok</a></p>');
       } else if (name === 'Connections & API keys') {
         sheet('Connections & API keys', '<p>Syok Remake runs on your own keys. They are kept in your Key book in Syok, never in this page.</p>' +
           '<ul class="rmk-sheet-list">' +
           '<li><span><b>Apify</b><br>Reads TikTok and Instagram links</span><button type="button" class="rmk-btn rmk-sm" data-sheet-apify>Connect here</button></li>' +
-          '<li><span><b>Hindsight</b><br>Remembers your past plans (optional)</span><a class="rmk-btn rmk-sm" href="/app/?page=secrets">Key book</a></li>' +
-          '<li><span><b>Video and swap models</b><br>Wan clips and character swap (paid steps)</span><a class="rmk-btn rmk-sm" href="/app/?page=secrets">Key book</a></li>' +
+          '<li><span><b>Hindsight</b><br>Remembers your past plans (optional)</span><a class="rmk-btn rmk-sm" href="/app/?page=secrets">Open Secrets Manager</a></li>' +
+          '<li><span><b>Video and swap models</b><br>Wan clips and character swap (paid steps)</span><a class="rmk-btn rmk-sm" href="/app/?page=secrets">Open Secrets Manager</a></li>' +
           '<li><span><b>GitHub token</b><br>Free film render. Typed in the Render panel each time, never stored</span></li></ul>' +
           (isApp ? '' : '<p>Sign in first: keys can only be saved to your own account.</p>'));
       } else if (name === 'Language') {
@@ -619,7 +693,7 @@
       return 'Link understood (' + plan.platform + '). Can be read: ' + (parts.join(', ') || 'nothing yet') + '.' +
         (plan.note ? ' ' + plan.note : '') + ' Reading it is the next step and is not built yet: nothing was fetched or charged.';
     }
-    on(link, 'input', function () { checkSeq++; keyForm.hidden = true; refs.hidden = true; strip.textContent = ''; planEl.textContent = ''; lastTitle = ''; resetMemory(); });
+    on(link, 'input', function () { checkSeq++; curOrder = null; keyForm.hidden = true; refs.hidden = true; strip.textContent = ''; planEl.textContent = ''; lastTitle = ''; resetMemory(); });
     on(check, 'click', function () {
       if (!deps.api || !reader) {
         statusEl.textContent = 'Preview only: nothing was sent. Aspect ' + state.aspect + ', length ' + state.length + '.';
@@ -640,6 +714,11 @@
           reader.readYouTube(link.value, deps.api).then(function (r) {
             if (my !== checkSeq) return;
             lastTitle = r.ok ? r.title : '';
+            if (r.ok && real && ordersMod) {
+              var prev = orders.filter(function (x) { return x.link === plan.canonicalUrl; })[0];
+              if (prev) curOrder = prev;
+              else { var no = ordersMod.make({ title: r.title, author: r.author, link: plan.canonicalUrl, platform: plan.platform, style: exStyle ? exStyle.id : '' }, Date.now(), Math.random()); if (no) saveOrder(no); }
+            }
             statusEl.textContent = r.ok
               ? 'YouTube video: “' + r.title + '” by ' + r.author + '. Press “Get reference frames” below for pictures from the video (its sound is not read). Nothing was charged.'
               : r.error;
@@ -674,6 +753,10 @@
         }
         statusEl.textContent = r.frames.length + ' reference frames taken from the video (' + Math.round(r.durationSeconds) + ' s long)' +
           (r.sceneCount ? ', which would be ' + r.sceneCount + ' scenes of up to 5 s' : '') + '. The remake itself is not built yet. Nothing was charged.';
+        if (real && ordersMod && curOrder && r.scenes && r.scenes.length) {
+          var up = ordersMod.withPlan(curOrder, r, Date.now());
+          if (up) saveOrder(up).then(function (sv) { if (sv) statusEl.textContent += ' Saved under All tasks.'; });
+        }
       });
     });
     function memFail(r) {
@@ -776,12 +859,14 @@
         b.setAttribute('aria-selected', String(sel));
         b.tabIndex = sel ? 0 : -1;
       });
-      var rows = data.assets[state.tab] || [];
+      var rows = real && state.tab === 'Tasks' ? orders.map(function (o) { return o.title; }) : (data.assets[state.tab] || []);
       var pane = q('.rmk-tabpanel');
       pane.setAttribute('aria-labelledby', uid + '-tab-' + TABS.indexOf(state.tab));
       pane.innerHTML = rows.length
         ? '<ul class="rmk-list">' + rows.map(function (r) {
-            return '<li class="rmk-li"><span class="rmk-ref-thumb" aria-hidden="true"></span><span class="rmk-li-t">' + esc(r) + '</span></li>';
+            var ro = real ? orders.filter(function (o) { return o.title === r; })[0] : null;
+            return '<li class="rmk-li">' + (ro ? orderThumb(ro) : '<span class="rmk-ref-thumb" aria-hidden="true"></span>') + '<span class="rmk-li-t">' + esc(r) + '</span>' +
+              (ro ? '<a class="rmk-btn rmk-sm" href="#/task/' + ro.id + '">Open</a>' : '') + '</li>';
           }).join('') + '</ul>'
         : '<div class="rmk-empty">Nothing in ' + esc(state.tab) + ' yet.</div>';
     }
@@ -840,7 +925,7 @@
     }
 
     /* ---------- starters modal ---------- */
-    on(q('.rmk-grid'), 'click', function (e) {
+    if (q('.rmk-grid')) on(q('.rmk-grid'), 'click', function (e) {
       var use = e.target.closest('[data-use]');
       if (use) { go('remake'); return; }
       var open = e.target.closest('[data-open]');
@@ -919,6 +1004,7 @@
     /* ---------- start ---------- */
     if (!location.hash) { try { history.replaceState(null, '', '#/remake'); } catch (e) { location.hash = '#/remake'; } }
     route();
+    loadOrders();
 
     return {
       getReference: function () { return reference; },
