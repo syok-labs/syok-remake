@@ -20,3 +20,25 @@ test('render panel: validates, never sends without a token, dispatches the exact
   assert.match(sec.querySelector('.rmk-rn-warn').textContent,/Offline draft/);
   assert.match(sec.querySelector('.rmk-rn-warn').textContent,/short for 30 s/);assert.strictEqual(sec.querySelector('.rmk-rn-script').value,'A story about tea');
 });
+test('AI script: the chat route gets ONE plain-text message with the real request (and the chosen language), and the reply fills the script', {skip:!JSDOM}, async()=>{
+  const dom=new JSDOM('<div id=h></div>',{runScripts:'outside-only',url:'https://syok-ai.com/syok-remake/workspace/'});
+  const w=dom.window; global.window=w; global.document=w.document;
+  delete require.cache[require.resolve('../src/explainer-render.js')]; delete require.cache[require.resolve('../src/explainer-render-ui.js')];
+  const R=require('../src/explainer-render.js'); w.SyokExplainerRender=R;
+  const UI=require('../src/explainer-render-ui.js');
+  w.localStorage.setItem('syok_remake_script_lang','Bahasa Melayu');
+  const sent=[];
+  const beats=Array.from({length:7},(_,i)=>({line:'satu dua tiga empat lima enam tujuh lapan sembilan sepuluh sebelas'.split(' ').slice(0,i===0?8:11).join(' '),visual:'v'+i}));
+  const api=async(path,opts)=>{sent.push([path,JSON.parse(opts.body)]);return {text:JSON.stringify({beats}),provider:'x'}};
+  UI.mount(w.document.getElementById('h'),{styles:[{id:'kurzgesagt-cosmos',title:'Cosmos'}],deps:{api}});
+  const sec=w.document.querySelector('.rmk-render');
+  sec.querySelector('.rmk-rn-script').value='Why tides rise and fall';
+  sec.querySelector('.rmk-rn-enh').click(); await new Promise(r=>setTimeout(r,50));
+  assert.strictEqual(sent.length,1);assert.strictEqual(sent[0][0],'/v1/chat');
+  const m=sent[0][1].messages;assert.strictEqual(m.length,1);assert.strictEqual(typeof m[0].content,'string');
+  assert.ok(!/\[object Object\]/.test(m[0].content));
+  assert.match(m[0].content,/Idea:\nWhy tides rise and fall/);assert.match(m[0].content,/Return \{"beats"/);
+  assert.match(m[0].content,/Write every spoken line in Bahasa Melayu/);
+  assert.match(sec.querySelector('.rmk-rn-warn').textContent,/^AI script, /);
+  assert.match(sec.querySelector('.rmk-rn-script').value,/satu dua tiga/);
+});
