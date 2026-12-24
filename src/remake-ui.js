@@ -304,6 +304,14 @@
           '<p class="rmk-wsall"><a href="/syok-remake/templates/">Browse all ' + EXS.length + ' styles</a></p>';
         var wsAfter = q('.rmk-refs') || q('.rmk-status');
         (wsAfter ? wsAfter.parentNode : wsHome).insertBefore(wsSec, wsAfter ? wsAfter.nextSibling : null);
+        /* Render panel: free MP4 from a film style on GitHub Actions (own token, kept in memory only) */
+        try {
+          var rnUi = window.SyokExplainerRenderUI, rnQs = new URLSearchParams(location.search).get('style');
+          if (rnUi && window.SyokExplainerRender) {
+            var rnHost = document.createElement('div'); wsSec.parentNode.insertBefore(rnHost, wsSec.nextSibling);
+            rnUi.mount(rnHost, { styles: EXS, deps: deps, preselect: rnQs });
+          }
+        } catch (e) { /* the panel is optional: the page works without it */ }
         var wsCat = '', wsGrid = wsSec.querySelector('.rmk-wsgrid');
         wsSec.addEventListener('click', function (e) {
           var c = e.target.closest('[data-wscat]');
