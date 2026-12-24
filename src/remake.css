@@ -454,7 +454,7 @@
   .rmk-side { width: min(320px, 88vw); box-shadow: 0 0 40px rgba(0, 0, 0, .35); }
   .rmk-side .rmk-nav-btn { min-height: 48px; font-size: 16px; }
   .rmk-side .rmk-task-link { min-height: 44px; }
-  .rmk-collapse { font-size: 0; width: 44px; height: 44px; }
+  .rmk-app .rmk-side .rmk-collapse { font-size: 0; width: 44px; height: 44px; }
   .rmk-collapse::after { content: "\2715"; font-size: 18px; }
   .rmk-bar .rmk-burger { width: 44px; height: 44px; }
 }
