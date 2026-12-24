@@ -151,12 +151,15 @@
     /* Explainer film styles (metadata + links only, from explainer-video, MIT; see NOTICE.md). Optional: shown only when src/explainer-styles.js is loaded. */
     var EXS = (typeof window !== 'undefined' && window.SyokRemakeExplainerStyles) || [];
     var EXDEMO = 'https://syok-labs.github.io/explainer-video/demos/';
+    var EXCARD = 'https://syok-labs.github.io/explainer-video/cards/';
     EXS = EXS.filter(function (x) { return x && /^[a-z0-9-]+$/.test(x.id) && typeof x.demo === 'string' && x.demo.indexOf(EXDEMO) === 0; });
     var exCats = []; EXS.forEach(function (x) { if (exCats.indexOf(x.category) < 0) exCats.push(x.category); });
     function exCards(cat) {
       return EXS.filter(function (x) { return !cat || x.category === cat; }).map(function (x) {
         var dots = (x.palette || []).filter(function (c) { return /^#[0-9A-Fa-f]{6}$/.test(c); }).map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('');
-        return '<article class="rmk-excard"><div class="rmk-expal" aria-hidden="true">' + dots + '</div>' +
+        /* every style card shows its real card picture (from explainer-video); if a picture cannot load, its colour strip stays */
+        return '<article class="rmk-excard"><img class="rmk-eximg" loading="lazy" alt="" src="' + EXCARD + esc(x.id) + '.webp" onerror="this.remove()">' +
+          '<div class="rmk-expal" aria-hidden="true">' + dots + '</div>' +
           '<h3>' + esc(x.title) + '</h3><p class="rmk-desc">' + esc(x.tagline) + '</p><p class="rmk-excat">' + esc(x.category) + '</p>' +
           '<div class="rmk-exact"><a class="rmk-btn rmk-sm" href="' + esc(x.demo) + '" target="_blank" rel="noopener noreferrer" aria-label="Preview ' + esc(x.title) + ' (opens its public demo page)">Preview</a>' +
           '<button type="button" class="rmk-btn rmk-sm rmk-primary" data-exuse="' + esc(x.id) + '" aria-label="Use the look ' + esc(x.title) + '">Use this look</button></div></article>';
