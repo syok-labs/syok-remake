@@ -1,0 +1,78 @@
+# Renders a Syok explainer film style to MP4 on GitHub Actions (free in this public repo).
+# Engine and styles: syok-labs/explainer-video (MIT, by Crazy Mei), pinned below.
+name: Render explainer film
+on:
+  workflow_dispatch:
+    inputs:
+      style: { description: Style id, required: true }
+      aspect: { description: "16:9 or 9:16", default: "16:9" }
+      fps: { description: "24 or 30", default: "30" }
+      mode: { description: "asis or custom", default: "asis" }
+      script: { description: Script text for custom mode, required: false, default: "" }
+      voice: { description: "true or false", default: "false" }
+permissions:
+  contents: write
+concurrency:
+  group: render
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ENGINE_REF: 54a75ec737d3f184998b5efeff1e823d6253c048
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: syok-labs/explainer-video
+          ref: ${{ env.ENGINE_REF }}
+          path: engine
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check inputs
+        env:
+          STYLE: ${{ inputs.style }}
+          ASPECT: ${{ inputs.aspect }}
+          FPS: ${{ inputs.fps }}
+          MODE: ${{ inputs.mode }}
+          VOICE: ${{ inputs.voice }}
+        run: |
+          [[ "$STYLE" =~ ^[a-z0-9-]+$ ]] || { echo "bad style id"; exit 1; }
+          [ -f "engine/styles/$STYLE/demo/index.html" ] || { echo "unknown style"; exit 1; }
+          case "$ASPECT" in 16:9|9:16) ;; *) echo "bad aspect"; exit 1;; esac
+          case "$FPS" in 24|30) ;; *) echo "bad fps"; exit 1;; esac
+          case "$MODE" in asis|custom) ;; *) echo "bad mode"; exit 1;; esac
+          case "$VOICE" in true|false) ;; *) echo "bad voice"; exit 1;; esac
+      - name: Install engine, Chromium and ffmpeg
+        working-directory: engine
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright-core install --with-deps chromium
+          sudo apt-get install -y -qq ffmpeg
+      - name: Voice tools (only if voice is on)
+        if: ${{ inputs.voice == 'true' }}
+        run: pip install --quiet edge-tts
+      - name: Render as-is
+        if: ${{ inputs.mode == 'asis' }}
+        working-directory: engine
+        env:
+          STYLE: ${{ inputs.style }}
+          ASPECT: ${{ inputs.aspect }}
+          FPS: ${{ inputs.fps }}
+          VOICE: ${{ inputs.voice }}
+        run: |
+          mkdir -p ../out
+          args=(--aspect "$ASPECT" --fps "$FPS" --out "../out/film.mp4" --poster "../out/poster.webp")
+          [ "$VOICE" = "true" ] && args+=(--with-voice)
+          node core/build-film.mjs "$STYLE" "${args[@]}"
+      - name: Render custom script
+        if: ${{ inputs.mode == 'custom' }}
+        run: echo "custom mode is added in the next change" && exit 1
+      - name: Publish the film
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          STYLE: ${{ inputs.style }}
+        run: |
+          gh release create "render-$RUN_ID" out/film.mp4 out/poster.webp --repo "$GITHUB_REPOSITORY" --title "render-$RUN_ID ($STYLE)" --notes "Rendered from syok-labs/explainer-video at $ENGINE_REF."
