@@ -86,9 +86,17 @@
     }).join('');
     var menuHtml = MENU.map(function (m) { return '<button type="button" role="menuitem" data-menu="' + esc(m) + '">' + esc(m) + '</button>'; }).join('');
 
+    /* Starter covers borrow the picture of a film style with a similar feel (just a look sample); the gradient stays behind as the fallback */
+    var STARTER_LOOK = { 'Product spotlight': 'macbook-3d-showcase', 'Morning routine': 'teded-editorial-cutout', 'Before and after': 'finance-diorama-3d',
+      'Street food tour': 'geohistory-map-chronicle', 'Tiny tutorial': 'anatomy-orbit-tutorial', 'Fitness reset': 'product-hunt-teaser',
+      'Home makeover': 'realdata-3d-columns', 'Pet moments': 'illustrated-civilization-story' };
+    function coverStyle(name) {
+      var id = STARTER_LOOK[name];
+      return id ? ' style="background-image:url(https://syok-labs.github.io/explainer-video/cards/' + id + '.webp),linear-gradient(145deg,var(--rmk-ph1),var(--rmk-ph2));background-size:cover;background-position:center"' : '';
+    }
     var cardsHtml = data.starters.map(function (s, i) {
       return '<article class="rmk-card" data-i="' + i + '">' +
-        '<div class="rmk-cover" aria-hidden="true"><span class="rmk-count">' + esc(s[4]) + '</span>' +
+        '<div class="rmk-cover" aria-hidden="true"' + coverStyle(s[0]) + '><span class="rmk-count">' + esc(s[4]) + '</span>' +
         '<button type="button" class="rmk-btn rmk-sm rmk-primary rmk-use" data-use="' + i + '" aria-label="Use starter ' + esc(s[0]) + '">Use</button></div>' +
         '<button type="button" class="rmk-card-open" data-open="' + i + '" aria-haspopup="dialog">' + esc(s[0]) + '</button>' +
         '<p class="rmk-desc">' + esc(s[1]) + '</p>' +
