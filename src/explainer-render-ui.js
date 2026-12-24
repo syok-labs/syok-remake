@@ -10,6 +10,12 @@
       (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content);
     return typeof c === 'string' ? c : '';
   }
+  /* the script prompt arrives as a list of {role, content}; the chat route takes plain text, so join it into one message */
+  function asText(p) {
+    if (typeof p === 'string') return p;
+    if (!Array.isArray(p)) return '';
+    return p.map(function (m) { return m && typeof m.content === 'string' ? m.content : ''; }).filter(Boolean).join('\n\n');
+  }
   function mount(host, o) {
     var R = root.SyokExplainerRender, styles = (o && o.styles) || [];
     if (!host || !R || !styles.length) return null;
@@ -49,7 +55,7 @@
         try { var l = window.localStorage.getItem('syok_remake_script_lang'); return l && l !== 'English' && /^[^<>{}\n]{2,40}$/.test(l) ? '\nWrite every spoken line in ' + l + '. Keep the JSON keys in English.' : ''; } catch (e) { return ''; }
       };
       var chat = typeof deps.api === 'function' ? function (p) {
-        return Promise.resolve(deps.api('/v1/chat', { method: 'POST', body: JSON.stringify({ privateChat: true, messages: [{ role: 'user', content: p + langLine() }] }) })).then(replyText);
+        return Promise.resolve(deps.api('/v1/chat', { method: 'POST', body: JSON.stringify({ privateChat: true, messages: [{ role: 'user', content: asText(p) + langLine() }] }) })).then(replyText);
       } : null;
       q('.rmk-rn-warn').textContent = 'Working on it…';
       R.enhancePrompt({ idea: idea, style: sty.title || sid, aspect: q('.rmk-rn-asp').value, durationSec: Number(q('.rmk-rn-dur').value) }, { chat: chat })
