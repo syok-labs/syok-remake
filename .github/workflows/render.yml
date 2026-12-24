@@ -9,6 +9,10 @@ on:
       fps: { description: "24 or 30", default: "30" }
       mode: { description: "asis or custom", default: "asis" }
       script: { description: Script text for custom mode, required: false, default: "" }
+      dry:
+        description: 'Test only - fake model, no key used'
+        required: false
+        default: 'false'
       voice: { description: "true or false", default: "false" }
 permissions:
   contents: write
@@ -70,7 +74,22 @@ jobs:
           node core/build-film.mjs "$STYLE" "${args[@]}"
       - name: Render custom script
         if: ${{ inputs.mode == 'custom' }}
-        run: echo "custom mode is added in the next change" && exit 1
+        env:
+          SYOK_BASE_URL: ${{ secrets.SYOK_BASE_URL }}
+          SYOK_API_KEY: ${{ secrets.SYOK_API_KEY }}
+          STYLE: ${{ inputs.style }}
+          ASPECT: ${{ inputs.aspect }}
+          SCRIPT: ${{ inputs.script }}
+          EXPLAINER_ROOT: ${{ github.workspace }}/engine
+          OUT_DIR: ${{ github.workspace }}/rewrite-out
+        run: |
+          set -e
+          FLAG=""; [ "${{ inputs.dry }}" = "true" ] && FLAG="--dry-run"
+          node render/rewrite.mjs $FLAG
+          mkdir -p engine/custom && cp rewrite-out/project/index.html engine/custom/index.html
+          mkdir -p out
+          cd engine
+          node core/build-film.mjs custom/index.html --aspect "$ASPECT" --fps "${{ inputs.fps }}" --out ../out/film.mp4 --poster ../out/poster.webp $([ "${{ inputs.voice }}" = "true" ] && echo --with-voice)
       - name: Publish the film
         env:
           GH_TOKEN: ${{ github.token }}
