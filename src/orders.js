@@ -57,10 +57,11 @@
     var v = videoId(o.link);
     return v ? 'https://i.ytimg.com/vi/' + v + '/mqdefault.jpg' : '';
   }
+  /* every planned scene gets a picture: the reference frame nearest to where the scene starts */
   function frameFor(o, scene) {
     var best = null, d = Infinity;
     (o.frames || []).forEach(function (f) { var x = Math.abs(f.atSeconds - scene.start); if (x < d) { d = x; best = f; } });
-    return best && best.atSeconds >= scene.start - 0.5 && best.atSeconds < scene.end + 0.5 ? best.src : '';
+    return best ? best.src : '';
   }
   function fileName(o) { return (o.title.replace(/[^\w .-]+/g, '_').trim().slice(0, 40) || 'Remake') + '__' + o.id + '.json'; }
   function clock(sec) { sec = Math.round(sec); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); }

@@ -906,7 +906,7 @@ function findChromium() {
     assert.strictEqual(await page5.locator('.rmk-task-status').innerText(), 'Scene plan ready');
     const sc = await page5.locator('.rmk-timeline .rmk-scene').count();
     assert.ok(sc >= 2, 'scenes: ' + sc);
-    assert.ok(await page5.locator('.rmk-order-frame').count() >= 2, 'scenes show their real frames');
+    assert.strictEqual(await page5.locator('.rmk-order-frame').count(), sc, 'every scene shows a real frame');
     assert.strictEqual(await page5.locator('[data-panel="task"] .rmk-ph').count(), 0, 'no placeholder boxes on a real remake');
     assert.ok(await page5.locator('.rmk-approve').isHidden());
     await page5.locator('.rmk-order-del').click();
