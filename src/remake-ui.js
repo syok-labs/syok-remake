@@ -602,7 +602,8 @@
         statusEl.textContent = 'Logged out.';
         window.location.href = '/';
       } else if (name === 'Sign in') {
-        window.location.href = '/app/?return=' + encodeURIComponent('/syok-remake/workspace/');
+        /* the page can sign in in place (a small window, without leaving Remake); otherwise the normal sign-in link */
+        if (!(typeof deps.signIn === 'function' && deps.signIn())) window.location.href = '/app/?return=' + encodeURIComponent('/syok-remake/workspace/');
       }
     });
     on(menu, 'keydown', function (e) {

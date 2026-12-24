@@ -916,6 +916,15 @@ function findChromium() {
     await page5.waitForFunction(() => document.querySelectorAll('.rmk-task-link').length === 0);
   });
 
+  await step('signed out: the account menu Sign in uses the page\u2019s in-place sign-in when one is given, and does not leave the page', async () => {
+    await page5.evaluate(() => { window.rmkHandle.destroy(); location.hash = '#/remake'; window.__si = 0; window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { signIn: () => { window.__si++; return true; } }); });
+    const before = page5.url();
+    await page5.getByRole('button', { name: 'Account menu' }).click();
+    await page5.locator('.rmk-menu [role="menuitem"]', { hasText: 'Sign in' }).click();
+    assert.strictEqual(await page5.evaluate(() => window.__si), 1);
+    assert.strictEqual(page5.url(), before);
+  });
+
   await browser.close();
   console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));
 })().catch((e) => { console.error(e); process.exit(1); });
