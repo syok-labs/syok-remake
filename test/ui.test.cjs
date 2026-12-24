@@ -674,7 +674,11 @@ function findChromium() {
 
   await step('app hero: no new network or key use in the source (hero and bar add no fetch / XHR / storage)', async () => {
     const src = fs.readFileSync(path.resolve(__dirname, '..', 'src', 'remake-ui.js'), 'utf8');
-    const hero = src.slice(src.indexOf('var BOLT'), src.indexOf('container.innerHTML ='));
+    // the hero and bar helpers: everything from BOLT to the page markup, except the Starters film-style cards, which sit in between
+    // and DO show a picture per style on purpose (checked in the Starters step below)
+    const exFrom = src.indexOf('/* Explainer film styles'), exTo = src.indexOf('var exHtml');
+    assert.ok(exFrom > src.indexOf('var BOLT') && exTo > exFrom && exTo < src.indexOf('container.innerHTML ='), 'source layout changed: update this slice');
+    const hero = src.slice(src.indexOf('var BOLT'), exFrom) + src.slice(exTo, src.indexOf('container.innerHTML ='));
     assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|localStorage|WebSocket/.test(hero), 'hero helpers touch the network or storage');
     assert.ok(!/<img|url\(http|background-image:\s*url/.test(hero + fs.readFileSync(path.resolve(__dirname, '..', 'src', 'remake.css'), 'utf8')), 'hero uses an image file');
   });
@@ -935,6 +939,18 @@ function findChromium() {
     assert.strictEqual(await page5.evaluate(() => localStorage.getItem('syok_access_token')), 'keep-me', 'the page\u2019s sign-out owns the clearing');
     assert.strictEqual(page5.url(), before);
     await page5.evaluate(() => localStorage.removeItem('syok_access_token'));
+  });
+
+  await step('Starters, signed in: every film style card has its real picture (no empty cards), and a card whose picture cannot load keeps its colour strip', async () => {
+    await page5.evaluate(() => { window.rmkHandle.destroy(); location.hash = '#/starters';
+      window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api: async () => ({}), apiRaw: async () => ({ ok: true, json: async () => ({ files: [] }) }) }); });
+    await page5.locator('.rmk-excard').first().waitFor({ state: 'visible', timeout: 4000 });
+    const info = await page5.evaluate(() => { const cards = [...document.querySelectorAll('.rmk-excard')]; return { n: cards.length, imgs: cards.map((c) => { const i = c.querySelector('img.rmk-eximg'); return i ? i.getAttribute('src') : ''; }), ids: cards.map((c) => c.querySelector('[data-exuse]').getAttribute('data-exuse')), pal: cards.every((c) => c.querySelector('.rmk-expal i')) }; });
+    assert.ok(info.n >= 100, 'style cards: ' + info.n);
+    info.ids.forEach((id, i) => assert.strictEqual(info.imgs[i], 'https://syok-labs.github.io/explainer-video/cards/' + id + '.webp'));
+    assert.ok(info.pal, 'the colour strip stays as the fallback');
+    const left = await page5.evaluate(() => { const i = document.querySelector('.rmk-excard img.rmk-eximg'); i.dispatchEvent(new Event('error')); const c = document.querySelector('.rmk-excard'); return { img: !!c.querySelector('img.rmk-eximg'), pal: !!c.querySelector('.rmk-expal i') }; });
+    assert.deepStrictEqual(left, { img: false, pal: true });
   });
 
   await browser.close();
