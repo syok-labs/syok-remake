@@ -157,12 +157,21 @@ function findChromium() {
     assert.ok(await approve.isEnabled());
   });
 
-  await step('account menu opens with 5 items', async () => {
+  await step('account menu opens with 6 items and every one does something', async () => {
     await page.getByRole('button', { name: 'Account menu' }).click();
     assert.deepStrictEqual(await page.locator('.rmk-menu [role="menuitem"]').allInnerTexts(),
-      ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help']);
+      ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help', 'Sign in']);
     await page.keyboard.press('Escape');
     assert.ok(!(await page.locator('.rmk-menu').isVisible()));
+    for (const [item, want] of [['My orders', 'All tasks'], ['Connections & API keys', 'Apify token'], ['Language', 'only English'], ['Theme', 'Theme:']]) {
+      await page.getByRole('button', { name: 'Account menu' }).click();
+      await page.locator('.rmk-menu [role="menuitem"]', { hasText: item }).click();
+      const st = await page.locator('[role="status"]').allInnerTexts();
+      assert.ok(st.some((t) => t.includes(want)), item + ' gave no visible result: ' + JSON.stringify(st));
+      assert.ok(!/not available in preview/.test(st.join(' ')), item + ' still says not available');
+    }
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.locator('.rmk-menu [role="menuitem"]', { hasText: 'Theme' }).click();
   });
 
   await step('text contrast is at least 4.5:1 on key elements (both themes)', async () => {

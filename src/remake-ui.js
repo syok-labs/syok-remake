@@ -50,6 +50,7 @@
   var NAV = [['remake', 'Remake'], ['starters', 'Starters'], ['assets', 'My assets'], ['inspiration', 'My inspiration']];
   var TABS = ['Projects', 'Tasks', 'Characters', 'My voices', 'Upload history'];
   var MENU = ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help'];
+  var LS_KEYS = ['syok_access_token', 'syok_refresh_token', 'syok_token_expiry'];
   var FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   function esc(s) {
@@ -84,7 +85,7 @@
         '<span class="rmk-task-name">' + esc(t.name) + '</span>' +
         '<span class="rmk-sr">' + STATUS_LABEL[t.status] + '</span></a></li>';
     }).join('');
-    var menuHtml = MENU.map(function (m) { return '<button type="button" role="menuitem" data-menu="' + esc(m) + '">' + esc(m) + '</button>'; }).join('');
+    var menuHtml = MENU.concat([(deps.api || deps.apiRaw) ? 'Log out' : 'Sign in']).map(function (m) { return '<button type="button" role="menuitem" data-menu="' + esc(m) + '">' + esc(m) + '</button>'; }).join('');
 
     /* Starter covers borrow the picture of a film style with a similar feel (just a look sample); the gradient stays behind as the fallback */
     var STARTER_LOOK = { 'Product spotlight': 'macbook-3d-showcase', 'Morning routine': 'teded-editorial-cutout', 'Before and after': 'finance-diorama-3d',
@@ -433,9 +434,31 @@
     on(menu, 'click', function (e) {
       var b = e.target.closest('[data-menu]'); if (!b) return;
       var name = b.getAttribute('data-menu');
-      if (name === 'Theme') app.classList.toggle('rmk-light');
-      statusEl.textContent = name + ': not available in preview.';
       closeMenu(true);
+      if (name === 'Theme') {
+        var light = app.classList.toggle('rmk-light');
+        statusEl.textContent = 'Theme: ' + (light ? 'light' : 'dark') + '.';
+      } else if (name === 'My orders') {
+        if (mobile()) toggleSide();
+        var th = q('.rmk-tasks-h'); if (th && th.scrollIntoView) th.scrollIntoView({ block: 'center' });
+        statusEl.textContent = 'My orders: every remake you start is listed under All tasks. Nothing has been ordered or charged by this page.';
+      } else if (name === 'Connections & API keys') {
+        go('remake');
+        var kf = q('.rmk-keyform');
+        if (kf) { kf.hidden = false; if (kf.scrollIntoView) kf.scrollIntoView({ block: 'center' }); }
+        statusEl.textContent = 'Connections & API keys: paste your Apify token below, or manage all keys in the Key book (Settings) in the Syok app.';
+      } else if (name === 'Language') {
+        statusEl.textContent = 'Language: only English is built so far.';
+      } else if (name === 'Help') {
+        window.open('https://syok-ai.com/syok-remake/#faq', '_blank', 'noopener');
+        statusEl.textContent = 'Help: opened the FAQ in a new tab.';
+      } else if (name === 'Log out') {
+        try { LS_KEYS.forEach(function (k) { window.localStorage.removeItem(k); }); } catch (err) { /* ignore */ }
+        statusEl.textContent = 'Logged out.';
+        window.location.href = '/';
+      } else if (name === 'Sign in') {
+        window.location.href = '/app/?return=' + encodeURIComponent('/syok-remake/workspace/');
+      }
     });
     on(menu, 'keydown', function (e) {
       var items = qa('[role="menuitem"]', menu), i = items.indexOf(document.activeElement);
