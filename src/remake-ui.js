@@ -448,7 +448,7 @@
         grid.className = 'rmk-tr-grid rmk-tr-picks';
         if (fitter) fitter.disconnect();
         grid.innerHTML = list.map(function (x, i) {
-          return '<article class="rmk-tr-card"><div class="rmk-tr-frame"><iframe class="rmk-tr-embed rmk-tr-' + plat + '" src="' + esc(x.embed) + '" title="' + NAMES[plat] + ' pick ' + (i + 1) + '" loading="lazy" allow="fullscreen" ' +
+          return '<article class="rmk-tr-card"><div class="rmk-tr-frame"><iframe class="rmk-tr-embed rmk-tr-' + plat + '" src="' + esc(x.embed) + '" title="' + NAMES[plat] + ' pick ' + (i + 1) + '" loading="lazy" allow="fullscreen" ' + (plat === 'instagram' ? 'scrolling="no" ' : '') +
             'sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' +
             '<button type="button" class="rmk-btn rmk-sm rmk-tr-use" data-url="' + esc(x.url) + '" aria-label="Remake ' + NAMES[plat] + ' pick ' + (i + 1) + '">Remake this</button></article>';
         }).join('');
