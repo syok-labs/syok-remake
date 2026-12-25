@@ -923,6 +923,15 @@ function findChromium() {
     await page5.waitForFunction(() => document.querySelectorAll('.rmk-task-link').length === 0);
   });
 
+  await step('workspace layout: the Apify token form opens outside the closed Options fold, where it can be seen', async () => {
+    await page5.evaluate(() => { window.rmkHandle.destroy(); location.hash = '#/remake'; window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), window.__deps); });
+    await page5.getByRole('button', { name: 'Account menu' }).click();
+    await page5.locator('.rmk-menu [role="menuitem"]', { hasText: 'Connections & API keys' }).click();
+    await page5.locator('[data-sheet-apify]').click();
+    await page5.locator('.rmk-keyform').waitFor({ state: 'visible', timeout: 3000 }).catch(() => assert.fail('the token form is hidden'));
+    assert.strictEqual(await page5.locator('details.rmk-ws-opts .rmk-keyform').count(), 0);
+  });
+
   await step('signed out: the account menu Sign in uses the page\u2019s in-place sign-in when one is given, and does not leave the page', async () => {
     await page5.evaluate(() => { window.rmkHandle.destroy(); location.hash = '#/remake'; window.__si = 0; window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { signIn: () => { window.__si++; return true; } }); });
     const before = page5.url();
