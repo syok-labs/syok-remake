@@ -61,7 +61,7 @@ function findChromium() {
 
   await step('sidebar has the 4 nav buttons', async () => {
     const t = await page.locator('.rmk-side .rmk-nav-btn').allInnerTexts();
-    assert.deepStrictEqual(t, ['Remake', 'Starters', 'My assets', 'My inspiration']);
+    assert.deepStrictEqual(t, ['Remake', 'Templates', 'My assets', 'My inspiration']);
     assert.strictEqual(await page.locator('.rmk-side .rmk-tasks li').count(), 5);
   });
 
@@ -248,7 +248,7 @@ function findChromium() {
     await page.locator('.rmk-side').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => assert.fail('close button did not close the drawer'));
     await page.locator('.rmk-burger').click();
     await page.locator('.rmk-side').waitFor({ state: 'visible', timeout: 3000 }).catch(async () => assert.fail('drawer did not open: ' + (await page.evaluate(() => document.querySelector('.rmk-app').className))));
-    await page.locator('.rmk-side .rmk-nav-btn', { hasText: 'Starters' }).click();
+    await page.locator('.rmk-side .rmk-nav-btn', { hasText: 'Templates' }).click();
     await page.locator('.rmk-side').waitFor({ state: 'hidden', timeout: 3000 }).catch(() => assert.fail('drawer did not close after navigating'));
   });
 
@@ -843,7 +843,7 @@ function findChromium() {
 
   await step('explainer film styles in Starters: 132 cards, category filter, Preview links are the public demo pages, Use this look only notes it (no call, no charge)', async () => {
     await page5.evaluate(() => { window.rmkHandle.destroy(); window.__calls = []; window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api: async (p) => { window.__calls.push(p); return {}; }, apiRaw: async () => { window.__calls.push('raw'); return {}; } }); });
-    await page5.locator('[data-nav="starters"], .rmk-nav [data-go="starters"], .rmk-nav button:has-text("Starters")').first().click();
+    await page5.locator('[data-nav="starters"], .rmk-nav [data-go="starters"], .rmk-nav button:has-text("Templates")').first().click();
     assert.strictEqual(await page5.locator('.rmk-excard').count(), 132);
     const cats = await page5.locator('.rmk-ex-cat option').count();
     assert.strictEqual(cats, 9);
@@ -945,12 +945,14 @@ function findChromium() {
     await page5.evaluate(() => { window.rmkHandle.destroy(); location.hash = '#/starters';
       window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api: async () => ({}), apiRaw: async () => ({ ok: true, json: async () => ({ files: [] }) }) }); });
     await page5.locator('.rmk-excard').first().waitFor({ state: 'visible', timeout: 4000 });
-    const info = await page5.evaluate(() => { const cards = [...document.querySelectorAll('.rmk-excard')]; return { n: cards.length, imgs: cards.map((c) => { const i = c.querySelector('img.rmk-eximg'); return i ? i.getAttribute('src') : ''; }), ids: cards.map((c) => c.querySelector('[data-exuse]').getAttribute('data-exuse')), pal: cards.every((c) => c.querySelector('.rmk-expal i')) }; });
+    const info = await page5.evaluate(() => { const cards = [...document.querySelectorAll('.rmk-excard')]; return { n: cards.length, imgs: cards.map((c) => { const i = c.querySelector('img.rmk-eximg'); return i ? i.getAttribute('src') : ''; }), ids: cards.map((c) => c.querySelector('[data-exuse]').getAttribute('data-exuse')), pal: cards.every((c) => c.querySelector('.rmk-expal i')), palShown: cards.filter((c) => { const p = c.querySelector('.rmk-expal'); return p && getComputedStyle(p).display !== 'none'; }).length, h1: document.querySelector('[data-panel="starters"] h1').textContent }; });
+    assert.strictEqual(info.h1, 'Templates');
+    assert.strictEqual(info.palShown, 0, 'no colour strip is shown under the pictures');
     assert.ok(info.n >= 100, 'style cards: ' + info.n);
     info.ids.forEach((id, i) => assert.strictEqual(info.imgs[i], 'https://syok-labs.github.io/explainer-video/cards/' + id + '.webp'));
-    assert.ok(info.pal, 'the colour strip stays as the fallback');
-    const left = await page5.evaluate(() => { const i = document.querySelector('.rmk-excard img.rmk-eximg'); i.dispatchEvent(new Event('error')); const c = document.querySelector('.rmk-excard'); return { img: !!c.querySelector('img.rmk-eximg'), pal: !!c.querySelector('.rmk-expal i') }; });
-    assert.deepStrictEqual(left, { img: false, pal: true });
+    assert.ok(info.pal, 'the colour strip is kept only as the hidden fallback');
+    const left = await page5.evaluate(() => { const i = document.querySelector('.rmk-excard img.rmk-eximg'); i.dispatchEvent(new Event('error')); const c = document.querySelector('.rmk-excard'); return { img: !!c.querySelector('img.rmk-eximg'), pal: getComputedStyle(c.querySelector('.rmk-expal')).display !== 'none' }; });
+    assert.deepStrictEqual(left, { img: false, pal: true }, 'a picture that cannot load is replaced by the colour strip, so the card is not blank');
   });
 
   await browser.close();

@@ -48,7 +48,7 @@
 
   var STATUS_LABEL = { done: 'Done', checking: 'Checking', waiting: 'Waiting' };
   var REAL = { tasks: [], starters: [], assets: { Projects: [], Tasks: [], Characters: [], 'My voices': [], 'Upload history': [] }, inspiration: [], scenes: [] };
-  var NAV = [['remake', 'Remake'], ['starters', 'Starters'], ['assets', 'My assets'], ['inspiration', 'My inspiration']];
+  var NAV = [['remake', 'Remake'], ['starters', 'Templates'], ['assets', 'My assets'], ['inspiration', 'My inspiration']];
   var TABS = ['Projects', 'Tasks', 'Characters', 'My voices', 'Upload history'];
   var MENU = ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help'];
   /* Saved and Mine are kept in this browser only (localStorage), shared with the Templates page */
@@ -157,9 +157,10 @@
     function exCards(cat) {
       return EXS.filter(function (x) { return !cat || x.category === cat; }).map(function (x) {
         var dots = (x.palette || []).filter(function (c) { return /^#[0-9A-Fa-f]{6}$/.test(c); }).map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('');
-        /* every style card shows its real card picture (from explainer-video); if a picture cannot load, its colour strip stays */
-        return '<article class="rmk-excard"><img class="rmk-eximg" loading="lazy" alt="" src="' + EXCARD + esc(x.id) + '.webp" onerror="this.remove()">' +
-          '<div class="rmk-expal" aria-hidden="true">' + dots + '</div>' +
+        /* every style card shows its real card picture (from explainer-video). The colour strip is not shown; it only
+           appears in place of a picture that cannot load, so a card is never blank. */
+        return '<article class="rmk-excard"><img class="rmk-eximg" loading="lazy" alt="" src="' + EXCARD + esc(x.id) + '.webp" onerror="var p=this.nextElementSibling;if(p)p.hidden=false;this.remove()">' +
+          '<div class="rmk-expal" aria-hidden="true" hidden>' + dots + '</div>' +
           '<h3>' + esc(x.title) + '</h3><p class="rmk-desc">' + esc(x.tagline) + '</p><p class="rmk-excat">' + esc(x.category) + '</p>' +
           '<div class="rmk-exact"><a class="rmk-btn rmk-sm" href="' + esc(x.demo) + '" target="_blank" rel="noopener noreferrer" aria-label="Preview ' + esc(x.title) + ' (opens its public demo page)">Preview</a>' +
           '<button type="button" class="rmk-btn rmk-sm rmk-primary" data-exuse="' + esc(x.id) + '" aria-label="Use the look ' + esc(x.title) + '">Use this look</button></div></article>';
@@ -257,7 +258,7 @@
           '</section>' +
           /* 2 starters */
           '<section class="rmk-panel" data-panel="starters" aria-labelledby="' + uid + '-h-starters" hidden>' +
-            '<h1 class="rmk-h1" id="' + uid + '-h-starters">Starters</h1>' + (cardsHtml ? '<div class="rmk-grid">' + cardsHtml + '</div>' : '') + exHtml + '</section>' +
+            '<h1 class="rmk-h1" id="' + uid + '-h-starters">Templates</h1>' + (cardsHtml ? '<div class="rmk-grid">' + cardsHtml + '</div>' : '') + exHtml + '</section>' +
           /* 3 assets */
           '<section class="rmk-panel" data-panel="assets" aria-labelledby="' + uid + '-h-assets" hidden>' +
             '<h1 class="rmk-h1" id="' + uid + '-h-assets">My assets</h1>' +
