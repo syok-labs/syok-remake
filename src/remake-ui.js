@@ -428,7 +428,7 @@
       }).join('');
       q('.rmk-tasks-empty').hidden = orders.length > 0;
       q('.rmk-inspo-list').innerHTML = orders.map(function (o) {
-        return '<li class="rmk-li">' + orderThumb(o) + '<span class="rmk-li-t">' + esc(o.title) + '<small>' + esc(o.link.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + ' \u00B7 ' + esc(o.platform) + '</small></span>' +
+        return '<li class="rmk-li">' + orderThumb(o) + '<span class="rmk-li-t">' + esc(o.title) + '<small>' + (o.link ? esc(o.link.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + ' \u00B7 ' + esc(o.platform) : 'Your video file') + '</small></span>' +
           '<a class="rmk-btn rmk-sm" href="#/task/' + o.id + '" aria-label="Open remake ' + esc(o.title) + '">Open</a></li>';
       }).join('');
       q('.rmk-inspo-empty').hidden = orders.length > 0;
@@ -463,17 +463,21 @@
       pill.textContent = ordersMod.statusLabel(o); pill.className = 'rmk-pill rmk-task-status ' + (o.status === 'planned' ? 'rmk-pass' : 'rmk-fail');
       var th = ordersMod.thumb(o);
       info.innerHTML = (th ? '<img class="rmk-order-cover" alt="" src="' + esc(th) + '">' : '') +
-        '<p class="rmk-note">' + (o.author ? 'By ' + esc(o.author) + ' \u00B7 ' : '') + esc(o.platform) + (o.durationSec ? ' \u00B7 ' + ordersMod.clock(o.durationSec) + ' long' : '') +
-        ' \u00B7 <a href="' + esc(o.link) + '" target="_blank" rel="noopener noreferrer">Open the original</a></p>' +
-        '<p class="rmk-note">' + (o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. The clips themselves are made in the Final test step on the Remake page; none has been made or charged yet.'
+        '<p class="rmk-note">' + (o.author ? 'By ' + esc(o.author) + ' \u00B7 ' : '') + (o.link ? esc(o.platform) : 'Your video file') + (o.durationSec ? ' \u00B7 ' + ordersMod.clock(o.durationSec) + ' long' : '') +
+        (o.link ? ' \u00B7 <a href="' + esc(o.link) + '" target="_blank" rel="noopener noreferrer">Open the original</a>' : '') + '</p>' +
+        (o.video ? '<video class="rmk-order-video" controls preload="metadata" src="' + esc(o.video.url) + '"></video>' +
+          '<p class="rmk-note"><a href="' + esc(o.video.url) + '" target="_blank" rel="noopener noreferrer">Open your saved video</a>. Anyone you give this web address to can watch it.</p>' : '') +
+        '<p class="rmk-note">' + (!o.link ? (o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. No clip has been made or charged.'
+          : o.frames.length + ' reference frames are saved. There is no scene plan: a plan needs a video of 3 minutes or less.')
+          : o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. The clips themselves are made in the Final test step on the Remake page; none has been made or charged yet.'
           : 'The link is checked. Next: reopen it and press \u201CGet reference frames\u201D to plan the scenes.') + '</p>' +
-        '<p class="rmk-row"><button type="button" class="rmk-btn rmk-primary rmk-order-reopen">Reopen on the Remake page</button> <button type="button" class="rmk-btn rmk-order-del">Delete this remake</button></p>';
+        '<p class="rmk-row">' + (o.link ? '<button type="button" class="rmk-btn rmk-primary rmk-order-reopen">Reopen on the Remake page</button> ' : '') + '<button type="button" class="rmk-btn rmk-order-del">Delete this remake</button></p>';
       tl.innerHTML = o.scenes.map(function (sc, i) {
         var f = ordersMod.frameFor(o, sc);
         return '<li class="rmk-scene"><div class="rmk-scene-top"><span class="rmk-time">Scene ' + (i + 1) + ' \u00B7 ' + ordersMod.clock(sc.start) + ' - ' + ordersMod.clock(sc.end) + '</span>' +
           '<span class="rmk-pill">Planned</span></div>' + (f ? '<img class="rmk-order-frame" alt="Nearest reference frame for scene ' + (i + 1) + '" src="' + esc(f) + '">' : '') + '</li>';
       }).join('');
-      q('.rmk-order-reopen', info).onclick = function () { link.value = o.link; link.dispatchEvent(new Event('input', { bubbles: true })); curOrder = o; go('remake'); link.focus(); };
+      if (o.link) q('.rmk-order-reopen', info).onclick = function () { link.value = o.link; link.dispatchEvent(new Event('input', { bubbles: true })); curOrder = o; go('remake'); link.focus(); };
       q('.rmk-order-del', info).onclick = function () {
         var b = this; if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to delete for good'; return; }
         b.disabled = true;
@@ -813,9 +817,33 @@
         if (my !== checkSeq) return false;
         if (!r.ok) { statusEl.textContent = r.error + ' ' + chargeLine; return false; }
         showFrames(r, fromLink, chargeLine);
-        return true;
+        return r;
       });
     }
+    // Signed in: the picked file's pictures, plan and the video itself go into the user's own storage.
+    function saveFileRemake(file, r, title, my) {
+      var o = ordersMod.make({ title: title, author: '', link: '', platform: 'file', style: exStyle ? exStyle.id : '' }, Date.now(), Math.random());
+      if (o) o = ordersMod.withPlan(o, r, Date.now());
+      if (!o) return Promise.resolve();
+      function say(t) { if (my === checkSeq) statusEl.textContent += t; }
+      var missed = '';
+      say(' Saving the video to your Syok storage\u2026');
+      return ordersMod.saveVideo(deps.apiRaw, o.id, file).then(function (v) { o.video = v; }, function (e) {
+        missed = ' The video itself was not saved: ' + String((e && e.message) || 'unknown error').slice(0, 160);
+      }).then(function () {
+        var prev = curOrder;
+        var saving = saveOrder(o);
+        if (my !== checkSeq) curOrder = prev; // the user has moved on: do not make this their current remake
+        return saving.then(function (sv) {
+          if (!sv) { // never leave a video that no remake points to
+            orders = orders.filter(function (x) { return x.id !== o.id; }); if (curOrder === o) curOrder = null; paintOrders();
+            return o.video ? ordersMod.drop(deps.apiRaw, o.video.fid).catch(function () {}) : null;
+          }
+          say((o.video ? ' Saved under All tasks, with the video.' : ' Saved under All tasks.') + missed);
+        });
+      });
+    }
+    if (real && ordersMod && deps.apiRaw) q('.rmk-fileline').appendChild(document.createTextNode(' The video is saved to your Syok storage (up to 90 MB).'));
     on(q('.rmk-file-btn'), 'click', function () { videoInput.click(); });
     on(videoInput, 'change', function () {
       var f = videoInput.files && videoInput.files[0];
@@ -826,9 +854,11 @@
       curOrder = null; keyForm.hidden = true; clearFrames();
       lastTitle = String(f.name || 'My video').replace(/\.[^.]*$/, '').slice(0, 120);
       showRefs('file');
-      framesFrom(f, fromLink, 'The file stayed on this device; nothing was uploaded or charged.').then(function (ok) {
-        if (!ok && my === checkSeq) refs.hidden = true;
+      var keep = !!(real && ordersMod && deps.apiRaw), title = lastTitle;
+      framesFrom(f, fromLink, keep ? 'Nothing was charged.' : 'The file stayed on this device; nothing was uploaded or charged.').then(function (r) {
+        if (!r && my === checkSeq) refs.hidden = true;
         videoInput.value = '';
+        if (r && keep) return saveFileRemake(f, r, title || 'My video', my);
       });
     });
     on(socialBtn, 'click', function () {

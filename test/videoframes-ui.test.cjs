@@ -59,9 +59,15 @@ function findChromium() {
   });
   const video = { name: 'my clip.webm', mimeType: 'video/webm', buffer: Buffer.from(b64, 'base64') };
 
+  await step('signed out: a video file gives frames and stays on this device', async () => {
+    await page.locator('.rmk-videofile').setInputFiles(video);
+    await page.waitForFunction(() => /nothing was uploaded or charged/.test(document.querySelector('[data-panel="remake"] .rmk-status').textContent), null, { timeout: 30000 });
+    assert.strictEqual(await page.locator('.rmk-strip img').count(), 4);
+  });
+
   await page.evaluate((data) => {
     window.rmkHandle.destroy();
-    window.__calls = []; window.__saved = []; window.__social = 'ok';
+    window.__calls = []; window.__saved = []; window.__videos = []; window.__gone = []; window.__social = 'ok'; window.__videoFail = false; window.__orderFail = false;
     const clip = () => new Blob([Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0))], { type: 'video/webm' });
     const api = async (p) => { window.__calls.push(p); if (p === '/v1/effects/keys') return { services: [{ provider: 'apify', connected: true }] }; throw new Error('unexpected ' + p); };
     const apiRaw = async (p, o) => {
@@ -71,6 +77,13 @@ function findChromium() {
         if (window.__social === 'error') return new Response(JSON.stringify({ error: 'Your Apify account has no credit.' }), { status: 402 });
         return new Response(clip(), { status: 200, headers: { 'X-Remake-Caption': encodeURIComponent('Dance café 🎵\nmore') } });
       }
+      if (p.indexOf('/v1/store/files') === 0 && o && o.method === 'PUT' && p.indexOf('Syok%20Remake%20videos') > 0) {
+        if (window.__videoFail) return new Response(JSON.stringify({ message: 'Not enough space.' }), { status: 403 });
+        window.__videos.push({ path: p, type: o.headers['Content-Type'], size: o.body.size });
+        return new Response(JSON.stringify({ file: { id: 'vid' + window.__videos.length, url: 'https://w.example/m/vid' + window.__videos.length + '.webm' } }), { status: 201 });
+      }
+      if (p.indexOf('/v1/store/files/') === 0 && o && o.method === 'DELETE') window.__gone.push(p);
+      if (window.__orderFail && o && o.method === 'PUT') return new Response('{}', { status: 500 });
       if (p.indexOf('/v1/store/files') === 0) { if (o && o.method === 'POST' || o && o.method === 'PUT') window.__saved.push(o.body); return new Response(JSON.stringify({ files: [] }), { status: 200 }); }
       throw new Error('unexpected ' + p);
     };
@@ -79,16 +92,54 @@ function findChromium() {
   const status = () => page.locator('[data-panel="remake"] .rmk-status').innerText();
   const waitStatus = (re) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('[data-panel="remake"] .rmk-status').textContent), re.source, { timeout: 30000 });
 
-  await step('a video file gives 4 frames on this device, with no server call', async () => {
-    const before = await page.evaluate(() => window.__calls.length);
-    await page.locator('.rmk-videofile').setInputFiles(video);
-    await waitStatus(/reference frames taken/);
+  const saved = () => page.evaluate(async () => Promise.all(window.__saved.map(async (b) => JSON.parse(typeof b === 'string' ? b : await b.text()))));
+  const pick = async () => { await page.evaluate(() => { window.__saved = []; }); await page.locator('.rmk-videofile').setInputFiles([]); await page.locator('.rmk-videofile').setInputFiles(video); };
+
+  await step('signed in: a video file gives 4 frames, and the video, pictures and plan are saved', async () => {
+    assert.match(await page.locator('.rmk-fileline').innerText(), /saved to your Syok storage \(up to 90 MB\)/);
+    await pick();
+    await waitStatus(/Saved under All tasks, with the video/);
     assert.strictEqual(await page.locator('.rmk-strip img').count(), 4);
-    assert.match(await status(), /nothing was uploaded or charged/);
+    assert.match(await status(), /Nothing was charged/);
     assert.ok(!(await page.locator('.rmk-getframes').isVisible()) && !(await page.locator('.rmk-social').isVisible()));
-    assert.strictEqual(await page.evaluate(() => window.__calls.length), before);
     const colours = await page.locator('.rmk-strip img').evaluateAll((l) => new Set(l.map((i) => i.src)).size);
     assert.ok(colours >= 3, 'frames come from different moments: ' + colours);
+    const up = await page.evaluate(() => window.__videos);
+    assert.strictEqual(up.length, 1); assert.strictEqual(up[0].type, 'video/webm'); assert.ok(up[0].size > 0);
+    const list = await saved();
+    assert.strictEqual(list.length, 1);
+    assert.strictEqual(list[0].title, 'my clip'); assert.strictEqual(list[0].link, ''); assert.strictEqual(list[0].frames.length, 4);
+    assert.strictEqual(list[0].video.url, 'https://w.example/m/vid1.webm');
+  });
+
+  await step('the saved remake shows the video and has no Reopen button', async () => {
+    const href = await page.locator('.rmk-task-link').first().getAttribute('href');
+    await page.evaluate((h) => { location.hash = h; }, href);
+    await page.locator('.rmk-order-video').waitFor({ timeout: 3000 });
+    assert.strictEqual(await page.locator('.rmk-order-video').getAttribute('src'), 'https://w.example/m/vid1.webm');
+    assert.strictEqual(await page.locator('.rmk-order-reopen').count(), 0);
+    assert.match(await page.locator('.rmk-order-info').innerText(), /Your video file[\s\S]*web address/);
+    assert.match(await page.locator('.rmk-order-info').innerText(), /scenes planned from 4 reference frames/);
+    assert.ok(!/Final test|Reopen/i.test(await page.locator('.rmk-order-info').innerText()));
+    await page.evaluate(() => { location.hash = '#/remake'; });
+  });
+
+  await step('a video the storage refuses: the plan is still saved and the reason is said', async () => {
+    await page.evaluate(() => { window.__videoFail = true; });
+    await pick();
+    await waitStatus(/The video itself was not saved: Not enough space/);
+    const list = await saved();
+    assert.strictEqual(list.length, 1); assert.strictEqual(list[0].video, undefined);
+    await page.evaluate(() => { window.__videoFail = false; });
+  });
+
+  await step('if the remake cannot be saved, its video is deleted again', async () => {
+    await page.evaluate(() => { window.__orderFail = true; });
+    await pick();
+    await waitStatus(/could not be saved to your storage/);
+    await page.waitForFunction(() => window.__gone.length === 1, null, { timeout: 5000 });
+    assert.ok(!/Saved under All tasks/.test(await status()));
+    await page.evaluate(() => { window.__orderFail = false; });
   });
 
   await step('a file that is not a video says what to do instead', async () => {
@@ -118,15 +169,15 @@ function findChromium() {
   });
 
   await step('pressing it gives frames and saves the remake once, with its frames', async () => {
-    await page.evaluate(() => { window.__social = 'ok'; });
+    await page.evaluate(() => { window.__social = 'ok'; window.__saved = []; });
     await page.locator('.rmk-social').click();
     await waitStatus(/Saved under All tasks/);
     assert.strictEqual(await page.locator('.rmk-strip img').count(), 4);
-    const saved = await page.evaluate(async () => Promise.all(window.__saved.map(async (b) => JSON.parse(typeof b === 'string' ? b : await b.text()))));
-    assert.strictEqual(saved.length, 1);
-    assert.strictEqual(saved[0].title, 'Dance café 🎵');
-    assert.strictEqual(saved[0].frames.length, 4);
-    assert.strictEqual(saved[0].link, 'https://www.tiktok.com/@a/video/7398101551744552225');
+    const list = await saved();
+    assert.strictEqual(list.length, 1);
+    assert.strictEqual(list[0].title, 'Dance café 🎵');
+    assert.strictEqual(list[0].frames.length, 4);
+    assert.strictEqual(list[0].link, 'https://www.tiktok.com/@a/video/7398101551744552225');
   });
 
   await step('fits a phone screen, no page errors', async () => {

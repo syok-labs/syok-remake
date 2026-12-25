@@ -483,6 +483,7 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-tasks-empty, .rmk-inspo-empty { margin: 8px 6px; font-size: 13px; }
 .rmk-tasks-empty[hidden], .rmk-inspo-empty[hidden] { display: none; }
 .rmk-order-info { margin: 0 0 16px; }
+.rmk-order-video { display: block; width: min(360px, 100%); max-height: 60vh; border-radius: 10px; margin: 8px 0; background: #000; }
 .rmk-order-cover { display: block; width: min(420px, 100%); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; margin: 0 0 10px; background: #ddd; }
 .rmk-order-frame { display: block; width: min(360px, 100%); border-radius: 10px; margin-top: 8px; }
 .rmk-approve[hidden] { display: none; }

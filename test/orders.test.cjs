@@ -66,3 +66,40 @@ test('list skips files that are not valid orders (no empty rows) and other folde
 test('a failed save reports the storage message', async () => {
   await assert.rejects(O.save(async () => ({ ok: false, status: 403, json: async () => ({ message: 'Not enough space' }) }), O.make({ title: 'T', link: YT }, 1e12, 0.2)), /Not enough space/);
 });
+
+test('own video file: an order with no link is kept only for platform "file"; its video is saved beside it and deleted with it', async () => {
+  assert.strictEqual(O.make({ title: 'x', link: '' }, 1e12, 0.5), null);
+  const s = store();
+  const base = s.apiRaw;
+  const apiRaw = async (path, opts) => {
+    const r = await base(path, opts);
+    if (opts && opts.method === 'PUT') { const f = s.files[s.files.length - 1]; if (f.folder === O.VIDEO_FOLDER) return { ok: true, status: 201, json: async () => ({ file: { id: f.id, url: 'https://w.example/m/' + f.id + '.webm' } }) }; }
+    return r;
+  };
+  let o = O.make({ title: 'My clip', link: '', platform: 'file' }, 1e12, 0.2);
+  o = O.withPlan(o, { durationSeconds: 2, scenes: [{ start: 0, end: 2 }], frames: [] }, 1e12 + 1);
+  o.video = await O.saveVideo(apiRaw, o.id, { size: 10, type: 'video/webm' });
+  await O.save(apiRaw, o);
+  assert.deepStrictEqual(s.files.map((f) => f.folder).sort(), [O.FOLDER, O.VIDEO_FOLDER].sort());
+  const back = O.parse(s.files.find((f) => f.folder === O.FOLDER).body);
+  assert.strictEqual(back.video.url, o.video.url);
+  assert.strictEqual(O.withPlan(back, { durationSeconds: 2, scenes: [], frames: [] }, 1e12 + 2).video.fid, o.video.fid);
+  await O.remove(apiRaw, o.id);
+  assert.strictEqual(s.files.length, 0);
+});
+test('own video file: over 90 MB is refused before anything is sent; a script address is never kept', async () => {
+  const s = store();
+  await assert.rejects(O.saveVideo(s.apiRaw, 'rabcdef1', { size: 90 * 1024 * 1024 + 1, type: 'video/mp4' }), /over 90 MB/);
+  assert.strictEqual(s.calls.length, 0);
+  const o = O.parse(JSON.stringify({ v: 1, id: 'rabcdef1', title: 't', link: '', platform: 'file', video: { fid: 'f1', url: 'javascript:alert(1)' } }));
+  assert.strictEqual(o.video, undefined);
+});
+
+test('a saved file remake with no scene plan is not called "Link checked"; deleting one never takes a video whose id only starts the same', async () => {
+  const o = O.make({ title: 'Long clip', link: '', platform: 'file' }, 1e12, 0.6);
+  assert.strictEqual(O.statusLabel(o), 'Pictures saved');
+  const s = store();
+  s.files.push({ id: 'a', folder: O.VIDEO_FOLDER, name: 'rabcdef1.mp4' }, { id: 'b', folder: O.VIDEO_FOLDER, name: 'rabcdef1 (2).mp4' }, { id: 'c', folder: O.VIDEO_FOLDER, name: 'rabcdef12.mp4' });
+  await O.remove(s.apiRaw, 'rabcdef1');
+  assert.deepStrictEqual(s.files.map((f) => f.id), ['c']);
+});
