@@ -614,7 +614,7 @@
           '<p class="rmk-note"><a href="' + esc(o.video.url) + '" target="_blank" rel="noopener noreferrer">Open your saved video</a>. Anyone you give this web address to can watch it.</p>' : '') +
         '<p class="rmk-note">' + (!o.link ? (o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. No clip has been made or charged.'
           : o.frames.length + ' reference frames are saved. There is no scene plan: a plan needs a video of 3 minutes or less.')
-          : o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. The clips themselves are made in the Final test step on the Remake page; none has been made or charged yet.'
+          : o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. The finished video cannot be made from here yet; no clip has been made or charged.'
           : 'The link is checked. Next: reopen it and press \u201CGet reference frames\u201D to plan the scenes.') + '</p>' +
         '<p class="rmk-row">' + (o.link ? '<button type="button" class="rmk-btn rmk-primary rmk-order-reopen">Reopen on the Remake page</button> ' : '') + '<button type="button" class="rmk-btn rmk-order-del">Delete this remake</button></p>';
       tl.innerHTML = o.scenes.map(function (sc, i) {
