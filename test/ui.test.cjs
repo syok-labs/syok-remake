@@ -928,6 +928,24 @@ function findChromium() {
     await home.locator('[data-plat="tiktok"]').click();
     await home.locator('.rmk-tr-embed').first().waitFor({ state: 'attached', timeout: 3000 });
     assert.deepStrictEqual(await home.locator('.rmk-tr-embed').evaluateAll((a) => a.map((f) => f.getAttribute('src'))), ['https://www.tiktok.com/player/v1/7398101551744552225']);
+    /* same card size as the YouTube list: two per row, picture 4:5 plus the title and channel lines; the whole TikTok player is inside */
+    const before = page5.viewportSize();
+    for (const width of [1440, 390]) {
+      await page5.setViewportSize({ width, height: 900 });
+      await page5.waitForTimeout(150);
+      const m = await home.locator('.rmk-tr-picks').evaluate((g) => {
+        const fr = g.querySelector('.rmk-tr-frame').getBoundingClientRect(), f = g.querySelector('iframe').getBoundingClientRect();
+        const probe = document.createElement('article'); probe.className = 'rmk-tr-card';
+        probe.innerHTML = '<a class="rmk-tr-pic"></a><h3>A title long enough to wrap onto a second line in a narrow card, as most do</h3><p class="rmk-tr-by"><img alt=""><span>Channel</span></p><button type="button" class="rmk-btn rmk-sm rmk-tr-use">Remake this</button>';
+        g.appendChild(probe);
+        const y = probe.getBoundingClientRect(), c = g.querySelector('.rmk-tr-card').getBoundingClientRect(); probe.remove();
+        return { columns: getComputedStyle(g).gridTemplateColumns.split(' ').length, yw: y.width, cw: c.width, yh: y.height, ch: c.height, inside: f.left >= fr.left - 1 && f.right <= fr.right + 1 && f.top >= fr.top - 1 && f.bottom <= fr.bottom + 1 };
+      });
+      assert.strictEqual(m.columns, 2);
+      assert.ok(Math.abs(m.yw - m.cw) <= 1 && Math.abs(m.yh - m.ch) <= 6, 'card size ' + JSON.stringify(m));
+      assert.ok(m.inside, 'player fits ' + JSON.stringify(m));
+    }
+    await page5.setViewportSize(before);
     await home.locator('.rmk-tr-use').click();
     assert.strictEqual(await home.locator('.rmk-link').inputValue(), 'https://www.tiktok.com/@some.one/video/7398101551744552225');
     await home.locator('[data-plat="instagram"]').click();
