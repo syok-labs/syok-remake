@@ -378,19 +378,9 @@
 
 /* ---- Explainer film styles (Starters tab) ---- */
 .rmk-ex { margin-top: 36px; }
-.rmk-excatpick { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 16px; font-weight: 600; }
-.rmk-excatpick select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--rmk-line); background: var(--rmk-panel); color: var(--rmk-text); }
-.rmk-exgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.rmk-excard { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--rmk-line); border-radius: 16px; background: var(--rmk-panel); }
-.rmk-excard h3 { margin: 4px 0 0; font-size: 16px; }
 .rmk-expal { display: flex; height: 26px; border-radius: 8px; overflow: hidden; }
 .rmk-expal i { flex: 1 1 0; }
-.rmk-excat { margin: 0; color: var(--rmk-muted); font-size: 12.5px; }
-.rmk-exact { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
-.rmk-exact a { text-decoration: none; display: inline-flex; align-items: center; }
 .rmk-exchip { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
-@media (max-width: 999px) { .rmk-exgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 699px) { .rmk-exgrid { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- Workspace: Popost-style frame (own code). Wide screens: always-open 236px sidebar + one rounded white panel. ---- */
 @media (min-width: 700px) {
@@ -413,7 +403,7 @@
 .rmk-ws .rmk-acct-btn { background: #fff; border-color: #ececec; color: #14102b; }
 .rmk-ws .rmk-ws-opts { max-width: 900px; margin: 14px auto 0; text-align: left; }
 .rmk-ws .rmk-ws-opts > summary { cursor: pointer; color: #5b5575; font-size: 14px; font-weight: 600; }
-.rmk-ws .rmk-wscomm { max-width: 1100px; margin: 36px auto 0; }
+.rmk-wscomm { max-width: 1100px; margin: 36px auto 0; }
 .rmk-wstop { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #ececec; }
 .rmk-wstabs { display: flex; gap: 22px; }
 .rmk-wstab { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 10px 0; font-size: 14px; color: #8a8a8a; font-weight: 600; }
@@ -423,7 +413,8 @@
 .rmk-wschips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .rmk-wschip { border: 1px solid #e5e5e5; background: #fff; color: #5b5575; border-radius: 10px; padding: 8px 14px; font-size: 13px; }
 .rmk-wschip[aria-pressed="true"] { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
-.rmk-wsgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px 14px; }
+.rmk-wsgrid { display: grid; margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); gap: 18px 14px; }
+.rmk-wsgrid > .rmk-note { grid-column: 1 / -1; }
 .rmk-wscard h3 { margin: 8px 0 2px; font-size: 14px; font-weight: 600; color: #14102b; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rmk-wsdesc { margin: 0; font-size: 12.5px; color: #8a8a8a; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rmk-wsby { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12px; color: #8a8a8a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -433,9 +424,6 @@
 .rmk-wsuse { position: absolute; right: 8px; bottom: 8px; border: 0; border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 700; background: rgba(20, 16, 43, .85); color: #fff; }
 .rmk-wsall { margin: 18px 0 0; text-align: center; font-size: 14px; }
 .rmk-wsall a { color: #6d28d9; font-weight: 600; }
-@media (max-width: 1199px) { .rmk-wsgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 979px) { .rmk-wsgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 719px) { .rmk-wsgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* render panel */
 .rmk-render{margin:28px auto 0;max-width:760px;padding:20px;border:1px solid #ececec;border-radius:20px;background:#fff;display:grid;gap:12px}
@@ -489,8 +477,8 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-approve[hidden] { display: none; }
 /* ---------- Starters: each film style card shows its real picture ---------- */
 .rmk-eximg { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center top; border-radius: 10px; background: #ece8f6; }
-.rmk-excard .rmk-expal[hidden] { display: none; }
-.rmk-excard .rmk-expal { height: 120px; border-radius: 10px; }
+.rmk-wscard .rmk-expal[hidden] { display: none; }
+.rmk-wscard .rmk-expal { height: 100%; }
 /* ---------- my own shot list ---------- */
 .rmk-ownlist, .rmk-fileline { margin: 16px 0 0; text-align: center; color: var(--rmk-muted); }
 .rmk-ownlist-btn, .rmk-file-btn { background: none; border: 0; padding: 8px 4px; font: inherit; font-weight: 700; color: var(--rmk-text); text-decoration: underline; cursor: pointer; }
@@ -539,7 +527,7 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 /* type */
 .rmk-app .rmk-h1, .rmk-app.rmk-ws .rmk-h1, .rmk-app .rmk-hero .rmk-h1 { font: 400 clamp(26px, 3.2vw, 32px)/1.25 var(--rmk-serif); letter-spacing: -.01em; color: var(--rmk-text); }
 .rmk-app .rmk-h2, .rmk-app .rmk-ex h2, .rmk-app .rmk-rn-h { font: 500 18px/1.3 var(--rmk-serif); }
-.rmk-app h3, .rmk-app .rmk-excard h3, .rmk-app .rmk-wscard h3 { font-size: 14px; font-weight: 500; color: var(--rmk-text); }
+.rmk-app h3, .rmk-app .rmk-wscard h3 { font-size: 14px; font-weight: 500; color: var(--rmk-text); }
 .rmk-app strong, .rmk-app .rmk-wstab, .rmk-app .rmk-plats li, .rmk-app .rmk-btn { font-weight: 500; }
 /* top bar (phones and the app layout) */
 .rmk-app .rmk-bar { background: var(--rmk-bg); color: var(--rmk-text); border-bottom: 1px solid var(--rmk-line); }
@@ -613,7 +601,8 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app .rmk-wschip[aria-pressed="true"] { background: var(--rmk-text); border-color: var(--rmk-text); color: var(--rmk-bg); }
 .rmk-app .rmk-wsdesc, .rmk-app .rmk-wsby, .rmk-app .rmk-rn-p, .rmk-app .rmk-rn-cost, .rmk-app .rmk-rn-st, .rmk-app .rmk-rn-warn { color: var(--rmk-muted); }
 .rmk-app .rmk-wsav, .rmk-app .rmk-wssave[aria-pressed="true"] { background: var(--rmk-accent); }
-.rmk-app .rmk-wsuse { background: rgba(27, 27, 27, .85); }
+.rmk-app .rmk-wsuse { background: rgba(27, 27, 27, .85); cursor: pointer; }
+.rmk-app .rmk-wsprev { position: absolute; left: 8px; bottom: 8px; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 500; line-height: 1.4; background: rgba(255, 255, 255, .92); color: #1b1b1b; text-decoration: none; }
 .rmk-app .rmk-wsall a, .rmk-app .rmk-sheet-list a:not(.rmk-btn) { color: var(--rmk-link); }
 .rmk-app .rmk-rn-enh { background: var(--rmk-text); color: var(--rmk-bg); }
 .rmk-app .rmk-sheet-box, .rmk-app .rmk-sheet-head h2, .rmk-app .rmk-sheet-head .rmk-icon-btn, .rmk-app .rmk-sheet-list li, .rmk-app .rmk-sheet-body p, .rmk-app .rmk-sheet-body label { color: var(--rmk-text); }

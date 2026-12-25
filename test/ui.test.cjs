@@ -819,6 +819,13 @@ function findChromium() {
       assert.ok(await page5.locator('.rmk-side').isVisible(), 'sidebar is open on a wide screen');
       assert.strictEqual(Math.round((await page5.locator('.rmk-side').boundingBox()).width), 288);
     }
+    // Home has no style cards: only a link to the Templates screen, which holds them all
+    assert.strictEqual(await page5.locator('[data-panel="remake"] .rmk-wscard').count(), 0, 'no cards on Home');
+    assert.strictEqual(await page5.locator('[data-panel="remake"] .rmk-wstab').count(), 0, 'no style tabs on Home');
+    const browse = page5.locator('[data-panel="remake"] .rmk-wsall a');
+    assert.deepStrictEqual([await browse.innerText(), await browse.getAttribute('href')], ['Browse 132 templates', '#/starters']);
+    await browse.click();
+    await page5.locator('.rmk-wscard').first().waitFor({ state: 'visible', timeout: 3000 });
     const tabs = await page5.locator('.rmk-wstab').allInnerTexts();
     assert.deepStrictEqual(tabs, ['Community', 'Saved', 'Mine']);
     assert.strictEqual(await page5.locator('.rmk-wstab:disabled').count(), 0, 'Saved and Mine are built now');
@@ -852,7 +859,7 @@ function findChromium() {
     await page5.keyboard.press('/');
     assert.ok(await page5.locator('.rmk-wssearch').evaluate((e) => e === document.activeElement), 'slash focuses search');
     const n0 = await page5.locator('.rmk-wscard').count();
-    assert.ok(n0 > 0 && n0 <= 10, 'cards: ' + n0);
+    assert.strictEqual(n0, 132, 'every style is listed');
     await page5.locator('.rmk-wssearch').fill('zzzznomatch');
     assert.strictEqual(await page5.locator('.rmk-wscard').count(), 0);
     await page5.locator('.rmk-wssearch').fill('');
@@ -860,13 +867,16 @@ function findChromium() {
     await page5.locator('.rmk-wschip').nth(1).click();
     assert.ok(await page5.locator('.rmk-wscard').count() > 0);
     await page5.locator('.rmk-wscard .rmk-wsuse').first().click();
+    await page5.locator('.rmk-exchip').waitFor({ state: 'visible', timeout: 3000 }); // Use goes back to Home and notes the look
     assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Style chosen/);
+    await page5.locator('[data-panel="remake"] .rmk-wsall a').click();
+    await page5.locator('.rmk-wscard').first().waitFor({ state: 'visible', timeout: 3000 });
     const usedTitle = await page5.locator('.rmk-wscard h3').first().innerText();
     await page5.locator('.rmk-wstab', { hasText: 'Mine' }).click();
     assert.deepStrictEqual(await page5.locator('.rmk-wscard h3').allInnerTexts(), [usedTitle]);
     await page5.locator('.rmk-wstab', { hasText: 'Community' }).click();
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), [], 'Use calls nothing');
-    assert.ok(await page5.locator('.rmk-wsall a[href="/syok-remake/templates/"]').count() === 1);
+    await page5.evaluate(() => { location.hash = '#/remake'; });
     await page5.evaluate(() => { window.rmkHandle.destroy(); window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), {}); });
     assert.strictEqual(await page5.locator('.rmk-app.rmk-ws').count(), 0, 'without the option the layout is the app one');
     assert.ok(await page5.locator('.rmk-bar-nav').isVisible());
@@ -875,18 +885,18 @@ function findChromium() {
   await step('explainer film styles in Starters: 132 cards, category filter, Preview links are the public demo pages, Use this look only notes it (no call, no charge)', async () => {
     await page5.evaluate(() => { window.rmkHandle.destroy(); window.__calls = []; window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api: async (p) => { window.__calls.push(p); return {}; }, apiRaw: async () => { window.__calls.push('raw'); return {}; } }); });
     await page5.locator('[data-nav="starters"], .rmk-nav [data-go="starters"], .rmk-nav button:has-text("Templates")').first().click();
-    assert.strictEqual(await page5.locator('.rmk-excard').count(), 132);
-    const cats = await page5.locator('.rmk-ex-cat option').count();
+    assert.strictEqual(await page5.locator('.rmk-wscard').count(), 132);
+    const cats = await page5.locator('.rmk-wschip').count();
     assert.strictEqual(cats, 9);
-    await page5.selectOption('.rmk-ex-cat', { index: 1 });
-    const n1 = await page5.locator('.rmk-excard').count();
+    await page5.locator('.rmk-wschip').nth(1).click();
+    const n1 = await page5.locator('.rmk-wscard').count();
     assert.ok(n1 > 0 && n1 < 132, 'filtered to ' + n1);
-    const hrefs = await page5.locator('.rmk-excard a').evaluateAll((as) => as.map((a) => [a.href, a.rel, a.target]));
+    const hrefs = await page5.locator('.rmk-wscard a').evaluateAll((as) => as.map((a) => [a.href, a.rel, a.target]));
     for (const [h, rel, t] of hrefs) { assert.match(h, /^https:\/\/syok-labs\.github\.io\/explainer-video\/demos\/[a-z0-9-]+\/$/); assert.match(rel, /noopener/); assert.strictEqual(t, '_blank'); }
     // mounting reads the saved remakes once (a free list of the user's own storage); from here on Use must call nothing
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), ['raw'], 'mount makes exactly one call: the list of saved remakes');
     await page5.evaluate(() => { window.__calls = []; });
-    await page5.locator('.rmk-excard [data-exuse]').first().click();
+    await page5.locator('.rmk-wscard [data-exuse]').first().click();
     await page5.locator('.rmk-exchip').waitFor({ state: 'visible', timeout: 3000 });
     assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Style chosen: .*Nothing is generated or charged/);
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), []);
@@ -984,14 +994,14 @@ function findChromium() {
   await step('Starters, signed in: every film style card has its real picture (no empty cards), and a card whose picture cannot load keeps its colour strip', async () => {
     await page5.evaluate(() => { window.rmkHandle.destroy(); location.hash = '#/starters';
       window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api: async () => ({}), apiRaw: async () => ({ ok: true, json: async () => ({ files: [] }) }) }); });
-    await page5.locator('.rmk-excard').first().waitFor({ state: 'visible', timeout: 4000 });
-    const info = await page5.evaluate(() => { const cards = [...document.querySelectorAll('.rmk-excard')]; return { n: cards.length, imgs: cards.map((c) => { const i = c.querySelector('img.rmk-eximg'); return i ? i.getAttribute('src') : ''; }), ids: cards.map((c) => c.querySelector('[data-exuse]').getAttribute('data-exuse')), pal: cards.every((c) => c.querySelector('.rmk-expal i')), palShown: cards.filter((c) => { const p = c.querySelector('.rmk-expal'); return p && getComputedStyle(p).display !== 'none'; }).length, h1: document.querySelector('[data-panel="starters"] h1').textContent }; });
+    await page5.locator('.rmk-wscard').first().waitFor({ state: 'visible', timeout: 4000 });
+    const info = await page5.evaluate(() => { const cards = [...document.querySelectorAll('.rmk-wscard')]; return { n: cards.length, imgs: cards.map((c) => { const i = c.querySelector('img.rmk-eximg'); return i ? i.getAttribute('src') : ''; }), ids: cards.map((c) => c.querySelector('[data-exuse]').getAttribute('data-exuse')), pal: cards.every((c) => c.querySelector('.rmk-expal i')), palShown: cards.filter((c) => { const p = c.querySelector('.rmk-expal'); return p && getComputedStyle(p).display !== 'none'; }).length, h1: document.querySelector('[data-panel="starters"] h1').textContent }; });
     assert.strictEqual(info.h1, 'Templates');
     assert.strictEqual(info.palShown, 0, 'no colour strip is shown under the pictures');
     assert.ok(info.n >= 100, 'style cards: ' + info.n);
     info.ids.forEach((id, i) => assert.strictEqual(info.imgs[i], 'https://syok-labs.github.io/explainer-video/cards/' + id + '.webp'));
     assert.ok(info.pal, 'the colour strip is kept only as the hidden fallback');
-    const left = await page5.evaluate(() => { const i = document.querySelector('.rmk-excard img.rmk-eximg'); i.dispatchEvent(new Event('error')); const c = document.querySelector('.rmk-excard'); return { img: !!c.querySelector('img.rmk-eximg'), pal: getComputedStyle(c.querySelector('.rmk-expal')).display !== 'none' }; });
+    const left = await page5.evaluate(() => { const i = document.querySelector('.rmk-wscard img.rmk-eximg'); i.dispatchEvent(new Event('error')); const c = document.querySelector('.rmk-wscard'); return { img: !!c.querySelector('img.rmk-eximg'), pal: getComputedStyle(c.querySelector('.rmk-expal')).display !== 'none' }; });
     assert.deepStrictEqual(left, { img: false, pal: true }, 'a picture that cannot load is replaced by the colour strip, so the card is not blank');
   });
 

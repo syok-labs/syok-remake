@@ -162,22 +162,42 @@
     var EXCARD = 'https://syok-labs.github.io/explainer-video/cards/';
     EXS = EXS.filter(function (x) { return x && /^[a-z0-9-]+$/.test(x.id) && typeof x.demo === 'string' && x.demo.indexOf(EXDEMO) === 0; });
     var exCats = []; EXS.forEach(function (x) { if (exCats.indexOf(x.category) < 0) exCats.push(x.category); });
-    function exCards(cat) {
-      return EXS.filter(function (x) { return !cat || x.category === cat; }).map(function (x) {
+    var exFound = 0;
+    function exCards(cat, term, list) {
+      var t = (term || '').trim().toLowerCase(), saved = lsIds(LS_SAVED);
+      var keep = list === 'saved' ? saved : list === 'mine' ? lsIds(LS_USED) : null;
+      var hit = EXS.filter(function (x) {
+        return (!keep || keep.indexOf(x.id) >= 0) && (!cat || x.category === cat) &&
+          (!t || (x.title + ' ' + x.tagline + ' ' + x.category + ' ' + x.id).toLowerCase().indexOf(t) >= 0);
+      });
+      if (keep) hit.sort(function (a, b) { return keep.indexOf(a.id) - keep.indexOf(b.id); });
+      exFound = hit.length;
+      return hit.map(function (x) {
+        var on = saved.indexOf(x.id) >= 0;
         var dots = (x.palette || []).filter(function (c) { return /^#[0-9A-Fa-f]{6}$/.test(c); }).map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('');
-        /* every style card shows its real card picture (from explainer-video). The colour strip is not shown; it only
-           appears in place of a picture that cannot load, so a card is never blank. */
-        return '<article class="rmk-excard"><img class="rmk-eximg" loading="lazy" alt="" src="' + EXCARD + esc(x.id) + '.webp" onerror="var p=this.nextElementSibling;if(p)p.hidden=false;this.remove()">' +
+        /* every style card shows its real card picture (from explainer-video). The colour strip only appears in place of a
+           picture that cannot load, so a card is never blank. */
+        return '<article class="rmk-wscard"><div class="rmk-wsimg"><img class="rmk-eximg" loading="lazy" alt="" src="' + EXCARD + esc(x.id) + '.webp" onerror="var p=this.nextElementSibling;if(p)p.hidden=false;this.remove()">' +
           '<div class="rmk-expal" aria-hidden="true" hidden>' + dots + '</div>' +
-          '<h3>' + esc(x.title) + '</h3><p class="rmk-desc">' + esc(x.tagline) + '</p><p class="rmk-excat">' + esc(x.category) + '</p>' +
-          '<div class="rmk-exact"><a class="rmk-btn rmk-sm" href="' + esc(x.demo) + '" target="_blank" rel="noopener noreferrer" aria-label="Preview ' + esc(x.title) + ' (opens its public demo page)">Preview</a>' +
-          '<button type="button" class="rmk-btn rmk-sm rmk-primary" data-exuse="' + esc(x.id) + '" aria-label="Use the look ' + esc(x.title) + '">Use this look</button></div></article>';
-      }).join('');
+          '<button type="button" class="rmk-wssave" data-exsave="' + esc(x.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove from Saved: ' : 'Save the look ') + esc(x.title) + '">' + (on ? '\u2605' : '\u2606') + '</button>' +
+          '<a class="rmk-wsprev" href="' + esc(x.demo) + '" target="_blank" rel="noopener noreferrer" aria-label="Preview ' + esc(x.title) + ' (opens its public demo page)">Preview</a>' +
+          '<button type="button" class="rmk-wsuse" data-exuse="' + esc(x.id) + '" aria-label="Use the look ' + esc(x.title) + '">Use</button></div>' +
+          '<h3>' + esc(x.title) + '</h3><p class="rmk-wsdesc">' + esc(x.tagline) + '</p>' +
+          '<p class="rmk-wsby"><span class="rmk-wsav" aria-hidden="true">S</span>' + esc(x.category) + '</p></article>';
+      }).join('') || '<p class="rmk-note">' + (t || cat ? 'No styles match.' : list === 'saved' ? 'Nothing saved yet. Press the star on a style to keep it here. Saved in this browser only.' :
+        list === 'mine' ? 'No styles used yet. Styles you pick with Use show up here. Kept in this browser only.' : 'No styles match.') + '</p>';
     }
-    var exHtml = EXS.length ? '<section class="rmk-ex" aria-labelledby="' + uid + '-h-ex"><h2 id="' + uid + '-h-ex">Explainer film styles</h2>' +
-      '<p class="rmk-note">' + EXS.length + ' film looks from explainer-video (MIT, by Crazy Mei). Preview opens the style\u2019s public demo page. Use this look only notes it for your remake: nothing is generated or charged.</p>' +
-      '<label class="rmk-excatpick">Category <select class="rmk-ex-cat"><option value="">All</option>' + exCats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('') + '</select></label>' +
-      '<div class="rmk-exgrid">' + exCards('') + '</div></section>' : '';
+    var exHtml = EXS.length ? '<section class="rmk-ex rmk-wscomm" aria-labelledby="' + uid + '-h-ex"><h2 id="' + uid + '-h-ex">Explainer film styles</h2>' +
+      '<p class="rmk-note">' + EXS.length + ' film looks from explainer-video (MIT, by Crazy Mei). Preview opens the style\u2019s public demo page. Use only notes it for your remake: nothing is generated or charged.</p>' +
+      '<div class="rmk-wstop"><div class="rmk-wstabs" role="tablist" aria-label="Templates">' +
+      '<button type="button" role="tab" aria-selected="true" class="rmk-wstab" data-wslist="">Community</button>' +
+      '<button type="button" role="tab" aria-selected="false" class="rmk-wstab" data-wslist="saved">Saved</button>' +
+      '<button type="button" role="tab" aria-selected="false" class="rmk-wstab" data-wslist="mine">Mine</button></div>' +
+      '<input class="rmk-wssearch" type="search" aria-label="Search templates" placeholder="Search name, topic or ID"></div>' +
+      '<div class="rmk-wschips" role="group" aria-label="Category"><button type="button" class="rmk-wschip" data-wscat="" aria-pressed="true">All</button>' +
+      exCats.map(function (c) { return '<button type="button" class="rmk-wschip" data-wscat="' + esc(c) + '" aria-pressed="false">' + esc(c) + '</button>'; }).join('') + '</div>' +
+      '<p class="rmk-note rmk-wscount" role="status" aria-live="polite"></p>' +
+      '<div class="rmk-wsgrid"></div></section>' : '';
 
     container.innerHTML =
       '<div class="rmk-app" data-rmk-root>' +
@@ -325,88 +345,20 @@
         /* the token form must be seen when a link asks for it, so it does not stay inside the closed fold */
         var wsKey = q('.rmk-keyform'); if (wsKey) wsOpts.parentNode.insertBefore(wsKey, wsOpts.nextSibling);
       }
-      /* Community strip: the explainer film styles, first 10 as cards, the rest on /syok-remake/templates/ */
+      /* Home keeps to starting a remake: the film styles live on the Templates screen, Home only links there */
       if (wsHome && EXS.length) {
-        var wsThumb = 'https://syok-labs.github.io/explainer-video/cards/';
-        var wsSec = document.createElement('section'); wsSec.className = 'rmk-wscomm'; wsSec.setAttribute('aria-label', 'Template community');
-        var wsCats = exCats.slice(0, 6);
-        var wsList = '', wsFound = 0;
-        function wsCards(cat, term) {
-          var t = (term || '').trim().toLowerCase();
-          var keep = wsList === 'saved' ? lsIds(LS_SAVED) : wsList === 'mine' ? lsIds(LS_USED) : null, saved = lsIds(LS_SAVED);
-          var hit = EXS.filter(function (x) {
-            return (!keep || keep.indexOf(x.id) >= 0) && (!cat || x.category === cat) &&
-              (!t || (x.title + ' ' + x.tagline + ' ' + x.category + ' ' + x.id).toLowerCase().indexOf(t) >= 0);
-          });
-          if (keep) hit.sort(function (a, b) { return keep.indexOf(a.id) - keep.indexOf(b.id); });
-          wsFound = hit.length;
-          return hit.slice(0, keep ? 40 : 10).map(function (x) {
-            var on = saved.indexOf(x.id) >= 0;
-            return '<article class="rmk-wscard"><div class="rmk-wsimg"><img loading="lazy" alt="" src="' + wsThumb + esc(x.id) + '.webp">' +
-              '<button type="button" class="rmk-wssave" data-exsave="' + esc(x.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Remove from Saved: ' : 'Save the look ') + esc(x.title) + '">' + (on ? '\u2605' : '\u2606') + '</button>' +
-              '<button type="button" class="rmk-wsuse" data-exuse="' + esc(x.id) + '" aria-label="Use the look ' + esc(x.title) + '">Use</button></div>' +
-              '<h3>' + esc(x.title) + '</h3><p class="rmk-wsdesc">' + esc(x.tagline) + '</p>' +
-              '<p class="rmk-wsby"><span class="rmk-wsav" aria-hidden="true">S</span>' + esc(x.category) + '</p></article>';
-          }).join('') || '<p class="rmk-note">' + (t || cat ? 'No styles match.' : wsList === 'saved' ? 'Nothing saved yet. Press the star on a style to keep it here. Saved in this browser only.' :
-            wsList === 'mine' ? 'No styles used yet. Styles you pick with Use show up here. Kept in this browser only.' : 'No styles match.') + '</p>';
-        }
-        wsSec.innerHTML = '<div class="rmk-wstop"><div class="rmk-wstabs" role="tablist" aria-label="Templates">' +
-          '<button type="button" role="tab" aria-selected="true" class="rmk-wstab" data-wslist="">Community</button>' +
-          '<button type="button" role="tab" aria-selected="false" class="rmk-wstab" data-wslist="saved">Saved</button>' +
-          '<button type="button" role="tab" aria-selected="false" class="rmk-wstab" data-wslist="mine">Mine</button></div>' +
-          '<input class="rmk-wssearch" type="search" aria-label="Search templates" placeholder="Search name, topic or ID"></div>' +
-          '<div class="rmk-wschips" role="group" aria-label="Category"><button type="button" class="rmk-wschip" data-wscat="" aria-pressed="true">All</button>' +
-          wsCats.map(function (c) { return '<button type="button" class="rmk-wschip" data-wscat="' + esc(c) + '" aria-pressed="false">' + esc(c) + '</button>'; }).join('') + '</div>' +
-          '<p class="rmk-note rmk-wscount" role="status" aria-live="polite"></p>' +
-          '<div class="rmk-wsgrid">' + wsCards('', '') + '</div>' +
-          '<p class="rmk-wsall"><a href="/syok-remake/templates/">Browse all ' + EXS.length + ' styles</a></p>';
+        var wsLink = document.createElement('p'); wsLink.className = 'rmk-wsall';
+        wsLink.innerHTML = '<a href="#/starters">Browse ' + EXS.length + ' templates</a>';
         var wsAfter = q('.rmk-refs') || q('.rmk-status');
-        (wsAfter ? wsAfter.parentNode : wsHome).insertBefore(wsSec, wsAfter ? wsAfter.nextSibling : null);
+        (wsAfter ? wsAfter.parentNode : wsHome).insertBefore(wsLink, wsAfter ? wsAfter.nextSibling : null);
         /* Render panel: free MP4 from a film style on GitHub Actions (own token, kept in memory only) */
         try {
           var rnUi = window.SyokExplainerRenderUI, rnQs = new URLSearchParams(location.search).get('style');
           if (rnUi && window.SyokExplainerRender) {
-            var rnHost = document.createElement('div'); wsSec.parentNode.insertBefore(rnHost, wsSec.nextSibling);
+            var rnHost = document.createElement('div'); wsLink.parentNode.insertBefore(rnHost, wsLink.nextSibling);
             rnUi.mount(rnHost, { styles: EXS, deps: deps, preselect: rnQs });
           }
         } catch (e) { /* the panel is optional: the page works without it */ }
-        var wsCat = '', wsGrid = wsSec.querySelector('.rmk-wsgrid'), wsQ = wsSec.querySelector('.rmk-wssearch'), wsCount = wsSec.querySelector('.rmk-wscount');
-        function wsPaint() {
-          wsGrid.innerHTML = wsCards(wsCat, wsQ.value);
-          var shown = wsGrid.querySelectorAll('.rmk-wscard').length, t = wsQ.value.trim();
-          wsCount.textContent = (wsList === 'saved' ? 'Saved: ' : wsList === 'mine' ? 'Used by you: ' : '') + wsFound + (wsFound === 1 ? ' style' : ' styles') + (t ? ' match \u201C' + t + '\u201D' : '') +
-            (shown < wsFound ? ', showing the first ' + shown + '. Browse all on the Templates page.' : '.');
-        }
-        wsRepaint = wsPaint; wsPaint();
-        wsSec.addEventListener('click', function (e) {
-          var l = e.target.closest('[data-wslist]');
-          if (l) {
-            wsList = l.getAttribute('data-wslist');
-            Array.prototype.forEach.call(wsSec.querySelectorAll('[data-wslist]'), function (b) { b.setAttribute('aria-selected', String(b === l)); });
-            wsPaint(); return;
-          }
-          var c = e.target.closest('[data-wscat]');
-          if (!c) return;
-          wsCat = c.getAttribute('data-wscat');
-          Array.prototype.forEach.call(wsSec.querySelectorAll('[data-wscat]'), function (b) { b.setAttribute('aria-pressed', String(b === c)); });
-          wsPaint();
-        });
-        wsQ.addEventListener('input', wsPaint);
-        wsQ.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); wsPaint(); if (wsCount.scrollIntoView) wsCount.scrollIntoView({ block: 'nearest' }); } });
-        on(document, 'keydown', function (e) {
-          if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || !wsQ.offsetParent) return;
-          var a = document.activeElement, tag = a && a.tagName;
-          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (a && a.isContentEditable)) return;
-          e.preventDefault(); wsQ.focus();
-        });
-        wsGrid.addEventListener('click', function (e) {
-          var sv = e.target.closest('[data-exsave]');
-          if (sv) { lsToggle(LS_SAVED, sv.getAttribute('data-exsave')); wsPaint(); return; }
-          var u = e.target.closest('[data-exuse]'); if (!u) return;
-          exStyle = EXS.filter(function (x) { return x.id === u.getAttribute('data-exuse'); })[0] || null;
-          paintChip();
-          var chip = q('.rmk-exchip'); if (chip) { chip.hidden = !exStyle; if (chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest' }); }
-        });
       }
     }
     var link = q('.rmk-link');
@@ -1039,7 +991,7 @@
 
     /* ---------- explainer film styles ---------- */
     var exStyle = null, wsRepaint;
-    var exGrid = q('.rmk-exgrid'), exChip = q('.rmk-exchip');
+    var exBox = q('.rmk-wscomm'), exChip = q('.rmk-exchip');
     function paintChip() {
       if (!exChip) return;
       exChip.hidden = !exStyle;
@@ -1058,16 +1010,44 @@
         if (wsQs && /^[a-z0-9-]+$/.test(wsQs)) { exStyle = EXS.filter(function (x) { return x.id === wsQs; })[0] || null; paintChip(); }
       } catch (e) { /* no search params: nothing to note */ }
     }
-    if (exGrid) {
-      on(q('.rmk-ex-cat'), 'change', function (e) { exGrid.innerHTML = exCards(e.target.value); });
-      on(exGrid, 'click', function (e) {
+    if (exBox) {
+      var exList = '', exCat = '', exGrid = q('.rmk-wsgrid', exBox), exQ = q('.rmk-wssearch', exBox), exCount = q('.rmk-wscount', exBox);
+      var exPaint = function () {
+        exGrid.innerHTML = exCards(exCat, exQ.value, exList);
+        var term = exQ.value.trim();
+        exCount.textContent = (exList === 'saved' ? 'Saved: ' : exList === 'mine' ? 'Used by you: ' : '') + exFound + (exFound === 1 ? ' style' : ' styles') + (term ? ' match \u201C' + term + '\u201D' : '') + '.';
+      };
+      var exPressed = function (attr, state, btn) {
+        qa('[' + attr + ']', exBox).forEach(function (b) { b.setAttribute(state, String(b === btn)); });
+      };
+      wsRepaint = exPaint; exPaint();
+      on(exBox, 'click', function (e) {
+        var l = e.target.closest('[data-wslist]');
+        if (l) { exList = l.getAttribute('data-wslist'); exPressed('data-wslist', 'aria-selected', l); exPaint(); return; }
+        var c = e.target.closest('[data-wscat]');
+        if (c) { exCat = c.getAttribute('data-wscat'); exPressed('data-wscat', 'aria-pressed', c); exPaint(); return; }
+        var sv = e.target.closest('[data-exsave]');
+        if (sv) {
+          /* repainting replaces the button: put the keyboard focus back on the same star */
+          var sid = sv.getAttribute('data-exsave'); lsToggle(LS_SAVED, sid); exPaint();
+          var again = q('[data-exsave="' + sid + '"]', exBox); if (again) again.focus({ preventScroll: true });
+          return;
+        }
         var u = e.target.closest('[data-exuse]'); if (!u) return;
         var id = u.getAttribute('data-exuse');
         exStyle = EXS.filter(function (x) { return x.id === id; })[0] || null;
-        paintChip(); go('remake');
+        go('remake'); paintChip();
       });
-      on(q('.rmk-exclear'), 'click', function () { exStyle = null; paintChip(); });
+      on(exQ, 'input', exPaint);
+      on(exQ, 'keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); exPaint(); if (exCount.scrollIntoView) exCount.scrollIntoView({ block: 'nearest' }); } });
+      on(document, 'keydown', function (e) {
+        if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || !exQ.offsetParent) return;
+        var a = document.activeElement, tag = a && a.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (a && a.isContentEditable)) return;
+        e.preventDefault(); exQ.focus();
+      });
     }
+    if (q('.rmk-exclear')) on(q('.rmk-exclear'), 'click', function () { exStyle = null; paintChip(); });
 
     /* ---------- starters modal ---------- */
     if (q('.rmk-grid')) on(q('.rmk-grid'), 'click', function (e) {
