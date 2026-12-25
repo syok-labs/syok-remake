@@ -45,15 +45,16 @@ test('Instagram tracking parameter is removed', () => {
   assert.strictEqual(readPlan('https://www.instagram.com/reel/DOE/?igsh=q', {}).canonicalUrl, 'https://www.instagram.com/reel/DOE/');
 });
 
-test('platforms that were never tested promise nothing, and warn even with a key', () => {
-  for (const u of ['https://x.com/a/status/1', 'https://www.facebook.com/watch/?v=1', 'https://example.com/clip']) {
-    const none = readPlan(u, {});
-    assert.strictEqual(none.tested, false);
-    assert.strictEqual(none.canRun, false);
-    assert.strictEqual(none.gets.caption, 'needs_key');
-    const withKey = readPlan(u, { scraper: true });
-    assert.strictEqual(withKey.canRun, true);
-    assert.ok(/not been tested/.test(withKey.note));
+test('sites with no reader are refused plainly, with or without a key, and never ask for one', () => {
+  for (const u of ['https://x.com/a/status/1', 'https://www.facebook.com/watch/?v=1', 'https://www.linkedin.com/posts/a', 'https://www.xiaohongshu.com/explore/a', 'https://example.com/clip']) {
+    for (const keys of [{}, { scraper: true }]) {
+      const p = readPlan(u, keys);
+      assert.strictEqual(p.ok, false, u);
+      assert.strictEqual(p.canRun, false);
+      assert.match(p.reason, /cannot be read yet/);
+      assert.match(p.reason, /a key would not help/);
+      assert.match(p.reason, /nothing was charged/);
+    }
   }
 });
 

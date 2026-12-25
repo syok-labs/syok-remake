@@ -62,13 +62,15 @@
         gets[part] = r;
       }
     });
+    // Only YouTube, TikTok and Instagram have a reader today. For any other site a key would not help, so never ask for one.
+    if (!TESTED[parsed.platform]) {
+      return { ok: false, platform: parsed.platform, canonicalUrl: canonicalUrl(link, parsed.platform), canRun: false, tested: false, reason: 'Links from this site cannot be read yet, and adding a key would not help. YouTube, TikTok and Instagram links work. For any other site, press + and choose a video file instead (free). Nothing was fetched and nothing was charged.' };
+    }
     // A storyboard needs the picture: frames or the video file. Caption alone is not enough.
     var canRun = gets.frames !== 'needs_key' || gets.video !== 'needs_key';
     var note = '';
     if (!canRun) {
       note = 'This link needs your own Apify key to read the video. Connect it, then paste the link again. Nothing was fetched and nothing was charged.';
-    } else if (!TESTED[parsed.platform] && hasScraper) {
-      note = 'Reading ' + parsed.platform + ' links with your Apify key has not been tested yet. It may fail.';
     }
     return {
       ok: true,
