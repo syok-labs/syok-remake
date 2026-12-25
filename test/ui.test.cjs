@@ -822,9 +822,8 @@ function findChromium() {
     // Home has no style cards: only a link to the Templates screen, which holds them all
     assert.strictEqual(await page5.locator('[data-panel="remake"] .rmk-wscard').count(), 0, 'no cards on Home');
     assert.strictEqual(await page5.locator('[data-panel="remake"] .rmk-wstab').count(), 0, 'no style tabs on Home');
-    const browse = page5.locator('[data-panel="remake"] .rmk-wsall a');
-    assert.deepStrictEqual([await browse.innerText(), await browse.getAttribute('href')], ['Browse 132 templates', '#/starters']);
-    await browse.click();
+    assert.strictEqual(await page5.locator('[data-panel="remake"] .rmk-wsall').count(), 0, 'no templates link on Home: Templates is in the sidebar');
+    await page5.locator('.rmk-nav-btn[data-route="starters"]').click();
     await page5.locator('.rmk-wscard').first().waitFor({ state: 'visible', timeout: 3000 });
     const tabs = await page5.locator('.rmk-wstab').allInnerTexts();
     assert.deepStrictEqual(tabs, ['Community', 'Saved', 'Mine']);
@@ -869,7 +868,7 @@ function findChromium() {
     await page5.locator('.rmk-wscard .rmk-wsuse').first().click();
     await page5.locator('.rmk-exchip').waitFor({ state: 'visible', timeout: 3000 }); // Use goes back to Home and notes the look
     assert.match(await page5.locator('.rmk-exchip-t').innerText(), /Style chosen/);
-    await page5.locator('[data-panel="remake"] .rmk-wsall a').click();
+    await page5.locator('.rmk-nav-btn[data-route="starters"]').click();
     await page5.locator('.rmk-wscard').first().waitFor({ state: 'visible', timeout: 3000 });
     const usedTitle = await page5.locator('.rmk-wscard h3').first().innerText();
     await page5.locator('.rmk-wstab', { hasText: 'Mine' }).click();
@@ -880,6 +879,41 @@ function findChromium() {
     await page5.evaluate(() => { window.rmkHandle.destroy(); window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), {}); });
     assert.strictEqual(await page5.locator('.rmk-app.rmk-ws').count(), 0, 'without the option the layout is the app one');
     assert.ok(await page5.locator('.rmk-bar-nav').isVisible());
+  });
+
+  await step('workspace Home: toolbar in the link box, My style holds the render panel, trending cards come only from a fresh list with platform addresses', async () => {
+    await page5.evaluate(() => {
+      window.rmkHandle.destroy(); location.hash = '#/remake'; window.__calls = [];
+      const card = (u, th) => ({ url: u, thumb: th, title: '<img src=x onerror=window.__x=1>', author: 'a', views: 1500, likes: 3 });
+      const list = { updated: new Date().toISOString(), youtube: [card('https://www.youtube.com/shorts/ok', 'https://i.ytimg.com/vi/ok/hq.jpg'), card('javascript:alert(1)', 'https://i.ytimg.com/a.jpg'), card('https://www.youtube.com/shorts/x', 'https://evil.test/a.jpg')], tiktok: [], instagram: [] };
+      window.__list = list;
+      window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { layout: 'workspace', trendingUrl: '/trend.json', fetch: async () => ({ ok: true, json: async () => window.__list }) });
+    });
+    const home = page5.locator('[data-panel="remake"]');
+    await home.locator('.rmk-tr-card').first().waitFor({ timeout: 3000 });
+    assert.strictEqual(await home.locator('.rmk-tr-card').count(), 1, 'only the card with a platform link and picture address');
+    assert.strictEqual(await page5.evaluate(() => window.__x), undefined, 'a title is text, not markup');
+    assert.strictEqual(await home.locator('.rmk-rn-go').count(), 0, 'the render panel is not on Home');
+    await home.locator('.rmk-tr-use').click();
+    assert.strictEqual(await home.locator('.rmk-link').inputValue(), 'https://www.youtube.com/shorts/ok');
+    assert.ok(await home.locator('.rmk-herobar .rmk-check').isEnabled());
+    await home.locator('[data-plat="tiktok"]').click();
+    assert.match(await home.locator('.rmk-tr-note').innerText(), /No TikTok list yet/);
+    assert.ok(await home.locator('.rmk-tr-legal').isHidden());
+    assert.match(await home.locator('.rmk-tb-sum').innerText(), /Auto count \/ 9:16 \/ /);
+    await home.locator('[data-tb="source"]').click();
+    assert.ok(await home.locator('.rmk-tb-menu').isVisible());
+    await page5.keyboard.press('Escape');
+    assert.ok(await home.locator('.rmk-tb-menu').isHidden());
+    await home.locator('[data-tb="character"]').click();
+    assert.ok(await home.locator('.rmk-ws-opts').evaluate((e) => e.open), 'Character opens the options');
+    await page5.evaluate(() => { location.hash = '#/style'; });
+    await page5.locator('[data-panel="style"] .rmk-rn-go').waitFor({ state: 'visible', timeout: 3000 });
+    assert.deepStrictEqual(await page5.evaluate(() => window.__calls), []);
+    // a list older than 30 days is not shown
+    await page5.evaluate(() => { window.rmkHandle.destroy(); location.hash = '#/remake'; window.__list.updated = new Date(Date.now() - 31 * 864e5).toISOString(); window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { layout: 'workspace', trendingUrl: '/trend.json', fetch: async () => ({ ok: true, json: async () => window.__list }) }); });
+    await page5.locator('[data-panel="remake"] .rmk-tr-note', { hasText: 'No YouTube list yet' }).waitFor({ timeout: 3000 });
+    assert.strictEqual(await page5.locator('.rmk-tr-card').count(), 0);
   });
 
   await step('explainer film styles in Starters: 132 cards, category filter, Preview links are the public demo pages, Use this look only notes it (no call, no charge)', async () => {
