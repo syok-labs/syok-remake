@@ -23,6 +23,12 @@
     return out;
   }
 
+  // One clip of the user's own shot list: its own start picture, its own end picture when it has one, its own words.
+  // Never the next shot's picture: two shots of a list are two separate clips.
+  function planShotClip(scene, first, last, prompt, opts) {
+    return planClips([scene], [{ src: first }].concat(last ? [{ src: last }] : []), { prompt: prompt, resolution: opts && opts.resolution })[0] || null;
+  }
+
   // No price is invented here: Alibaba bills the user's own key and the real price is shown by the page before the final test.
   function describePlan(jobs) {
     var n = jobs.length;
@@ -57,5 +63,5 @@
     }, Promise.resolve()).then(function () { return results; });
   }
 
-  return { CLIP_SEC: CLIP_SEC, planClips: planClips, describePlan: describePlan, runClips: runClips };
+  return { CLIP_SEC: CLIP_SEC, planClips: planClips, planShotClip: planShotClip, describePlan: describePlan, runClips: runClips };
 });

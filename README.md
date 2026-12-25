@@ -11,6 +11,25 @@ The app page is served from syok-ai.com/syok-remake.
 
 Status: work in progress.
 
+## Use my own shot list
+
+No link needed: on the start screen press "Use my own shot list" and give your shots in one of three ways: type them in a table,
+read a CSV (an example can be downloaded; column names are flexible, and a table copied from a document works too), or paste
+numbered text. All three fill the same table, so what was understood is what you see, with plain-English problems per shot.
+
+- **Long shots.** One clip is at most 5 s (`PROVIDER_MAX_SCENE_SEC.wan` in `src/core.js`). A longer shot is split into parts you can
+  see and change. A later part starts from the picture where the part before it ends.
+- **Pictures.** A first or last picture you bring is used as it is. A missing first picture is drawn from your words; a missing last
+  picture is not drawn (the engine decides how the shot ends).
+- **Money.** The list page shows the cost, needs a ticked consent box and a press on Generate. It stops at the first problem and
+  retries nothing. Pictures and clips are saved to the user's own storage.
+- **What is different from a link.** There is no original video, so no comparison with one and no original sound. "Check this clip"
+  holds a clip against the shot's own words and pictures; what was not given is shown as "Not checked". Clips are silent and always
+  5 s long: trimming, sound and joining are not part of Remake yet, and neither is a character swap for these clips.
+- **Limits.** 60 shots, 60 clips and 180 s per list, 200 KB per file, 10 MB per picture (PNG, JPEG, WebP, GIF).
+
+Code: `src/shotlist.js` (reading, checking, splitting, cost), `src/shotrun.js` (the paid run), `src/shotlist-ui.js` (the screens).
+
 ## Face reference sheet (GNM)
 
 **What it is.** Keeping one character's face the same from scene to scene is the hard part of a remake. This panel (open it on
@@ -49,7 +68,7 @@ by anything).
 
     node --test test/*.test.cjs test/*.test.mjs
 
-This runs every test, including the two browser tests (`test/ui.test.cjs`, `test/face-ui.test.cjs`; they need Chromium and
+This runs every test, including the three browser tests (`test/ui.test.cjs`, `test/face-ui.test.cjs`, `test/shotlist-ui.test.cjs`; they need Chromium and
 `playwright-core`, see `.github/workflows/tests.yml`). The face-sheet tests only use the local files; none uses the network.
 
 Licence: MIT.

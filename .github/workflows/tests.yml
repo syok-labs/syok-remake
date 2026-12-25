@@ -14,6 +14,8 @@ jobs:
           node-version: 20
       - name: Core tests
         run: node --test test/core.test.cjs test/linkreader.test.cjs
+      - name: Own shot list tests (reading, splitting, limits, scenes, the paid run with fakes)
+        run: node --test test/shotlist.test.cjs test/shotrun.test.cjs test/tasks.test.cjs test/orders.test.cjs test/pipeline.test.cjs test/visioncheck.test.cjs
       - name: Face sheet tests (camera, rasteriser, GNM port, real head)
         run: node --test test/facecam.test.cjs test/facerast.test.cjs test/facesheet.test.cjs test/gnm.test.mjs test/facehead.test.mjs
       - name: Browser layout tests
@@ -23,3 +25,4 @@ jobs:
           npx playwright-core install --with-deps chromium
           node test/ui.test.cjs
           node test/face-ui.test.cjs
+          node test/shotlist-ui.test.cjs

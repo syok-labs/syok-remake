@@ -20,6 +20,7 @@
   var PLATFORMS = ['youtube', 'tiktok', 'instagram', 'x', 'facebook', 'other'];
   var STATUSES = ['pending', 'pass', 'fail', 'kept'];
   var CHECKLIST = ['Shot type', 'Subject position', 'Main colour', 'On-screen text'];
+  var OWN_CHECKLIST = CHECKLIST.concat(['What happens']); // the user's own shot list: the clip is also held against the words
 
   // A short fingerprint of some text (two 32-bit FNV-style passes, 16 hex chars). Not a secret and not for security:
   // it only tells "same content" from "changed", the way a verdict is tied to the exact clip it was given for.
@@ -37,7 +38,9 @@
   function cleanHash(h) { return typeof h === 'string' && /^[0-9a-f]{16}$/.test(h) ? h : null; }
   // What a clip was made from: the time span, the note and the swapped-in picture. If any of these change after the
   // clip was made, the clip is out of date and that one scene must be made again (the other scenes stay as they are).
+  // A shot from the user's own list also depends on its camera words and pictures, and on its length (not on where it sits in the film).
   function inputsHash(s) {
+    if (s.own) return hashText([Math.round((s.end - s.start) * 10), s.note || '', s.own.camera, s.own.first ? s.own.first.url : '', s.own.last ? s.own.last.url : ''].join('|'));
     return hashText([s.start, s.end, s.note || '', s.swap && s.swap.url ? s.swap.url : ''].join('|'));
   }
 
@@ -58,22 +61,37 @@
     var url = cleanUrl(m.url);
     return url ? { url: url, note: cleanNote(m.note) } : null;
   }
-  function cleanGrade(g) {
+  function cleanGrade(g, own) {
     if (!isObj(g) || typeof g.pass !== 'boolean') return null;
-    var failed = [];
-    (Array.isArray(g.failed) ? g.failed : []).forEach(function (f) {
-      if (CHECKLIST.indexOf(f) >= 0 && failed.indexOf(f) < 0) failed.push(f);
-    });
+    var names = own ? OWN_CHECKLIST : CHECKLIST;
+    function known(a) { return (Array.isArray(a) ? a : []).filter(function (f, i, all) { return names.indexOf(f) >= 0 && all.indexOf(f) === i; }); }
+    var failed = known(g.failed);
     if (!g.pass && failed.length === 0) return null;
     if (g.pass) failed = [];
-    return { pass: g.pass, failed: failed };
+    if (!own) return { pass: g.pass, failed: failed };
+    var unchecked = known(g.unchecked).filter(function (f) { return failed.indexOf(f) < 0; });
+    if (unchecked.length === names.length) return null; // nothing was checked: that is never a pass
+    return { pass: g.pass, failed: failed, unchecked: unchecked };
+  }
+  /* The extra facts of a shot from the user's own list. Pictures are saved files (https); by says whose picture it is. */
+  function cleanPicture(p) {
+    if (!isObj(p) || typeof p.url !== 'string' || !/^https:\/\/[^\s<>"']+$/.test(p.url) || p.url.length > MAX_URL) return null;
+    return { url: p.url, by: p.by === 'drawn' ? 'drawn' : 'you' };
+  }
+  function cleanOwn(o) {
+    if (!isObj(o)) return null;
+    function text(v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }
+    function count(v) { return isNum(v) && v >= 1 && v <= MAX_SCENES ? Math.floor(v) : 1; }
+    var parts = count(o.parts);
+    return { shot: text(o.shot, 60), part: Math.min(parts, count(o.part)), parts: parts, camera: text(o.camera, 150), sound: text(o.sound, 300),
+      first: cleanPicture(o.first), last: cleanPicture(o.last), from: cleanHash(o.from) };
   }
   function cleanPlatform(p) { return PLATFORMS.indexOf(p) >= 0 ? p : 'other'; }
   function cleanLink(l) { return typeof l === 'string' && l.length > 0 && l.length <= MAX_LINK ? l : null; }
   function cleanDuration(d) { return isNum(d) && d > 0 && d <= MAX_DURATION ? d : null; }
 
   // Returns a clean scene or null. Used by createTask, updateScene and parse, so all three agree.
-  function cleanScene(s, duration) {
+  function cleanScene(s, duration, isOwn) {
     if (!isObj(s)) return null;
     var okNum = isNum(s.id) && Math.floor(s.id) === s.id && s.id >= 1 && s.id <= 9999;
     var okStr = typeof s.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(s.id);
@@ -82,7 +100,9 @@
     var status = STATUSES.indexOf(s.status) >= 0 ? s.status : 'pending';
     var redos = isNum(s.redosUsed) ? Math.min(MAX_REDOS, Math.max(0, Math.floor(s.redosUsed))) : 0;
     var clip = cleanMedia(s.clip);
-    var grade = cleanGrade(s.lastGrade);
+    var own = isOwn ? cleanOwn(s.own) : null;
+    if (isOwn && !own) return null;
+    var grade = cleanGrade(s.lastGrade, isOwn);
     // A verdict only counts for the exact clip it was given for (checkedHash). Any other clip: back to pending.
     var checked = cleanHash(s.checkedHash);
     var verdictStands = !!clip && !!checked && checked === hashText(clip.url);
@@ -92,24 +112,34 @@
     if (status === 'fail' && grade.pass) status = 'pending';
     var approved = s.approved === true && !!clip && status !== 'fail' && status !== 'pending';
     var fromHash = clip ? cleanHash(s.madeFrom) : null;
-    return {
+    var out = {
       id: s.id, start: s.start, end: s.end, note: cleanNote(s.note),
       redosUsed: redos, status: status, lastGrade: grade, keptAnyway: status === 'kept',
       clip: clip, swap: cleanMedia(s.swap), approved: approved,
       checkedHash: status === 'pending' ? null : checked, madeFrom: fromHash
     };
+    if (own) out.own = own;
+    return out;
   }
 
-  function build(link, platform, duration, scenes) {
+  function build(link, platform, duration, scenes, source) {
     if (!Array.isArray(scenes) || scenes.length < 1 || scenes.length > MAX_SCENES) return null;
     var seen = {}, out = [];
     for (var i = 0; i < scenes.length; i++) {
-      var c = cleanScene(scenes[i], duration);
+      var c = cleanScene(scenes[i], duration, source === 'shotlist');
       if (!c || seen[c.id]) return null;
       seen[c.id] = true;
       out.push(c);
     }
-    return { v: VERSION, link: link, platform: platform, durationSec: duration, scenes: out };
+    var task = { v: VERSION, link: link, platform: platform, durationSec: duration, scenes: out };
+    if (source) task.source = source;
+    return task;
+  }
+  // A remake that starts from the user's own shot list: no link and no original video. Returns a clean task, or null.
+  function fromShotList(scenes) {
+    if (!Array.isArray(scenes) || !scenes.length) return null;
+    var end = scenes[scenes.length - 1], dur = cleanDuration(isObj(end) ? end.end : 0);
+    return dur === null ? null : build('', 'other', dur, scenes, 'shotlist');
   }
 
   function createTask(opts) {
@@ -136,11 +166,11 @@
   function change(task, sceneId, fn) {
     var i = findIndex(task, sceneId);
     var next = fn(task.scenes[i]);
-    var cleaned = cleanScene(next, task.durationSec);
+    var cleaned = cleanScene(next, task.durationSec, task.source === 'shotlist');
     if (!cleaned) throw new Error('That change is not valid for scene ' + sceneId);
     var scenes = task.scenes.slice();
     scenes[i] = cleaned;
-    return { v: task.v, link: task.link, platform: task.platform, durationSec: task.durationSec, scenes: scenes };
+    return merge(task, { scenes: scenes });
   }
   function merge(scene, changes) {
     var n = {};
@@ -165,10 +195,20 @@
   }
 
   // A new clip replaces the old one and un-approves the scene: the verdict is reset so it is checked again.
-  function recordClip(task, sceneId, clip) {
+  // startedOn (own shot list only): the address of the clip whose last picture this one starts from.
+  function recordClip(task, sceneId, clip, startedOn) {
     if (!cleanMedia(clip)) throw new Error('recordClip needs {url} with an https link or a small data: image/video');
     return change(task, sceneId, function (s) {
-      return merge(s, { clip: clip, status: 'pending', lastGrade: null, keptAnyway: false, approved: false, checkedHash: null, madeFrom: inputsHash(s) });
+      return merge(s, { clip: clip, own: s.own ? merge(s.own, { from: startedOn ? hashText(startedOn) : null }) : undefined, status: 'pending', lastGrade: null, keptAnyway: false, approved: false, checkedHash: null, madeFrom: inputsHash(s) });
+    });
+  }
+
+  // Own shot list: a picture drawn for a shot that had none.
+  function recordPicture(task, sceneId, picture) {
+    if (!cleanPicture(picture)) throw new Error('recordPicture needs {url} with an https link');
+    return change(task, sceneId, function (s) {
+      if (!s.own || s.own.first) throw new Error('Scene ' + sceneId + ' does not need a drawn picture');
+      return merge(s, { own: merge(s.own, { first: { url: picture.url, by: 'drawn' } }) });
     });
   }
 
@@ -186,7 +226,7 @@
         if (s.status !== 'fail' || s.redosUsed < MAX_REDOS) throw new Error('Keep anyway is only allowed after a failed check with all ' + MAX_REDOS + ' redos used');
         return merge(s, { status: 'kept', keptAnyway: true, approved: false, checkedHash: hashText(s.clip.url) });
       }
-      var g = cleanGrade(verdict);
+      var g = cleanGrade(verdict, task.source === 'shotlist');
       if (!g) throw new Error('recordVerdict needs {pass:true} or {pass:false, failed:[checklist names]}');
       return merge(s, { status: g.pass ? 'pass' : 'fail', lastGrade: g, keptAnyway: false, approved: false, checkedHash: hashText(s.clip.url) });
     });
@@ -202,6 +242,8 @@
     });
   }
 
+  // Own shot list: this part starts from the last picture of the clip before it; is that still the clip it was made from?
+  function joinIsStale(s, before) { return !!s && !!s.clip && !!s.own && !!s.own.from && (!before || !before.clip || s.own.from !== hashText(before.clip.url)); }
   function isStale(s) { return !!s && !!s.clip && s.madeFrom !== inputsHash(s); }
 
   // The scenes together must be within 10% of the reference length, or the remake would run noticeably long or short.
@@ -251,6 +293,7 @@
       if (typeof str !== 'string' || str.length === 0 || str.length > MAX_JSON) return null;
       var o = JSON.parse(str);
       if (!isObj(o) || o.v !== VERSION) return null;
+      if (o.source === 'shotlist') return fromShotList(o.scenes);
       var link = cleanLink(o.link), dur = cleanDuration(o.durationSec);
       if (!link || dur === null) return null;
       return build(link, cleanPlatform(o.platform), dur, o.scenes);
@@ -261,7 +304,7 @@
 
   return {
     VERSION: VERSION, MAX_SCENES: MAX_SCENES, MAX_DATA_URI: MAX_DATA_URI, MAX_JSON: MAX_JSON,
-    createTask: createTask, updateScene: updateScene, recordClip: recordClip, recordSwap: recordSwap,
+    createTask: createTask, fromShotList: fromShotList, recordPicture: recordPicture, joinIsStale: joinIsStale, updateScene: updateScene, recordClip: recordClip, recordSwap: recordSwap,
     recordVerdict: recordVerdict, approveScene: approveScene, summary: summary, canFinish: canFinish,
     hashText: hashText, lengthCheck: lengthCheck, describeLength: describeLength, isStale: isStale, LENGTH_TOLERANCE: LENGTH_TOLERANCE,
     serialize: serialize, parse: parse

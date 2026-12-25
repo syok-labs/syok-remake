@@ -74,7 +74,7 @@
     var real = !!(deps.api || deps.apiRaw) && !deps.sample;
     var data = deps.sample || (real ? REAL : SAMPLE);
     var ordersMod = deps.orders || (typeof window !== 'undefined' && window.SyokRemakeOrders) || null;
-    var orders = [], curOrder = null;
+    var orders = [], curOrder = null, ownUI = null;
     var uid = 'rmk' + Math.floor(Math.random() * 1e6);
     var state = {
       aspect: '9:16', length: 'auto', tab: 'Projects', favs: {},
@@ -131,7 +131,7 @@
        (Remake and Approve and release are still preview buttons that send nothing), and it shows the cost first. */
     var isApp = !!(deps.api || deps.apiRaw);
     var PREVIEW_LINE = 'Preview: this is the layout with sample data. Nothing is generated or charged yet.';
-    var APP_LINE = 'Free steps run on their own. Paid steps (Wan clip, character swap) only run from the Final test card, after you tick the consent box and press its button, and it always shows the cost first.';
+    var APP_LINE = 'Free steps run on their own. Paid steps (Wan clip, character swap) only run from the Final test card, after you tick the consent box and press its button, and it always shows the cost first. Your own shot list has its own page with a Generate button, its cost and its own consent box.';
     var BOLT = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>';
     var BARLINKS = [['Features', 'features'], ['How it works', 'how'], ['Open source', 'open-source'], ['FAQ', 'faq'], ['Your own keys', 'keys']];
     var SITE = 'https://syok-ai.com/syok-remake';
@@ -201,8 +201,10 @@
                 '<div class="rmk-herobar"><label class="rmk-sr" for="' + uid + '-link">Post link</label>' +
                 '<input class="rmk-input rmk-link" id="' + uid + '-link" type="url" inputmode="url" autocomplete="off" placeholder="Paste a post link">' +
                 '<button type="button" class="rmk-btn rmk-primary rmk-check" disabled>Check the link</button></div>' +
+                '<p class="rmk-own-way-in">No link? <button type="button" class="rmk-btn rmk-own-open" aria-expanded="false" aria-controls="' + uid + '-own">Use my own shot list</button></p>' +
               '</div>' +
             '</div>' +
+            '<section class="rmk-own" id="' + uid + '-own" aria-labelledby="' + uid + '-h-own" hidden></section>' +
             '<p class="rmk-note rmk-modeline">' + (isApp ? APP_LINE : PREVIEW_LINE) + '</p>' +
             '<p class="rmk-note rmk-exchip" role="status" hidden><img class="rmk-exchip-i" alt="" width="64" height="86" hidden><span class="rmk-exchip-t"></span> <button type="button" class="rmk-btn rmk-sm rmk-exclear">Clear</button></p>' +
             '<div class="rmk-card-box">' +
@@ -418,7 +420,7 @@
       }).join('');
       q('.rmk-tasks-empty').hidden = orders.length > 0;
       q('.rmk-inspo-list').innerHTML = orders.map(function (o) {
-        return '<li class="rmk-li">' + orderThumb(o) + '<span class="rmk-li-t">' + esc(o.title) + '<small>' + esc(o.link.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + ' \u00B7 ' + esc(o.platform) + '</small></span>' +
+        return '<li class="rmk-li">' + orderThumb(o) + '<span class="rmk-li-t">' + esc(o.title) + '<small>' + (o.link ? esc(o.link.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + ' \u00B7 ' : '') + esc(o.platform) + '</small></span>' +
           '<a class="rmk-btn rmk-sm" href="#/task/' + o.id + '" aria-label="Open remake ' + esc(o.title) + '">Open</a></li>';
       }).join('');
       q('.rmk-inspo-empty').hidden = orders.length > 0;
@@ -430,6 +432,14 @@
       return ordersMod.list(deps.apiRaw, deps.fetch || window.fetch.bind(window)).then(function (a) { orders = a; paintOrders(); }, function (e) {
         var em = q('.rmk-tasks-empty'); if (em) { em.hidden = false; em.textContent = String((e && e.message) || 'Could not load your remakes.').slice(0, 160); }
       });
+    }
+    /* own shot list: keep it on screen at once; the promise fails when the storage refuses, so the caller can say so */
+    function putOrder(o) {
+      orders = [o].concat(orders.filter(function (x) { return x.id !== o.id; })); paintOrders();
+      return ordersMod.save(deps.apiRaw, o);
+    }
+    function dropOrder(o) {
+      return ordersMod.remove(deps.apiRaw, o.id).then(function () { orders = orders.filter(function (x) { return x.id !== o.id; }); paintOrders(); go('remake'); statusEl.textContent = 'Remake deleted from your storage. Finished clips stay in your files, in the folder \u201CSyok Remake clips\u201D.'; });
     }
     function saveOrder(o) {
       if (!real || !ordersMod || !deps.apiRaw || !o) return Promise.resolve(null);
@@ -443,6 +453,7 @@
       var o = orders.filter(function (x) { return x.id === id; })[0];
       var info = q('.rmk-order-info'), tl = q('.rmk-timeline'), pill = q('.rmk-task-status');
       info.hidden = false; q('.rmk-approve').hidden = true; q('.rmk-task-msg').textContent = '';
+      if (ownUI) ownUI.clear();
       if (!o) {
         q('#' + uid + '-h-task').textContent = 'Remake not found';
         pill.textContent = ''; pill.className = 'rmk-pill rmk-task-status'; tl.innerHTML = '';
@@ -451,6 +462,11 @@
       }
       q('#' + uid + '-h-task').textContent = o.title;
       pill.textContent = ordersMod.statusLabel(o); pill.className = 'rmk-pill rmk-task-status ' + (o.status === 'planned' ? 'rmk-pass' : 'rmk-fail');
+      if (o.source === 'shotlist') {
+        if (ownUI) ownUI.renderOrder(o, info, tl);
+        else { tl.innerHTML = ''; info.innerHTML = '<p class="rmk-note">This remake starts from your own shot list. This page cannot open those yet: reload it.</p>'; }
+        return;
+      }
       var th = ordersMod.thumb(o);
       info.innerHTML = (th ? '<img class="rmk-order-cover" alt="" src="' + esc(th) + '">' : '') +
         '<p class="rmk-note">' + (o.author ? 'By ' + esc(o.author) + ' \u00B7 ' : '') + esc(o.platform) + (o.durationSec ? ' \u00B7 ' + ordersMod.clock(o.durationSec) + ' long' : '') +
@@ -1010,6 +1026,15 @@
       q('.rmk-modal-x', overlay).focus();
     }
 
+    /* ---------- "Use my own shot list": the panel on the start screen and the page of such a remake (src/shotlist-ui.js) ---------- */
+    var OwnUI = (typeof window !== 'undefined' && window.SyokRemakeShotListUI) || null;
+    if (OwnUI) {
+      ownUI = OwnUI.mount({ q: q, uid: uid, on: on, go: go, api: deps.sample ? null : deps.api, apiRaw: deps.sample ? null : deps.apiRaw, fetch: deps.fetch || (typeof window !== 'undefined' && window.fetch ? window.fetch.bind(window) : null),
+        media: deps.media, pollMs: deps.pollMs, getOrder: function (id) { return orders.filter(function (x) { return x.id === id; })[0] || null; }, putOrder: putOrder, dropOrder: dropOrder,
+        refresh: function () { var r = parseRoute(); if (r.name === 'task') renderTask(r.id); },
+        aspect: function () { return state.aspect; }, setAspect: function (a) { state.aspect = a; syncChips(); }, style: function () { return exStyle ? exStyle.id : ''; } });
+    } else q('.rmk-own-open').parentNode.hidden = true;
+
     /* ---------- start ---------- */
     if (!location.hash) { try { history.replaceState(null, '', '#/remake'); } catch (e) { location.hash = '#/remake'; } }
     route();
@@ -1019,6 +1044,7 @@
       getReference: function () { return reference; },
       destroy: function () {
         if (faceUI) faceUI.destroy();
+        if (ownUI) ownUI.destroy();
         if (modal) modal.close();
         cleanups.forEach(function (fn) { fn(); });
         cleanups = [];
