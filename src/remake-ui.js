@@ -313,6 +313,8 @@
         wsOpts.innerHTML = '<summary>Options: reference picture, character, aspect, length, mode</summary>';
         wsOpts.appendChild(wsBox); wsOpts.appendChild(wsModes);
         wsHero.parentNode.insertBefore(wsOpts, wsHero.nextSibling);
+        /* the token form must be seen when a link asks for it, so it does not stay inside the closed fold */
+        var wsKey = q('.rmk-keyform'); if (wsKey) wsOpts.parentNode.insertBefore(wsKey, wsOpts.nextSibling);
       }
       /* Community strip: the explainer film styles, first 10 as cards, the rest on /syok-remake/templates/ */
       if (wsHome && EXS.length) {
