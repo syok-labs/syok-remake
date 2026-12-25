@@ -368,7 +368,8 @@
         var el = q(sel, home); if (el) el.hidden = true;
       });
       var label = q('.rmk-ref-row .rmk-label', home); if (label) label.textContent = 'Character picture';
-      if (isApp) q('.rmk-modeline', home).textContent = 'Nothing paid runs until you confirm it, and the cost is shown first.';
+      if (isApp) q('.rmk-modeline', home).textContent = 'Nothing paid runs until you confirm it, and the cost is shown first.' +
+        (savesVideo() ? ' Videos you add are saved to your Syok storage (up to 90 MB).' : '');
       q('.rmk-socialnote', home).textContent = 'Uses your own Apify account and credit: each run is capped at US$0.05, and Apify may add a little for storing and sending the video. Only use videos you have the right to use.';
       var mem = q('.rmk-memory', home), fold = document.createElement('details');
       fold.className = 'rmk-ws-mem';
@@ -378,6 +379,9 @@
       mem.appendChild(fold);
     }
 
+    /* the same condition as the save itself: a signed-in page with storage and the orders module */
+    function savesVideo() { return !!(real && deps.apiRaw && (deps.orders || (typeof window !== 'undefined' && window.SyokRemakeOrders))); }
+
     /* Home on the workspace page: the toolbar inside the link box and the "trending" column beside it */
     function homeLayout(home, opts) {
       var bar = q('.rmk-herobar', home); if (!bar) return;
@@ -386,7 +390,7 @@
         '<span class="rmk-tb-src"><button type="button" class="rmk-tb-btn" data-tb="source" aria-haspopup="menu" aria-expanded="false">' + icon('<path d="M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M8 12h8"/>') + 'Reference sources <b aria-hidden="true">*</b></button>' +
         '<span class="rmk-tb-menu" role="menu" aria-label="Reference sources" hidden>' +
           '<button type="button" role="menuitem" data-src="link">Paste a post link</button>' +
-          '<button type="button" role="menuitem" data-src="file">Use my own video file (free' + (real && deps.apiRaw ? ', saved to your Syok storage, up to 90 MB' : '') + ')</button>' +
+          '<button type="button" role="menuitem" data-src="file">Use my own video file (free' + (savesVideo() ? ', saved to your Syok storage, up to 90 MB' : '') + ')</button>' +
           '<button type="button" role="menuitem" data-src="inspiration">Pick from My inspiration</button>' +
           (deps.shotListUI || (typeof window !== 'undefined' && window.SyokRemakeShotListUI) ? '<button type="button" role="menuitem" data-src="shots">Use my own shot list</button>' : '') + '</span></span>' +
         '<button type="button" class="rmk-tb-btn" data-tb="character">' + icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>') + 'Character</button>' +
