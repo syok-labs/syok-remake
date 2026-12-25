@@ -201,9 +201,9 @@
                 '<div class="rmk-herobar"><label class="rmk-sr" for="' + uid + '-link">Post link</label>' +
                 '<input class="rmk-input rmk-link" id="' + uid + '-link" type="url" inputmode="url" autocomplete="off" placeholder="Paste a post link">' +
                 '<button type="button" class="rmk-btn rmk-primary rmk-check" disabled>Check the link</button></div>' +
-                '<p class="rmk-ownlist rmk-fileline">Have the video? <button type="button" class="rmk-ownlist-btn rmk-file-btn">Use a video file (free)</button>' +
+                '<p class="rmk-fileline">Have the video? <button type="button" class="rmk-file-btn">Use a video file (free)</button>' +
                 '<input class="rmk-videofile" type="file" accept="video/*" hidden aria-label="Choose a video file"></p>' +
-                '<p class="rmk-ownlist rmk-shotsline">No link? <button type="button" class="rmk-ownlist-btn rmk-shots-btn">Use my own shot list</button></p>' +
+                '<p class="rmk-ownlist">No link? <button type="button" class="rmk-ownlist-btn">Use my own shot list</button></p>' +
               '</div>' +
             '</div>' +
             '<p class="rmk-note rmk-modeline">' + (isApp ? APP_LINE : PREVIEW_LINE) + '</p>' +
@@ -687,8 +687,8 @@
     var shotUI = null, ShotUI = deps.shotListUI || (typeof window !== 'undefined' && window.SyokRemakeShotListUI) || null;
     /* started on the first visit, so the link mode makes no extra calls */
     function openShots() { if (!shotUI && ShotUI) shotUI = ShotUI.mount(q('.rmk-sl-host'), { api: real ? deps.api : null, apiRaw: real ? deps.apiRaw : null, fetch: deps.fetch }); }
-    if (!ShotUI) { q('.rmk-shotsline').hidden = true; q('[data-route="shots"]').hidden = true; }
-    on(q('.rmk-shots-btn'), 'click', function () { go('shots'); });
+    if (!ShotUI) { q('.rmk-ownlist').hidden = true; q('[data-route="shots"]').hidden = true; }
+    on(q('.rmk-ownlist-btn'), 'click', function () { go('shots'); });
     var reader = deps.reader || (typeof window !== 'undefined' && window.SyokRemakeLinkReader) || null;
     var keyForm = q('.rmk-keyform');
     var keyInput = q('.rmk-keyinput');
