@@ -303,9 +303,10 @@
 .rmk-face-sum { cursor: pointer; padding: 10px 14px; font-weight: 600; border-radius: 12px; }
 .rmk-face-sum:focus-visible { outline: 2px solid var(--rmk-focus); outline-offset: 2px; }
 .rmk-face-body { padding: 4px 14px 14px; }
-.rmk-face-grid { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; margin-bottom: 12px; max-width: 460px; }
-.rmk-face-seedrow { display: flex; gap: 8px; align-items: center; }
-.rmk-face-seedrow .rmk-input { width: 9em; }
+.rmk-face-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: center; margin-bottom: 12px; max-width: 460px; }
+.rmk-face-seedrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.rmk-face-seedrow .rmk-input { width: 9em; max-width: 100%; min-width: 0; }
+.rmk-face-grid select { min-width: 0; max-width: 100%; }
 .rmk-face-expr { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }
 .rmk-face-expr legend { padding: 0; margin-bottom: 6px; }
 .rmk-face-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--rmk-line); border-radius: 999px; background: var(--rmk-panel); cursor: pointer; }
