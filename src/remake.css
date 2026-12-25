@@ -694,3 +694,5 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app.rmk-ws .rmk-hm .rmk-final-cost { margin: 0; padding: 0; list-style: none; }
 .rmk-app.rmk-ws .rmk-hm .rmk-final-cost li { display: block; margin: 0 0 2px; padding: 0; border: 0; background: transparent; white-space: normal; overflow: visible; text-overflow: clip; font-size: 12px; color: var(--rmk-muted); }
 .rmk-app.rmk-ws .rmk-hm .rmk-final-steps:empty { display: none; }
+.rmk-app.rmk-ws .rmk-hm .rmk-final-cost { gap: 2px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-final-cost .rmk-li-t { display: inline; white-space: normal; overflow: visible; text-overflow: clip; }
