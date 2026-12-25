@@ -726,6 +726,18 @@ function findChromium() {
     assert.ok(await width() >= 248);
     await page4.keyboard.press('Control+b'); assert.ok(await width() <= 56);
     await page4.keyboard.press('Control+b'); assert.ok(await width() >= 248);
+    const kept = await page4.evaluate(() => {
+      const a = document.querySelector('.rmk-app'), box = a.parentElement, out = [];
+      for (const [prop, value] of [['visibility', 'hidden'], ['display', 'none']]) {
+        box.style[prop] = value;
+        const ev = new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true, cancelable: true });
+        document.dispatchEvent(ev);
+        out.push(ev.defaultPrevented || a.classList.contains('rmk-collapsed'));
+        box.style[prop] = '';
+      }
+      return out;
+    });
+    assert.deepStrictEqual(kept, [false, false], 'a hidden panel leaves Ctrl+B alone');
   });
 
   await step('app hero: at 390px and 820px the bar and hero fit, no sideways scroll, link bar usable', async () => {

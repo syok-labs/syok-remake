@@ -563,7 +563,11 @@
     if (!mobile()) { try { if (window.localStorage.getItem(LS_SIDE) === '1') setSide(true); } catch (e) { /* storage off */ } }
     else { q('.rmk-collapse').setAttribute('aria-label', 'Close menu'); }
     on(document, 'keydown', function (e) {
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B')) { e.preventDefault(); toggleSide(); }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B')) {
+        /* inside the Syok app this sits in a panel: a closed panel must not take the key */
+        if (!app.getClientRects().length || window.getComputedStyle(app).visibility === 'hidden') return;
+        e.preventDefault(); toggleSide();
+      }
     });
     on(burger, 'click', toggleSide);
     on(q('.rmk-collapse'), 'click', function () { if (mobile()) { app.classList.remove('rmk-open'); burger.setAttribute('aria-expanded', 'false'); burger.focus(); } else toggleSide(); });
