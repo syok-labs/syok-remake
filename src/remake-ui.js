@@ -233,7 +233,7 @@
             '<div class="rmk-refs" hidden>' +
               '<button type="button" class="rmk-btn rmk-getframes">Get reference frames</button>' +
               '<button type="button" class="rmk-btn rmk-primary rmk-social" hidden>Read this video with my Apify account</button>' +
-              '<p class="rmk-note rmk-socialnote" hidden>Your own Apify account fetches the video and pays for it (at most US$0.05 a press, taken from your Apify credit). Frames are then taken in this browser. Only use videos you have the right to use.</p>' +
+              '<p class="rmk-note rmk-socialnote" hidden>Your own Apify account fetches the video and pays for it from your Apify credit. The Apify run is capped at US$0.05 a press; Apify may also bill a little extra to store and send the video file. Frames are then taken in this browser. Only use videos you have the right to use.</p>' +
               '<p class="rmk-note rmk-framesnote">Opens the video page in your own cloud browser and takes a few pictures of it. It uses a few of your free cloud-browser minutes. The video file and its sound are not downloaded.</p>' +
               '<div class="rmk-strip" aria-label="Reference frames"></div>' +
               '<p class="rmk-plan"></p>' +
