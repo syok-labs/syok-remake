@@ -490,3 +490,30 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-eximg { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center top; border-radius: 10px; background: #ece8f6; }
 .rmk-excard .rmk-expal[hidden] { display: none; }
 .rmk-excard .rmk-expal { height: 120px; border-radius: 10px; }
+/* ---------- my own shot list ---------- */
+.rmk-ownlist { margin: 16px 0 0; text-align: center; color: var(--rmk-muted); }
+.rmk-ownlist-btn { background: none; border: 0; padding: 8px 4px; font: inherit; font-weight: 700; color: var(--rmk-text); text-decoration: underline; cursor: pointer; }
+.rmk-sl-box { background: var(--rmk-panel); border: 1px solid var(--rmk-line); border-radius: 18px; padding: 18px; margin: 0 0 18px; display: flex; flex-direction: column; gap: 14px; }
+.rmk-sl-box[hidden], .rmk-sl-work[hidden], .rmk-sl-stop[hidden] { display: none; }
+.rmk-sl-box .rmk-h2, .rmk-sl-box .rmk-note { margin: 0; }
+.rmk-sl-host textarea { resize: vertical; font: inherit; color: inherit; line-height: 1.5; }
+.rmk-sl-cost { margin: 0; font-weight: 700; }
+.rmk-sl-okrow { display: flex; gap: 10px; align-items: center; }
+.rmk-sl-okrow input { width: 20px; height: 20px; flex: none; }
+.rmk-sl-notes { margin: 0; padding-left: 18px; color: var(--rmk-wait); font-size: 13px; }
+.rmk-sl-notes:empty { display: none; }
+.rmk-sl-err { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--rmk-bad-bg); color: var(--rmk-bad); overflow-wrap: anywhere; }
+.rmk-sl-shots { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.rmk-sl-shot::before { display: none; }
+.rmk-sl-shot .rmk-note { margin: 0; }
+.rmk-sl-shot .rmk-sl-label { width: min(260px, 60%); font-weight: 700; }
+.rmk-sl-media { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.rmk-sl-locked { opacity: .75; }
+.rmk-sl-pic, .rmk-sl-clip { display: flex; flex-direction: column; gap: 6px; }
+.rmk-sl-slot { width: 200px; height: 113px; padding: 0; border: 1px dashed var(--rmk-line); border-radius: 12px; background: var(--rmk-bg); color: var(--rmk-muted); font-size: 28px; overflow: hidden; cursor: pointer; }
+.rmk-sl-slot img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.rmk-sl-link { align-self: flex-start; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 13px; color: var(--rmk-muted); text-decoration: underline; cursor: pointer; }
+.rmk-sl-clip { flex: 1 1 280px; max-width: 480px; min-width: 0; }
+.rmk-sl-clip video { width: 100%; max-height: 420px; border-radius: 12px; background: #000; }
+.rmk-sl-take { padding: 4px 12px; min-height: 32px; font-size: 13px; }
+@media (max-width: 699px) { .rmk-sl-pic { flex: 1 1 130px; } .rmk-sl-slot { width: 100%; } .rmk-sl-clip { flex-basis: 100%; max-width: none; } .rmk-sl-shot .rmk-btn { flex: 1 1 auto; } }
