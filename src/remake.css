@@ -487,4 +487,5 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-approve[hidden] { display: none; }
 /* ---------- Starters: each film style card shows its real picture ---------- */
 .rmk-eximg { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center top; border-radius: 10px; background: #ece8f6; }
-.rmk-excard .rmk-expal { height: 10px; }
+.rmk-excard .rmk-expal[hidden] { display: none; }
+.rmk-excard .rmk-expal { height: 120px; border-radius: 10px; }
