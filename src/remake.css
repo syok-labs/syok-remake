@@ -656,3 +656,6 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 /* a TikTok or Instagram pick takes the same room as a YouTube card: picture (4:5) plus the 66px its title and channel line use */
 .rmk-app .rmk-tr-frame { position: relative; height: 0; padding-top: calc(125% + 66px); border-radius: 10px; overflow: hidden; background: var(--rmk-panel-hi); margin-bottom: 8px; }
 .rmk-app .rmk-tr-embed { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }
+
+/* workspace Home: one left edge for the folds */
+.rmk-app.rmk-ws .rmk-final, .rmk-app.rmk-ws .rmk-ws-mem { text-align: left; align-self: stretch; margin-left: 0; margin-right: 0; }

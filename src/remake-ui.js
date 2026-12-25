@@ -341,7 +341,7 @@
       var wsHome = q('[data-panel="remake"]'), wsBox = q('.rmk-card-box'), wsModes = q('.rmk-modes'), wsHero = q('.rmk-hero');
       if (wsHome && wsBox && wsModes && wsHero) {
         var wsOpts = document.createElement('details'); wsOpts.className = 'rmk-ws-opts';
-        wsOpts.innerHTML = '<summary>Options: reference picture, character, aspect, length, mode</summary>';
+        wsOpts.innerHTML = '<summary>Character, size and length</summary>';
         wsOpts.appendChild(wsBox); wsOpts.appendChild(wsModes);
         wsHero.parentNode.insertBefore(wsOpts, wsHero.nextSibling);
         /* the token form must be seen when a link asks for it, so it does not stay inside the closed fold */
@@ -358,7 +358,24 @@
           window.SyokExplainerRenderUI.mount(rnHost, { styles: EXS, deps: deps, preselect: new URLSearchParams(location.search).get('style') });
         } catch (e) { /* the panel is optional: the page works without it */ }
       }
-      if (wsHome && wsBox) homeLayout(wsHome, wsOpts);
+      if (wsHome && wsBox) { homeLayout(wsHome, wsOpts); tidyHome(wsHome); }
+    }
+
+    /* Workspace Home shows each control once: the toolbar in the link box covers the file, shot list and character buttons.
+       The elements stay in the page (the menu and toolbar use them); only the second copy is hidden. */
+    function tidyHome(home) {
+      ['.rmk-fileline', '.rmk-ownlist', '.rmk-character', '.rmk-modes', '.rmk-keybooknote'].forEach(function (sel) {
+        var el = q(sel, home); if (el) el.hidden = true;
+      });
+      var label = q('.rmk-ref-row .rmk-label', home); if (label) label.textContent = 'Character picture';
+      if (isApp) q('.rmk-modeline', home).textContent = 'Nothing paid runs until you confirm it, and the cost is shown first.';
+      q('.rmk-socialnote', home).textContent = 'Uses your own Apify account and credit: each run is capped at US$0.05, and Apify may add a little for storing and sending the video. Only use videos you have the right to use.';
+      var mem = q('.rmk-memory', home), fold = document.createElement('details');
+      fold.className = 'rmk-ws-mem';
+      fold.innerHTML = '<summary class="rmk-label">Memory (optional)</summary>';
+      q('h2', mem).remove();
+      while (mem.firstChild) fold.appendChild(mem.firstChild);
+      mem.appendChild(fold);
     }
 
     /* Home on the workspace page: the toolbar inside the link box and the "trending" column beside it */
@@ -369,8 +386,9 @@
         '<span class="rmk-tb-src"><button type="button" class="rmk-tb-btn" data-tb="source" aria-haspopup="menu" aria-expanded="false">' + icon('<path d="M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M8 12h8"/>') + 'Reference sources <b aria-hidden="true">*</b></button>' +
         '<span class="rmk-tb-menu" role="menu" aria-label="Reference sources" hidden>' +
           '<button type="button" role="menuitem" data-src="link">Paste a post link</button>' +
-          '<button type="button" role="menuitem" data-src="file">Use my own video file</button>' +
-          '<button type="button" role="menuitem" data-src="inspiration">Pick from My inspiration</button></span></span>' +
+          '<button type="button" role="menuitem" data-src="file">Use my own video file (free' + (real && deps.apiRaw ? ', saved to your Syok storage, up to 90 MB' : '') + ')</button>' +
+          '<button type="button" role="menuitem" data-src="inspiration">Pick from My inspiration</button>' +
+          (deps.shotListUI || (typeof window !== 'undefined' && window.SyokRemakeShotListUI) ? '<button type="button" role="menuitem" data-src="shots">Use my own shot list</button>' : '') + '</span></span>' +
         '<button type="button" class="rmk-tb-btn" data-tb="character">' + icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>') + 'Character</button>' +
         '<button type="button" class="rmk-tb-btn" data-tb="auto">' + icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4"/>') + '<span class="rmk-tb-sum"></span></button>';
       bar.appendChild(tb);
@@ -388,7 +406,7 @@
         if (src) {
           srcMenu(false);
           var k = src.getAttribute('data-src');
-          if (k === 'link') q('.rmk-link').focus(); else if (k === 'file') q('.rmk-videofile').click(); else go('inspiration');
+          if (k === 'link') q('.rmk-link').focus(); else if (k === 'file') q('.rmk-videofile').click(); else go(k);
           return;
         }
         var btn = e.target.closest('[data-tb]'); if (!btn) return;

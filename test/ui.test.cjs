@@ -1004,6 +1004,17 @@ function findChromium() {
       window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), window.__deps);
     });
     await page5.waitForTimeout(200);
+    /* each control once: the toolbar covers the second copies under the link box */
+    for (const sel of ['.rmk-fileline', '.rmk-ownlist', '.rmk-character', '.rmk-modes', '.rmk-keybooknote']) assert.ok(await page5.locator('[data-panel="remake"] ' + sel).isHidden(), sel + ' is not shown twice');
+    assert.strictEqual(await page5.locator('.rmk-ws-opts > summary').innerText(), 'Character, size and length');
+    await page5.locator('[data-tb="source"]').click();
+    const items = await page5.locator('.rmk-tb-menu [role="menuitem"]').allInnerTexts();
+    assert.deepStrictEqual(items.map((x) => x.replace(/ \(.*\)$/, '')), ['Paste a post link', 'Use my own video file', 'Pick from My inspiration', 'Use my own shot list']);
+    assert.match(items[1], /saved to your Syok storage/);
+    await page5.locator('.rmk-tb-menu [data-src="shots"]').click();
+    await page5.locator('[data-panel="shots"]').waitFor({ state: 'visible', timeout: 3000 });
+    await page5.evaluate(() => { location.hash = '#/remake'; });
+    await page5.locator('.rmk-link').waitFor({ state: 'visible', timeout: 3000 });
     for (const fake of ['Coffee shop morning reel', 'Sneaker unboxing', 'Saved link one', 'Spring launch reel', 'clip-01.mp4', 'Studio team']) {
       assert.ok(!(await page5.locator('.rmk-app').innerHTML()).includes(fake), 'sample text still present: ' + fake);
     }
