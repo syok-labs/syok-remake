@@ -1,8 +1,0 @@
-Files changed on branch final-test-card (copy byte-identical into syok-ai-web, app/):
-  NEW  src/finaltest.js        -> app/remake-finaltest.js   (ADD to FILES in test/remake-public-sync.test.cjs)
-  MOD  src/remake-ui.js        -> app/remake-ui.js
-  MOD  src/remake.css          -> app/remake.css
-  (src/swap.js -> app/remake-swap.js is unchanged here, but it is NOT in the private FILES list yet; the host must load it
-   too, because the card uses window.SyokRemakeSwap and window.SyokRemakePipeline. Add it to the list and to the page's scripts.)
-  Not copied: index.html (preview only, now also loads src/swap.js and src/finaltest.js), README.md, tests.
-Host must load, before remake-ui.js: remake-pipeline.js, remake-swap.js, remake-finaltest.js, and pass deps {api, apiRaw}.
