@@ -518,3 +518,107 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-sl-clip video { width: 100%; max-height: 420px; border-radius: 12px; background: #000; }
 .rmk-sl-take { padding: 4px 12px; min-height: 32px; font-size: 13px; }
 @media (max-width: 699px) { .rmk-sl-pic { flex: 1 1 130px; } .rmk-sl-slot { width: 100%; } .rmk-sl-clip { flex-basis: 100%; max-width: none; } .rmk-sl-shot .rmk-btn { flex: 1 1 auto; } }
+
+/* ================= Claude-style look (colours, type, sizes, sidebar). Own CSS; fonts are free look-alikes. ================= */
+@font-face { font-family: "Remake Sans"; src: url("../assets/remake-inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Remake Serif"; src: url("../assets/remake-serif.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+.rmk-app, .rmk-app.rmk-ws {
+  --rmk-bg: #262624; --rmk-side: #1f1e1d; --rmk-panel: #30302e; --rmk-panel-hi: #3a3a37; --rmk-sel: #141413;
+  --rmk-line: rgba(222, 220, 209, .16); --rmk-text: #faf9f5; --rmk-muted: #b7b5a9;
+  --rmk-primary: #ae5232; --rmk-primary-hi: #c6613f; --rmk-on-primary: #fff; --rmk-accent: #d97757; --rmk-link: #e8a089;
+  --rmk-ph1: #4a4a46; --rmk-ph2: #5e5d59; --rmk-disabled-bg: #3a3a37; --rmk-disabled-text: #b7b5a9; --rmk-focus: #d97757;
+  --rmk-serif: "Remake Serif", Georgia, "Times New Roman", serif;
+  --rmk-sans: "Remake Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--rmk-bg); color: var(--rmk-text); font: 400 14px/1.45 var(--rmk-sans);
+}
+.rmk-app.rmk-light, .rmk-app.rmk-ws.rmk-light {
+  --rmk-bg: #ffffff; --rmk-side: #fafafa; --rmk-panel: #ffffff; --rmk-panel-hi: #ececec; --rmk-sel: #e1e1e1;
+  --rmk-line: #e3e3e1; --rmk-text: #1b1b1b; --rmk-muted: #5d5d5d; --rmk-link: #a8492b;
+  --rmk-ph1: #e8e6e1; --rmk-ph2: #d8d5cc; --rmk-disabled-bg: #ececec; --rmk-disabled-text: #6b6b68; --rmk-focus: #a8492b;
+}
+/* type */
+.rmk-app .rmk-h1, .rmk-app.rmk-ws .rmk-h1, .rmk-app .rmk-hero .rmk-h1 { font: 400 clamp(26px, 3.2vw, 32px)/1.25 var(--rmk-serif); letter-spacing: -.01em; color: var(--rmk-text); }
+.rmk-app .rmk-h2, .rmk-app .rmk-ex h2, .rmk-app .rmk-rn-h { font: 500 18px/1.3 var(--rmk-serif); }
+.rmk-app h3, .rmk-app .rmk-excard h3, .rmk-app .rmk-wscard h3 { font-size: 14px; font-weight: 500; color: var(--rmk-text); }
+.rmk-app strong, .rmk-app .rmk-wstab, .rmk-app .rmk-plats li, .rmk-app .rmk-btn { font-weight: 500; }
+/* top bar (phones and the app layout) */
+.rmk-app .rmk-bar { background: var(--rmk-bg); color: var(--rmk-text); border-bottom: 1px solid var(--rmk-line); }
+.rmk-app .rmk-bar .rmk-burger, .rmk-app .rmk-bar .rmk-burger:hover { color: var(--rmk-text); border-color: transparent; }
+.rmk-app .rmk-bar .rmk-burger:hover { background: var(--rmk-panel-hi); }
+.rmk-app .rmk-brand, .rmk-app .rmk-logo { display: inline-flex; align-items: center; gap: 8px; font: 500 20px/1.1 var(--rmk-serif); color: var(--rmk-text); margin: 0; white-space: nowrap; }
+.rmk-app .rmk-mark { width: 28px; height: 28px; flex: none; object-fit: contain; }
+.rmk-app .rmk-bar-nav a { color: var(--rmk-muted); font-size: 14px; font-weight: 400; }
+.rmk-app .rmk-bar-nav a:hover { color: var(--rmk-text); }
+.rmk-app .rmk-bar-chip, .rmk-app .rmk-bar-gh { background: var(--rmk-bg); color: var(--rmk-text); border-color: var(--rmk-line); border-radius: 8px; font-weight: 400; }
+/* sidebar */
+.rmk-app .rmk-side, .rmk-app.rmk-ws .rmk-side { background: var(--rmk-side); color: var(--rmk-text); border: 0; border-right: 1px solid var(--rmk-line); padding: 8px; gap: 8px; }
+.rmk-app .rmk-side-head { justify-content: flex-start; gap: 6px; min-height: 32px; }
+.rmk-app .rmk-icon-btn { width: 32px; height: 32px; flex: none; border: 0; border-radius: 8px; }
+.rmk-app .rmk-icon-btn:hover { background: var(--rmk-panel-hi); }
+.rmk-app .rmk-nav { gap: 2px; }
+.rmk-app .rmk-nav-btn { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 6px 10px; border: 0; border-radius: 8px; font-size: 14px; font-weight: 400; color: var(--rmk-text); }
+.rmk-app .rmk-nav-btn svg { flex: none; }
+.rmk-app .rmk-nav-btn:hover { background: var(--rmk-panel-hi); }
+.rmk-app .rmk-nav .rmk-nav-btn[aria-current="page"], .rmk-app .rmk-nav .rmk-nav-btn.rmk-active { background: var(--rmk-sel); color: var(--rmk-text); }
+.rmk-app .rmk-tasks-h, .rmk-app.rmk-ws .rmk-tasks-h { font: 500 12px/1.2 var(--rmk-sans); text-transform: none; letter-spacing: 0; color: var(--rmk-muted); margin: 12px 10px 0; }
+.rmk-app .rmk-task-link { border: 0; border-radius: 8px; min-height: 32px; padding: 6px 10px; }
+.rmk-app .rmk-task-link:hover { background: var(--rmk-panel-hi); }
+.rmk-app .rmk-task-link[aria-current="page"] { background: var(--rmk-sel); }
+.rmk-app .rmk-acct-btn, .rmk-app.rmk-ws .rmk-acct-btn { background: transparent; color: var(--rmk-text); border: 0; border-radius: 8px; padding: 6px 8px; }
+.rmk-app .rmk-acct-btn:hover { background: var(--rmk-panel-hi); }
+.rmk-app .rmk-avatar { width: 24px; height: 24px; font-size: 12px; background: var(--rmk-primary); }
+.rmk-app .rmk-menu { background: var(--rmk-panel); border-color: var(--rmk-line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .14); }
+.rmk-app .rmk-menu button:hover { background: var(--rmk-panel-hi); color: var(--rmk-text); }
+@media (min-width: 700px) {
+  .rmk-app .rmk-side, .rmk-app.rmk-ws .rmk-side { flex: 0 0 288px; width: 288px; }
+  /* hidden sidebar: a thin strip with the same button and icons */
+  .rmk-app.rmk-collapsed .rmk-side, .rmk-app.rmk-ws.rmk-collapsed .rmk-side { display: flex; flex-basis: 49px; width: 49px; align-items: center; background: var(--rmk-bg); }
+  .rmk-app.rmk-collapsed .rmk-logo, .rmk-app.rmk-collapsed .rmk-nav-label, .rmk-app.rmk-collapsed .rmk-tasks-h, .rmk-app.rmk-collapsed .rmk-tasks,
+  .rmk-app.rmk-collapsed .rmk-tasks-empty, .rmk-app.rmk-collapsed .rmk-acct-name { display: none; }
+  .rmk-app.rmk-collapsed .rmk-nav-btn { width: 32px; padding: 0; justify-content: center; }
+  .rmk-app.rmk-collapsed .rmk-acct-btn { width: auto; padding: 4px; }
+  .rmk-app.rmk-collapsed .rmk-menu { left: 0; right: auto; width: 240px; }
+  .rmk-app.rmk-collapsed .rmk-bar .rmk-burger { display: none; }
+  .rmk-app.rmk-ws .rmk-col { padding: 0; }
+  .rmk-app.rmk-ws .rmk-main { border: 0; border-radius: 0; background: var(--rmk-bg); }
+}
+@media (max-width: 699px) {
+  .rmk-app .rmk-side, .rmk-app.rmk-ws .rmk-side { width: 100%; box-shadow: none; border: 0; }
+  .rmk-app .rmk-side .rmk-collapse { width: 44px; height: 44px; }
+  .rmk-app .rmk-side .rmk-collapse svg { display: none; }
+  .rmk-app .rmk-side .rmk-nav-btn { min-height: 44px; font-size: 16px; }
+}
+/* main area: buttons, cards, boxes */
+.rmk-app .rmk-btn { border-radius: 8px; }
+.rmk-app .rmk-primary, .rmk-app.rmk-ws .rmk-herobar .rmk-check, .rmk-app .rmk-herobar .rmk-check, .rmk-app .rmk-rn-go { background: var(--rmk-primary); border-color: transparent; color: #fff; }
+.rmk-app.rmk-ws .rmk-herobar .rmk-check:disabled, .rmk-app .rmk-herobar .rmk-check:disabled, .rmk-app .rmk-primary:disabled { background: var(--rmk-disabled-bg); color: var(--rmk-disabled-text); }
+.rmk-app .rmk-hero { background: transparent; box-shadow: none; border: 0; color: var(--rmk-text); }
+.rmk-app .rmk-collage { display: none; }
+.rmk-app .rmk-kicker { background: var(--rmk-panel-hi); color: var(--rmk-muted); }
+.rmk-app .rmk-sub, .rmk-app .rmk-modeline, .rmk-app.rmk-ws .rmk-modeline, .rmk-app.rmk-ws .rmk-ws-opts > summary { color: var(--rmk-muted); }
+.rmk-app .rmk-plats li, .rmk-app.rmk-ws .rmk-plats li { background: transparent; border: 1px solid var(--rmk-line); color: var(--rmk-muted); font-size: 13px; box-shadow: none; }
+.rmk-app.rmk-ws .rmk-plats { background: transparent; padding: 0; gap: 8px; }
+.rmk-app .rmk-herobar, .rmk-app.rmk-ws .rmk-herobar { background: var(--rmk-panel); border: 1px solid var(--rmk-line); border-radius: 16px; box-shadow: 0 4px 20px rgba(0, 0, 0, .05); }
+.rmk-app.rmk-ws .rmk-herobar { max-width: 672px; min-height: 120px; padding: 16px 16px 60px; }
+.rmk-app .rmk-herobar .rmk-input, .rmk-app.rmk-ws .rmk-herobar .rmk-input { color: var(--rmk-text); font-size: 16px; }
+.rmk-app.rmk-ws .rmk-herobar .rmk-input { padding-bottom: 16px; }
+.rmk-app .rmk-herobar .rmk-input::placeholder { color: var(--rmk-muted); }
+.rmk-app.rmk-ws .rmk-herobar .rmk-check { right: 12px; bottom: 12px; width: 36px; height: 36px; min-height: 36px; border-radius: 8px; }
+.rmk-app.rmk-ws .rmk-herobar .rmk-check::after { font-size: 16px; line-height: 36px; }
+.rmk-app .rmk-herobar:focus-within { outline: 2px solid var(--rmk-focus); }
+.rmk-app .rmk-wstop, .rmk-app .rmk-render { border-color: var(--rmk-line); }
+.rmk-app .rmk-wstab { color: var(--rmk-muted); }
+.rmk-app .rmk-wstab[aria-selected="true"] { color: var(--rmk-text); border-bottom-color: var(--rmk-text); }
+.rmk-app .rmk-wssearch, .rmk-app .rmk-wschip, .rmk-app .rmk-render, .rmk-app .rmk-render select, .rmk-app .rmk-render textarea, .rmk-app .rmk-render input[type=password] { background: var(--rmk-panel); color: var(--rmk-text); border-color: var(--rmk-line); }
+.rmk-app .rmk-wschip[aria-pressed="true"] { background: var(--rmk-text); border-color: var(--rmk-text); color: var(--rmk-bg); }
+.rmk-app .rmk-wsdesc, .rmk-app .rmk-wsby, .rmk-app .rmk-rn-p, .rmk-app .rmk-rn-cost, .rmk-app .rmk-rn-st, .rmk-app .rmk-rn-warn { color: var(--rmk-muted); }
+.rmk-app .rmk-wsav, .rmk-app .rmk-wssave[aria-pressed="true"] { background: var(--rmk-accent); }
+.rmk-app .rmk-wsuse { background: rgba(27, 27, 27, .85); }
+.rmk-app .rmk-wsall a, .rmk-app .rmk-sheet-list a:not(.rmk-btn) { color: var(--rmk-link); }
+.rmk-app .rmk-rn-enh { background: var(--rmk-text); color: var(--rmk-bg); }
+.rmk-app .rmk-sheet-box, .rmk-app .rmk-sheet-head h2, .rmk-app .rmk-sheet-head .rmk-icon-btn, .rmk-app .rmk-sheet-list li, .rmk-app .rmk-sheet-body p, .rmk-app .rmk-sheet-body label { color: var(--rmk-text); }
+.rmk-app .rmk-sheet-box { background: var(--rmk-panel); border-radius: 16px; }
+.rmk-app .rmk-sheet-list, .rmk-app .rmk-sheet-list li { border-color: var(--rmk-line); }
+.rmk-app .rmk-sheet-body .rmk-btn, .rmk-app .rmk-sheet-body .rmk-langsel { background: var(--rmk-panel); color: var(--rmk-text); border-color: var(--rmk-line); }
+.rmk-app .rmk-exchip.rmk-flash { background: var(--rmk-panel-hi); border-color: var(--rmk-accent); }
+.rmk-app.rmk-ws .rmk-nav button.rmk-nav-btn, .rmk-app.rmk-ws .rmk-side .rmk-logo, .rmk-app.rmk-ws .rmk-wscard h3 { color: var(--rmk-text); }

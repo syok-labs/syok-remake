@@ -61,7 +61,7 @@ function findChromium() {
 
   await step('sidebar has the 5 nav buttons', async () => {
     const t = await page.locator('.rmk-side .rmk-nav-btn').allInnerTexts();
-    assert.deepStrictEqual(t, ['Remake', 'My shot list', 'Templates', 'My assets', 'My inspiration']);
+    assert.deepStrictEqual(t, ['Home', 'My shot list', 'Templates', 'My assets', 'My inspiration']);
     assert.strictEqual(await page.locator('.rmk-side .rmk-tasks li').count(), 5);
   });
 
@@ -632,16 +632,13 @@ function findChromium() {
     await page4.evaluate(() => { document.querySelector('.rmk-main').scrollTop = 0; });
   });
 
-  await step('app hero: dark hero with tilted cards, big h1, YouTube/TikTok/Instagram chips', async () => {
+  await step('app hero: flat Claude-style hero (no dark box, no collage), serif h1, YouTube/TikTok/Instagram chips', async () => {
     const hero = page4.locator('.rmk-hero');
     assert.ok(await hero.isVisible());
-    assert.strictEqual(await hero.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(7, 5, 14)');
-    assert.ok((await page4.locator('.rmk-collage .rmk-tilt').count()) >= 6);
-    assert.ok(await page4.locator('.rmk-collage').evaluate((e) => e.getAttribute('aria-hidden') === 'true'));
-    const rotated = await page4.locator('.rmk-tilt').evaluateAll((els) => els.filter((e) => getComputedStyle(e).transform !== 'none').length);
-    assert.ok(rotated >= 6, 'cards are not tilted');
+    assert.strictEqual(await hero.evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
+    assert.ok(await page4.locator('.rmk-collage').isHidden(), 'the tilted cards are not shown');
     assert.strictEqual(await page4.locator('h1.rmk-h1:visible').count(), 1);
-    assert.ok(await page4.locator('.rmk-hero .rmk-h1').evaluate((e) => parseFloat(getComputedStyle(e).fontSize) >= 30));
+    assert.ok(await page4.locator('.rmk-hero .rmk-h1').evaluate((e) => parseFloat(getComputedStyle(e).fontSize) >= 26 && /Remake Serif/.test(getComputedStyle(e).fontFamily)));
     assert.deepStrictEqual(await page4.locator('.rmk-plats li').allInnerTexts(), ['YouTube', 'TikTok', 'Instagram']);
   });
 
@@ -703,10 +700,11 @@ function findChromium() {
             out.push({ theme, s, ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) });
           });
         }
-        // placeholder colour on the white bar
+        // placeholder colour on the link bar (white in light, a dark box in dark)
         const inp = document.querySelector('.rmk-herobar .rmk-link');
         const ph = parse(getComputedStyle(inp, '::placeholder').color);
-        out.push({ theme, s: 'placeholder', ratio: (1.05) / (lum(ph) + 0.05) });
+        const under = lum(bgOf(inp)), over = lum(ph);
+        out.push({ theme, s: 'placeholder', ratio: (Math.max(over, under) + 0.05) / (Math.min(over, under) + 0.05) });
       }
       document.querySelector('.rmk-app').classList.remove('rmk-light');
       return out.sort((a, b) => a.ratio - b.ratio)[0];
@@ -714,12 +712,32 @@ function findChromium() {
     assert.ok(worst.ratio >= 4.5, 'lowest contrast ' + worst.ratio.toFixed(2) + ' on ' + worst.s + ' (' + worst.theme + ')');
   });
 
-  await step('app hero: collapsed sidebar on desktop shows the burger inside the bar', async () => {
+  await step('app hero: hiding the sidebar leaves a narrow icon strip; the same button and Ctrl+B bring it back', async () => {
+    const side = page4.locator('.rmk-side'), btn = page4.locator('.rmk-collapse');
+    const width = async () => (await side.boundingBox()).width;
     assert.ok(await page4.locator('.rmk-bar .rmk-burger').isHidden());
-    await page4.locator('.rmk-collapse').click();
-    assert.ok(await page4.locator('.rmk-bar .rmk-burger').isVisible());
-    await page4.locator('.rmk-bar .rmk-burger').click();
-    assert.ok(await page4.locator('.rmk-side').isVisible());
+    assert.ok(await width() >= 248);
+    await btn.click();
+    assert.ok(await width() <= 56, 'strip');
+    assert.strictEqual(await btn.getAttribute('aria-label'), 'Show sidebar');
+    assert.ok(await page4.locator('.rmk-nav-btn').first().isVisible() && await page4.locator('.rmk-nav-label').first().isHidden(), 'icons only');
+    assert.ok(await page4.locator('.rmk-bar .rmk-burger').isHidden());
+    await btn.click();
+    assert.ok(await width() >= 248);
+    await page4.keyboard.press('Control+b'); assert.ok(await width() <= 56);
+    await page4.keyboard.press('Control+b'); assert.ok(await width() >= 248);
+    const kept = await page4.evaluate(() => {
+      const a = document.querySelector('.rmk-app'), box = a.parentElement, out = [];
+      for (const [prop, value] of [['visibility', 'hidden'], ['display', 'none']]) {
+        box.style[prop] = value;
+        const ev = new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true, cancelable: true });
+        document.dispatchEvent(ev);
+        out.push(ev.defaultPrevented || a.classList.contains('rmk-collapsed'));
+        box.style[prop] = '';
+      }
+      return out;
+    });
+    assert.deepStrictEqual(kept, [false, false], 'a hidden panel leaves Ctrl+B alone');
   });
 
   await step('app hero: at 390px and 820px the bar and hero fit, no sideways scroll, link bar usable', async () => {
@@ -782,14 +800,24 @@ function findChromium() {
     assert.ok(await page5.locator('.rmk-bar-nav').isHidden() && await page5.locator('.rmk-bar-right').isHidden(), 'the landing links are not in the workspace bar');
     assert.ok(await page5.locator('.rmk-collage').isHidden(), 'no collage');
     assert.match(await page5.locator('.rmk-h1').first().innerText(), /remake a viral video/i);
+    for (const light of [true, false]) {
+      const low = await page5.evaluate((l) => {
+        const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        document.querySelector('.rmk-app').classList.toggle('rmk-light', l);
+        const under = lum(getComputedStyle(document.querySelector('.rmk-side')).backgroundColor);
+        return Math.min(...Array.from(document.querySelectorAll('.rmk-logo, .rmk-nav-btn:not([aria-current]), .rmk-acct-name')).map((e) => { const over = lum(getComputedStyle(e).color); return (Math.max(over, under) + 0.05) / (Math.min(over, under) + 0.05); }));
+      }, light);
+      assert.ok(low >= 4.5, 'workspace sidebar text contrast ' + low.toFixed(2) + (light ? ' light' : ' dark'));
+    }
+    await page5.evaluate(() => document.querySelector('.rmk-app').classList.add('rmk-light'));
     assert.strictEqual(await page5.locator('.rmk-herobar .rmk-check').getAttribute('aria-label'), 'Check the link');
     const card = await page5.locator('.rmk-herobar').boundingBox();
-    assert.ok(card.height >= 200, 'prompt card is big: ' + card.height);
+    assert.ok(card.height >= 100 && card.height <= 170, 'prompt card is the size of Claude\u2019s message box: ' + card.height);
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), []);
     const vw = page5.viewportSize().width;
     if (vw >= 700) {
       assert.ok(await page5.locator('.rmk-side').isVisible(), 'sidebar is open on a wide screen');
-      assert.strictEqual(Math.round((await page5.locator('.rmk-side').boundingBox()).width), 236);
+      assert.strictEqual(Math.round((await page5.locator('.rmk-side').boundingBox()).width), 288);
     }
     const tabs = await page5.locator('.rmk-wstab').allInnerTexts();
     assert.deepStrictEqual(tabs, ['Community', 'Saved', 'Mine']);
