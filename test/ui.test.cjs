@@ -928,6 +928,7 @@ function findChromium() {
     await home.locator('[data-plat="tiktok"]').click();
     await home.locator('.rmk-tr-embed').first().waitFor({ state: 'attached', timeout: 3000 });
     assert.deepStrictEqual(await home.locator('.rmk-tr-embed').evaluateAll((a) => a.map((f) => f.getAttribute('src'))), ['https://www.tiktok.com/player/v1/7398101551744552225']);
+    assert.strictEqual(await home.locator('.rmk-tr-embed').first().getAttribute('scrolling'), null);
     /* same card size as the YouTube list: two per row, picture 4:5 plus the title and channel lines; the whole TikTok player is inside */
     const before = page5.viewportSize();
     for (const width of [1440, 390]) {
@@ -950,6 +951,7 @@ function findChromium() {
     assert.strictEqual(await home.locator('.rmk-link').inputValue(), 'https://www.tiktok.com/@some.one/video/7398101551744552225');
     await home.locator('[data-plat="instagram"]').click();
     assert.deepStrictEqual(await home.locator('.rmk-tr-embed').evaluateAll((a) => a.map((f) => f.getAttribute('src'))), ['https://www.instagram.com/reel/DOEMHa6iPoz/embed/']);
+    assert.strictEqual(await home.locator('.rmk-tr-embed').first().getAttribute('scrolling'), 'no');
     await home.locator('[data-plat="youtube"]').click();
     assert.strictEqual(await home.locator('iframe').count(), 0);
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), []);
