@@ -48,7 +48,15 @@
 
   var STATUS_LABEL = { done: 'Done', checking: 'Checking', waiting: 'Waiting' };
   var REAL = { tasks: [], starters: [], assets: { Projects: [], Tasks: [], Characters: [], 'My voices': [], 'Upload history': [] }, inspiration: [], scenes: [] };
-  var NAV = [['remake', 'Remake'], ['shots', 'My shot list'], ['starters', 'Templates'], ['assets', 'My assets'], ['inspiration', 'My inspiration']];
+  var NAV = [['remake', 'Home'], ['shots', 'My shot list'], ['starters', 'Templates'], ['assets', 'My assets'], ['inspiration', 'My inspiration']];
+  /* logo file sits in assets/ beside this script's folder (src/ in this repository, app/ on syok-ai.com) */
+  var LOGO = (function () { try { return new URL('../assets/remake-logo.webp', document.currentScript.src).href; } catch (e) { return 'assets/remake-logo.webp'; } })();
+  var LS_SIDE = 'syok_remake_side_hidden';
+  function icon(d) { return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>'; }
+  var NAV_ICONS = { remake: icon('<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>'), shots: icon('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
+    starters: icon('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
+    assets: icon('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'), inspiration: icon('<path d="M6 4h12v16l-6-4-6 4z"/>') };
+  var PANEL_ICON = icon('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>');
   var TABS = ['Projects', 'Tasks', 'Characters', 'My voices', 'Upload history'];
   var MENU = ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help'];
   /* Saved and Mine are kept in this browser only (localStorage), shared with the Templates page */
@@ -90,7 +98,7 @@
 
     /* ---------- markup ---------- */
     var navHtml = NAV.map(function (n) {
-      return '<button type="button" class="rmk-nav-btn" data-route="' + n[0] + '">' + n[1] + '</button>';
+      return '<button type="button" class="rmk-nav-btn" data-route="' + n[0] + '" title="' + n[1] + '">' + NAV_ICONS[n[0]] + '<span class="rmk-nav-label">' + n[1] + '</span></button>';
     }).join('');
     var taskHtml = data.tasks.map(function (t) {
       return '<li><a class="rmk-task-link" href="#/task/' + t.id + '" data-task="' + t.id + '">' +
@@ -132,12 +140,12 @@
     var isApp = !!(deps.api || deps.apiRaw);
     var PREVIEW_LINE = 'Preview: this is the layout with sample data. Nothing is generated or charged yet.';
     var APP_LINE = 'Free steps run on their own. Paid steps only run from the Final test card or from My shot list, after you confirm, and the cost is always shown first.';
-    var BOLT = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>';
+    var MARK = '<img class="rmk-mark" src="' + esc(LOGO) + '" alt="" width="24" height="24">';
     var BARLINKS = [['Features', 'features'], ['How it works', 'how'], ['Open source', 'open-source'], ['FAQ', 'faq'], ['Your own keys', 'keys']];
     var SITE = 'https://syok-ai.com/syok-remake';
     var barHtml =
       '<button type="button" class="rmk-icon-btn rmk-burger" aria-label="Open menu" aria-controls="' + uid + '-side" aria-expanded="false">☰</button>' +
-      '<a class="rmk-brand" href="' + SITE + '" target="_blank" rel="noopener noreferrer"><span class="rmk-brand-mark" aria-hidden="true">' + BOLT + '</span>Syok Remake</a>' +
+      '<a class="rmk-brand" href="' + SITE + '" target="_blank" rel="noopener noreferrer">' + MARK + 'Syok Remake</a>' +
       '<nav class="rmk-bar-nav" aria-label="Syok Remake site"><ul>' + BARLINKS.map(function (l) {
         return '<li><a href="' + SITE + '#' + l[1] + '" target="_blank" rel="noopener noreferrer">' + l[0] + '</a></li>';
       }).join('') + '</ul></nav>' +
@@ -174,8 +182,8 @@
     container.innerHTML =
       '<div class="rmk-app" data-rmk-root>' +
       '<aside class="rmk-side" id="' + uid + '-side" aria-label="Syok Remake sidebar">' +
-        '<div class="rmk-side-head"><p class="rmk-logo">Syok Remake</p>' +
-        '<button type="button" class="rmk-icon-btn rmk-collapse" aria-label="Collapse sidebar">«</button></div>' +
+        '<div class="rmk-side-head"><button type="button" class="rmk-icon-btn rmk-collapse" aria-label="Hide sidebar" title="Hide sidebar (Ctrl+B)" aria-keyshortcuts="Control+B Meta+B">' + PANEL_ICON + '</button>' +
+        '<p class="rmk-logo">' + MARK + '<span>Syok Remake</span></p></div>' +
         '<nav class="rmk-nav" aria-label="Main">' + navHtml + '</nav>' +
         '<h2 class="rmk-tasks-h">All tasks</h2>' +
         '<ul class="rmk-tasks" aria-label="All tasks">' + taskHtml + '</ul>' +
@@ -183,7 +191,7 @@
         '<div class="rmk-acct-wrap">' +
           '<div class="rmk-menu" role="menu" aria-label="Account" hidden>' + menuHtml + '</div>' +
           '<button type="button" class="rmk-acct-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">' +
-          '<span class="rmk-avatar" aria-hidden="true">S</span><span>Account</span></button>' +
+          '<span class="rmk-avatar" aria-hidden="true">S</span><span class="rmk-acct-name">Account</span></button>' +
         '</div>' +
       '</aside>' +
       '<button type="button" class="rmk-scrim" aria-label="Close menu" tabindex="-1"></button>' +
@@ -298,6 +306,7 @@
     var q = function (sel, r) { return (r || app).querySelector(sel); };
     var qa = function (sel, r) { return Array.prototype.slice.call((r || app).querySelectorAll(sel)); };
     var overlay = q('.rmk-overlay');
+    app.classList.add('rmk-light'); /* light by default, like Claude; Account > Theme switches to dark */
     /* Workspace layout (Popost-style tool page, syok-ai.com/syok-remake/workspace/): one slim bar, a big heading and one big prompt card.
        Only a look: the same elements, handlers and rules as the app layout. The app keeps its own layout (deps.layout is not set there). */
     if (deps.layout === 'workspace') {
@@ -539,11 +548,23 @@
         q('.rmk-collapse').setAttribute('aria-label', 'Close menu');
         if (open) { var f = q('.rmk-nav-btn'); if (f) f.focus(); } else burger.focus();
       } else {
-        var c = app.classList.toggle('rmk-collapsed');
-        burger.setAttribute('aria-expanded', String(!c));
-        if (c) burger.focus(); else q('.rmk-collapse').focus();
+        setSide(!app.classList.contains('rmk-collapsed'));
+        try { window.localStorage.setItem(LS_SIDE, app.classList.contains('rmk-collapsed') ? '1' : ''); } catch (e) { /* storage off: not remembered */ }
+        q('.rmk-collapse').focus();
       }
     }
+    /* hidden = a narrow strip of icons that stays on screen, so the same button brings the sidebar back */
+    function setSide(hidden) {
+      var b = q('.rmk-collapse'), word = hidden ? 'Show sidebar' : 'Hide sidebar';
+      app.classList.toggle('rmk-collapsed', hidden);
+      burger.setAttribute('aria-expanded', String(!hidden));
+      b.setAttribute('aria-label', word); b.setAttribute('title', word + ' (Ctrl+B)');
+    }
+    if (!mobile()) { try { if (window.localStorage.getItem(LS_SIDE) === '1') setSide(true); } catch (e) { /* storage off */ } }
+    else { q('.rmk-collapse').setAttribute('aria-label', 'Close menu'); }
+    on(document, 'keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B')) { e.preventDefault(); toggleSide(); }
+    });
     on(burger, 'click', toggleSide);
     on(q('.rmk-collapse'), 'click', function () { if (mobile()) { app.classList.remove('rmk-open'); burger.setAttribute('aria-expanded', 'false'); burger.focus(); } else toggleSide(); });
     on(q('.rmk-scrim'), 'click', function () { app.classList.remove('rmk-open'); burger.setAttribute('aria-expanded', 'false'); burger.focus(); });
