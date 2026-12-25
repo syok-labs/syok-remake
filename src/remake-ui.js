@@ -278,7 +278,10 @@
             '</div>' +
             '<details class="rmk-final">' +
               '<summary class="rmk-label">Final test (one small paid test)</summary>' +
-              '<p class="rmk-note">Your own short clip and one character picture. Nothing here runs until you tick the box and press the button.</p>' +
+              '<p class="rmk-note">Your own short clip and one character picture. Nothing paid runs until you tick the box and press the button.</p>' +
+              '<div class="rmk-final-conn" hidden><p class="rmk-note rmk-final-conn-text" role="status" aria-live="polite"></p>' +
+                '<div class="rmk-row rmk-final-conn-actions" hidden><a class="rmk-btn rmk-sm" href="/app/?lib=syok-swap" target="_blank" rel="noopener">Open Syok Swap (new tab)</a>' +
+                '<button type="button" class="rmk-btn rmk-sm rmk-final-conn-again">Check again</button></div></div>' +
               '<label class="rmk-field">Your source clip<input type="file" class="rmk-final-clip" accept="video/*"></label>' +
               '<label class="rmk-field">Character picture<input type="file" class="rmk-final-photo" accept="image/*"></label>' +
               '<label class="rmk-check"><input type="checkbox" class="rmk-final-wan"> Also make one 5 s Wan 720P clip first (about $0.18)</label>' +
@@ -764,7 +767,8 @@
           '<ul class="rmk-sheet-list">' +
           '<li><span><b>Apify</b><br>Reads TikTok and Instagram links</span><button type="button" class="rmk-btn rmk-sm" data-sheet-apify>Connect here</button></li>' +
           '<li><span><b>Hindsight</b><br>Remembers your past plans (optional)</span><a class="rmk-btn rmk-sm" href="/app/?page=secrets">Open Secrets Manager</a></li>' +
-          '<li><span><b>Video and swap models</b><br>Wan clips and character swap (paid steps)</span><a class="rmk-btn rmk-sm" href="/app/?page=secrets">Open Secrets Manager</a></li>' +
+          '<li><span><b>Wan clips</b><br>Paid. Uses your own Qwen (Alibaba) key</span><a class="rmk-btn rmk-sm" href="/app/?page=providers">Open Providers</a></li>' +
+          '<li><span><b>Character swap</b><br>Paid. Uses your own MiniMax H3 app on Modal</span><a class="rmk-btn rmk-sm" href="/app/?lib=syok-swap">Open Syok Swap</a></li>' +
           '<li><span><b>GitHub token</b><br>Free film render. Typed in the Render panel each time, never stored</span></li></ul>' +
           (isApp ? '' : '<p>Sign in first: keys can only be saved to your own account.</p>'));
       } else if (name === 'Language') {
@@ -1090,6 +1094,18 @@
     var fClip = q('.rmk-final-clip'), fPhoto = q('.rmk-final-photo'), fWan = q('.rmk-final-wan'), fConsent = q('.rmk-final-consent');
     var fRun = q('.rmk-final-run'), fNote = q('.rmk-final-note'), fSteps = q('.rmk-final-steps'), fErr = q('.rmk-final-err');
     var fConsentCost = q('.rmk-final-consent-cost'), fVideo = q('.rmk-final-video'), fCost = q('.rmk-final-cost'), fBusy = false, fDone = false;
+    var fFold = q('.rmk-final'), fConn = q('.rmk-final-conn'), fConnText = q('.rmk-final-conn-text'), fConnActions = q('.rmk-final-conn-actions');
+    var swapReady = false, swapChecking = false;
+    /* Say up front when the swap app is not connected, and keep Run off until the free check passes. */
+    function checkConnection() {
+      if (!finalReady || swapReady || swapChecking || !fFold.open) return;
+      swapChecking = true; fConn.hidden = false; fConnActions.hidden = true; fConnText.textContent = 'Free check: is your swap app connected\u2026';
+      FT.checkSwapReady(deps.api).then(function (c) {
+        swapChecking = false; swapReady = !!c.ok; fConn.hidden = swapReady;
+        if (!c.ok) { fConnText.textContent = 'The test cannot run yet. ' + c.message + ' Nothing was charged.'; fConnActions.hidden = false; }
+        finalButton();
+      });
+    }
     function finalCost() {
       fCost.innerHTML = '';
       fConsentCost.textContent = '';
@@ -1103,11 +1119,14 @@
       });
     }
     function finalButton() {
-      fRun.disabled = !(finalReady && !fBusy && !fDone && fClip.files && fClip.files[0] && fPhoto.files && fPhoto.files[0] && fConsent.checked);
+      fRun.disabled = !(finalReady && swapReady && !fBusy && !fDone && fClip.files && fClip.files[0] && fPhoto.files && fPhoto.files[0] && fConsent.checked);
       fNote.textContent = finalReady ? '' : 'Open this on syok-ai.com to run it';
     }
     [fClip, fPhoto, fConsent].forEach(function (el) { on(el, 'change', finalButton); });
     on(fWan, 'change', function () { finalCost(); });
+    on(fFold, 'toggle', checkConnection);
+    on(q('.rmk-final-conn-again'), 'click', checkConnection);
+    if (typeof document !== 'undefined') on(document, 'visibilitychange', function () { if (!document.hidden) checkConnection(); });
     finalCost(); finalButton();
     on(fRun, 'click', function () {
       if (!finalReady || fBusy || fDone || !fConsent.checked || !fClip.files[0] || !fPhoto.files[0]) return;
@@ -1324,6 +1343,24 @@
     if (!location.hash) { try { history.replaceState(null, '', '#/remake'); } catch (e) { location.hash = '#/remake'; } }
     route();
     loadOrders();
+    takePendingLink();
+
+    /* A link typed in the box on the front page (same browser, within the last hour) is put in the box here. Used once,
+       and nothing runs by itself. */
+    function takePendingLink() {
+      if (deps.layout !== 'workspace' || !deps.api) return;
+      var p = null;
+      try {
+        var raw = window.localStorage.getItem('syok_remake_pending_link');
+        if (!raw) return;
+        window.localStorage.removeItem('syok_remake_pending_link');
+        p = JSON.parse(raw);
+      } catch (e) { return; }
+      if (!p || typeof p.u !== 'string' || p.u.length > 2000 || !/^https?:\/\/\S+$/i.test(p.u) || !(Date.now() - p.t >= 0 && Date.now() - p.t < 3600000)) return;
+      var input = q('.rmk-link');
+      input.value = p.u; input.dispatchEvent(new Event('input', { bubbles: true }));
+      q('[data-panel="remake"] .rmk-status').textContent = 'Your link from the front page is here. Press the arrow to check it. Nothing has run yet.';
+    }
 
     return {
       getReference: function () { return reference; },

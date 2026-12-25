@@ -507,6 +507,7 @@ function findChromium() {
     window.__calls = []; window.__raws = []; window.__t451 = false;
     const api = async (path, opts) => {
       window.__calls.push([path, opts && opts.method]);
+      if (/\/h3\/health$/.test(path)) { if (window.__noH3) throw new Error('Connect your MiniMax H3 Modal app first.'); return { ok: true, weights: 'ready' }; }
       if (/\/status\//.test(path)) return { check: { state: 'ready' }, swap: { state: 'done' } };
       if (/\/generate\//.test(path)) return { ok: true };
       if (/\/save\//.test(path)) return { file: { url: 'data:video/mp4;base64,AAAA', name: 'x.mp4' } };
@@ -530,10 +531,12 @@ function findChromium() {
     await page3.locator('.rmk-final-photo').setInputFiles(photoF);
     assert.ok(await page3.locator('.rmk-final-run').isDisabled());
     assert.strictEqual(await page3.locator('.rmk-final-note').innerText(), '');
-    assert.strictEqual((await page3.evaluate(() => window.__calls.length + window.__raws.length)), 0);
+    assert.deepStrictEqual(await page3.evaluate(() => window.__calls.map((c) => c[0])), ['/v1/effects/modal/h3/health'], 'only the free connection check');
+    assert.strictEqual(await page3.evaluate(() => window.__raws.length), 0);
+    assert.ok(await page3.locator('.rmk-final-conn').isHidden());
     await page3.locator('.rmk-final-consent').check();
     assert.ok(!(await page3.locator('.rmk-final-run').isDisabled()));
-    assert.strictEqual((await page3.evaluate(() => window.__calls.length + window.__raws.length)), 0, 'nothing runs on its own');
+    assert.strictEqual((await page3.evaluate(() => window.__calls.length + window.__raws.length)), 1, 'nothing runs on its own beyond the free check');
   });
 
   await step('final test card (app): the wan tick changes the cost lines ($0.58 with, none without)', async () => {
@@ -579,7 +582,7 @@ function findChromium() {
     await page3.evaluate(() => { window.__t451 = true; window.__raws = []; window.__calls = []; });
     await page3.evaluate(() => { window.rmkHandle.destroy(); });
     await page3.evaluate(() => {
-      const api = async (p) => { window.__calls.push([p]); return {}; };
+      const api = async (p) => { window.__calls.push([p]); return /h3\/health$/.test(p) ? { ok: true, weights: 'ready' } : {}; };
       const apiRaw = async (p, o) => { window.__raws.push([p]); return { ok: false, status: 451, json: async () => ({ error: 'territory' }) }; };
       window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api, apiRaw });
     });
@@ -589,8 +592,53 @@ function findChromium() {
     await page3.locator('.rmk-final-consent').check();
     await page3.locator('.rmk-final-run').click();
     await page3.waitForFunction(() => /not available where you are/.test(document.querySelector('.rmk-final-err').textContent));
-    assert.strictEqual(await page3.evaluate(() => window.__calls.length), 0);
+    assert.strictEqual(await page3.evaluate(() => window.__calls.filter((c) => !/h3\/health$/.test(c[0])).length), 0);
     assert.ok(await page3.locator('.rmk-final-video').isHidden());
+  });
+
+  await step('final test card (app): swap app not connected is said up front, Run stays off, Check again re-checks', async () => {
+    await page3.evaluate(() => {
+      window.rmkHandle.destroy(); window.__calls = []; window.__raws = []; window.__noH3 = true;
+      const api = async (p) => { window.__calls.push([p]); if (window.__noH3) throw new Error('Connect your MiniMax H3 Modal app first.'); return { ok: true, weights: 'ready' }; };
+      const apiRaw = async (p) => { window.__raws.push([p]); return { ok: false, status: 500, json: async () => ({}) }; };
+      window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api, apiRaw });
+    });
+    await page3.locator('.rmk-final > summary').click();
+    await page3.waitForFunction(() => /cannot run yet/.test(document.querySelector('.rmk-final-conn-text').textContent));
+    assert.strictEqual(await page3.locator('.rmk-final-conn-actions a').getAttribute('href'), '/app/?lib=syok-swap');
+    await page3.locator('.rmk-final-clip').setInputFiles(clipF);
+    await page3.locator('.rmk-final-photo').setInputFiles(photoF);
+    await page3.locator('.rmk-final-consent').check();
+    assert.ok(await page3.locator('.rmk-final-run').isDisabled());
+    await page3.evaluate(() => { window.__noH3 = false; });
+    await page3.locator('.rmk-final-conn-again').click();
+    await page3.waitForFunction(() => document.querySelector('.rmk-final-conn').hidden);
+    assert.ok(!(await page3.locator('.rmk-final-run').isDisabled()));
+    assert.strictEqual(await page3.evaluate(() => window.__raws.filter((r) => /modal/.test(r[0])).length), 0, 'no clip was uploaded');
+  });
+
+  await step('front page link: put in the box once, only when fresh and a web link, and nothing runs', async () => {
+    const r = await page3.evaluate(() => {
+      const calls = [];
+      const api = async (p) => { calls.push(p); return {}; };
+      const apiRaw = async () => ({ ok: false, status: 404, json: async () => ({}) });
+      const host = document.getElementById('app');
+      const go = (value) => {
+        window.rmkHandle.destroy();
+        if (value !== null) localStorage.setItem('syok_remake_pending_link', value);
+        window.rmkHandle = window.SyokRemakeUI.mount(host, { api, apiRaw, layout: 'workspace' });
+        return [host.querySelector('.rmk-link').value, localStorage.getItem('syok_remake_pending_link')];
+      };
+      const fresh = go(JSON.stringify({ u: 'https://youtu.be/jNQXAC9IVRw', t: Date.now() }));
+      const note = host.querySelector('[data-panel="remake"] .rmk-status').textContent;
+      return { fresh, note, again: go(null), old: go(JSON.stringify({ u: 'https://youtu.be/x', t: Date.now() - 3700000 })),
+        bad: go(JSON.stringify({ u: 'javascript:alert(1)', t: Date.now() })), junk: go('not json'), calls: calls.filter((c) => !/trend|orders|storage|files/.test(c)) };
+    });
+    assert.deepStrictEqual(r.fresh, ['https://youtu.be/jNQXAC9IVRw', null]);
+    assert.ok(/front page is here/.test(r.note), r.note);
+    for (const k of ['again', 'old', 'bad']) assert.deepStrictEqual(r[k], ['', null], k);
+    assert.strictEqual(r.junk[0], '');
+    assert.deepStrictEqual(r.calls, []);
   });
 
   await step('final test card: no console errors', async () => {
