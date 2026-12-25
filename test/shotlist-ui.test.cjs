@@ -57,7 +57,7 @@ function fakeSyok(saved) {
           shotListUI: { mount: (h, d) => (window.sl = window.SyokRemakeShotListUI.mount(h, Object.assign({}, d, { pollMs: 30 }))) } }, o.layout ? { layout: o.layout } : {}));
       }, { fake: opts.fake, layout: opts.layout });
     }
-    if (!opts.stay) await page.locator('.rmk-ownlist-btn').click();
+    if (!opts.stay) { await page.locator('.rmk-ownlist-btn').click(); if (!opts.preview) await page.waitForFunction(() => window.sl); }
     return page;
   };
   const pic = async (page, name, w, h) => ({ name, mimeType: 'image/png', buffer: Buffer.from((await page.evaluate(([a, b]) => { const c = document.createElement('canvas'); c.width = a; c.height = b; const x = c.getContext('2d'); x.fillStyle = '#6a8'; x.fillRect(0, 0, a, b); return c.toDataURL('image/png'); }, [w || 1600, h || 900])).split(',')[1], 'base64') });
