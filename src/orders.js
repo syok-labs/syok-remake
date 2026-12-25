@@ -61,7 +61,7 @@
     if (typeof text !== 'string' || text.length > MAX_JSON) return null;
     try { return clean(JSON.parse(text)); } catch (e) { return null; }
   }
-  function statusLabel(o) { return STATUS[o.status] || STATUS.checked; }
+  function statusLabel(o) { return o.platform === 'file' && o.status !== 'planned' ? 'Pictures saved' : STATUS[o.status] || STATUS.checked; }
   /* a real picture for every order: its first reference frame, else the video's own public thumbnail */
   function thumb(o) {
     if (o.frames && o.frames.length) return o.frames[0].src;
@@ -147,7 +147,7 @@
   /* the order's own files and its video; the video goes first, so a failed delete leaves the order there to try again */
   function remove(apiRaw, id) {
     return allFiles(apiRaw).then(function (all) {
-      var videos = all.filter(function (f) { return f && f.kind !== 'folder' && f.folder === VIDEO_FOLDER && String(f.name || '').indexOf(id) === 0; });
+      var videos = all.filter(function (f) { return f && f.kind !== 'folder' && f.folder === VIDEO_FOLDER && String(f.name || '').indexOf(id + '.') === 0 || f.folder === VIDEO_FOLDER && String(f.name || '').indexOf(id + ' (') === 0; });
       return Promise.all(videos.map(function (f) {
         return drop(apiRaw, f.id).then(function (r) { if (!r || (!r.ok && r.status !== 404)) throw new Error('Could not delete the saved video. Try again.'); });
       })).then(function () { return listFiles(apiRaw); }).then(function (files) {

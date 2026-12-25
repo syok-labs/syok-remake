@@ -94,3 +94,12 @@ test('own video file: over 90 MB is refused before anything is sent; a script ad
   const o = O.parse(JSON.stringify({ v: 1, id: 'rabcdef1', title: 't', link: '', platform: 'file', video: { fid: 'f1', url: 'javascript:alert(1)' } }));
   assert.strictEqual(o.video, undefined);
 });
+
+test('a saved file remake with no scene plan is not called "Link checked"; deleting one never takes a video whose id only starts the same', async () => {
+  const o = O.make({ title: 'Long clip', link: '', platform: 'file' }, 1e12, 0.6);
+  assert.strictEqual(O.statusLabel(o), 'Pictures saved');
+  const s = store();
+  s.files.push({ id: 'a', folder: O.VIDEO_FOLDER, name: 'rabcdef1.mp4' }, { id: 'b', folder: O.VIDEO_FOLDER, name: 'rabcdef1 (2).mp4' }, { id: 'c', folder: O.VIDEO_FOLDER, name: 'rabcdef12.mp4' });
+  await O.remove(s.apiRaw, 'rabcdef1');
+  assert.deepStrictEqual(s.files.map((f) => f.id), ['c']);
+});

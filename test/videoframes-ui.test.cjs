@@ -96,6 +96,7 @@ function findChromium() {
   const pick = async () => { await page.evaluate(() => { window.__saved = []; }); await page.locator('.rmk-videofile').setInputFiles([]); await page.locator('.rmk-videofile').setInputFiles(video); };
 
   await step('signed in: a video file gives 4 frames, and the video, pictures and plan are saved', async () => {
+    assert.match(await page.locator('.rmk-fileline').innerText(), /saved to your Syok storage \(up to 90 MB\)/);
     await pick();
     await waitStatus(/Saved under All tasks, with the video/);
     assert.strictEqual(await page.locator('.rmk-strip img').count(), 4);
@@ -118,6 +119,8 @@ function findChromium() {
     assert.strictEqual(await page.locator('.rmk-order-video').getAttribute('src'), 'https://w.example/m/vid1.webm');
     assert.strictEqual(await page.locator('.rmk-order-reopen').count(), 0);
     assert.match(await page.locator('.rmk-order-info').innerText(), /Your video file[\s\S]*web address/);
+    assert.match(await page.locator('.rmk-order-info').innerText(), /scenes planned from 4 reference frames/);
+    assert.ok(!/Final test|Reopen/i.test(await page.locator('.rmk-order-info').innerText()));
     await page.evaluate(() => { location.hash = '#/remake'; });
   });
 
