@@ -424,6 +424,34 @@
         '</div><p class="rmk-note rmk-tr-note" role="status">Loading the list\u2026</p><div class="rmk-tr-grid"></div>' +
         '<p class="rmk-note rmk-tr-legal" hidden>Data from YouTube. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms</a> \u00b7 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a></p></div>';
       home.appendChild(box);
+      /* picks.txt: one link per line. Only the video id is taken from a line, and the player address is built here. */
+      var picks = null;
+      var PICK = {
+        tiktok: [/^https:\/\/(?:www\.)?tiktok\.com\/(@[A-Za-z0-9._]{1,40})\/video\/(\d{5,25})(?:[\/?#]\S*)?$/, function (m) { return { url: 'https://www.tiktok.com/' + m[1] + '/video/' + m[2], embed: 'https://www.tiktok.com/player/v1/' + m[2] }; }],
+        instagram: [/^https:\/\/(?:www\.)?instagram\.com\/(?:[A-Za-z0-9._]{1,40}\/)?(reel|reels|p)\/([A-Za-z0-9_-]{5,40})(?:[\/?#]\S*)?$/, function (m) { var k = m[1] === 'p' ? 'p' : 'reel'; return { url: 'https://www.instagram.com/' + k + '/' + m[2] + '/', embed: 'https://www.instagram.com/' + k + '/' + m[2] + '/embed/' }; }]
+      };
+      function parsePicks(text) {
+        var out = { tiktok: [], instagram: [] }, seen = {};
+        String(text || '').split('\n').forEach(function (line) {
+          Object.keys(PICK).forEach(function (k) {
+            var m = PICK[k][0].exec(line.trim()); if (!m) return;
+            var x = PICK[k][1](m); if (seen[x.url] || out[k].length >= 8) return;
+            seen[x.url] = 1; out[k].push(x);
+          });
+        });
+        return out;
+      }
+      function paintPicks() {
+        var list = picks ? picks[plat] : [];
+        note.textContent = !picks ? 'Loading the list\u2026' : list.length ? 'Our picks, shown in ' + NAMES[plat] + '\u2019s own player.' : 'No ' + NAMES[plat] + ' picks yet.';
+        box.querySelector('.rmk-tr-legal').hidden = true;
+        grid.className = 'rmk-tr-grid rmk-tr-picks';
+        grid.innerHTML = list.map(function (x, i) {
+          return '<article class="rmk-tr-card"><iframe class="rmk-tr-embed rmk-tr-' + plat + '" src="' + esc(x.embed) + '" title="' + NAMES[plat] + ' pick ' + (i + 1) + '" loading="lazy" allow="fullscreen" ' +
+            'sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+            '<button type="button" class="rmk-btn rmk-sm rmk-tr-use" data-url="' + esc(x.url) + '" aria-label="Remake ' + NAMES[plat] + ' pick ' + (i + 1) + '">Remake this</button></article>';
+        }).join('');
+      }
       var data = null, plat = 'youtube', grid = box.querySelector('.rmk-tr-grid'), note = box.querySelector('.rmk-tr-note');
       var body = box.querySelector('.rmk-tr-body'), head = box.querySelector('.rmk-tr-h');
       function num(n) { n = Number(n); if (!(n >= 0) || !isFinite(n)) return ''; return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(Math.round(n)); }
@@ -434,10 +462,12 @@
         return a.filter(function (x) { return x && typeof x.url === 'string' && LINKS[k].test(x.url) && typeof x.thumb === 'string' && PICS.test(x.thumb); }).slice(0, 30);
       }
       function paint() {
+        if (plat !== 'youtube') { paintPicks(); return; }
+        grid.className = 'rmk-tr-grid';
         var list = items(plat), day = data && typeof data.updated === 'string' && /^\d{4}-\d{2}-\d{2}/.test(data.updated) ? data.updated.slice(0, 10) : '';
-        note.textContent = list.length ? (plat === 'youtube' ? 'Most viewed short videos of the past week. ' : '') + 'Updated weekly' + (day ? ', last on ' + day : '') + '.'
-          : plat === 'youtube' ? 'No YouTube list yet. It appears after the weekly update has run.' : 'No ' + NAMES[plat] + ' list yet. This one is not set up.';
-        box.querySelector('.rmk-tr-legal').hidden = !(plat === 'youtube' && list.length);
+        note.textContent = list.length ? 'Most viewed short videos of the past week. Updated weekly' + (day ? ', last on ' + day : '') + '.'
+          : 'No YouTube list yet. It appears after the weekly update has run.';
+        box.querySelector('.rmk-tr-legal').hidden = !list.length;
         grid.innerHTML = list.map(function (x) {
           var title = String(x.title || NAMES[plat] + ' video').slice(0, 140), views = num(x.views), likes = num(x.likes);
           return '<article class="rmk-tr-card"><a class="rmk-tr-pic" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" aria-label="Watch ' + esc(title) + ' on ' + NAMES[plat] + '">' +
@@ -449,14 +479,18 @@
       on(box, 'click', function (e) {
         if (e.target.closest('.rmk-tr-h')) { body.hidden = !body.hidden; head.setAttribute('aria-expanded', String(!body.hidden)); return; }
         var c = e.target.closest('[data-plat]');
-        if (c) { plat = c.getAttribute('data-plat'); qa('[data-plat]', box).forEach(function (b) { b.setAttribute('aria-pressed', String(b === c)); }); if (data) paint(); return; }
+        if (c) { plat = c.getAttribute('data-plat'); qa('[data-plat]', box).forEach(function (b) { b.setAttribute('aria-pressed', String(b === c)); }); if (plat !== 'youtube' || data) paint(); return; }
         var u = e.target.closest('.rmk-tr-use'); if (!u) return;
         var input = q('.rmk-link'); input.value = u.getAttribute('data-url'); input.dispatchEvent(new Event('input', { bubbles: true }));
         input.scrollIntoView({ block: 'center' }); input.focus({ preventScroll: true });
       });
       (deps.fetch || window.fetch.bind(window))(deps.trendingUrl, { credentials: 'omit' })
         .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
-        .then(function (j) { data = j || {}; paint(); }, function () { data = {}; paint(); });
+        .then(function (j) { data = j || {}; if (plat === 'youtube') paint(); }, function () { data = {}; if (plat === 'youtube') paint(); });
+      if (!deps.picksUrl) picks = parsePicks('');
+      else (deps.fetch || window.fetch.bind(window))(deps.picksUrl, { credentials: 'omit', cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error('none'); return r.text(); })
+        .then(function (t) { picks = parsePicks(t); if (plat !== 'youtube') paint(); }, function () { picks = parsePicks(''); if (plat !== 'youtube') paint(); });
     }
     var link = q('.rmk-link');
     var check = q('.rmk-check');
