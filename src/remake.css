@@ -674,3 +674,12 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app.rmk-ws .rmk-hm .rmk-tb-btn { font-size: 12px; padding-left: 5px; padding-right: 5px; gap: 4px; }
 .rmk-app.rmk-ws .rmk-hm .rmk-tb-plus { font-size: 22px; min-width: 30px; }
 .rmk-app.rmk-ws .rmk-hm .rmk-status:empty { margin: 0; }
+/* inside "Character, size and length": one compact line, then the face sheet fold */
+.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts .rmk-card-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts .rmk-ref-row { margin: 0; gap: 8px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts .rmk-ref-main { width: 32px; height: 32px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts .rmk-face-host { order: 3; flex: 1 1 100%; margin: 0; }
+.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts .rmk-face-host summary { font-size: 13px; }
+.rmk-app .rmk-ws-picks { display: flex; gap: 14px; }
+.rmk-app .rmk-ws-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--rmk-muted); }
+.rmk-app .rmk-ws-pick select { min-height: 30px; padding: 3px 6px; border: 1px solid var(--rmk-line); border-radius: 8px; background: var(--rmk-panel); color: var(--rmk-text); font: 400 13px var(--rmk-sans, inherit); }

@@ -1007,6 +1007,12 @@ function findChromium() {
     /* each control once: the toolbar covers the second copies under the link box */
     for (const sel of ['.rmk-fileline', '.rmk-ownlist', '.rmk-character', '.rmk-modes', '.rmk-keybooknote']) assert.ok(await page5.locator('[data-panel="remake"] ' + sel).isHidden(), sel + ' is not shown twice');
     assert.strictEqual(await page5.locator('.rmk-ws-opts > summary').innerText(), 'Character, size and length');
+    await page5.locator('.rmk-ws-opts > summary').click();
+    await page5.locator('.rmk-ws-aspect').selectOption('16:9'); await page5.locator('.rmk-ws-length').selectOption('15s');
+    assert.match(await page5.locator('.rmk-tb-sum').innerText(), /^15s \/ 16:9 /);
+    assert.ok(await page5.locator('[data-aspect="1:1"]').isHidden(), 'the aspect buttons are replaced by the dropdown');
+    await page5.locator('.rmk-ws-aspect').selectOption('9:16'); await page5.locator('.rmk-ws-length').selectOption('auto');
+    await page5.locator('.rmk-ws-opts > summary').click();
     await page5.locator('[data-tb="source"]').click();
     const items = await page5.locator('.rmk-tb-menu [role="menuitem"]').allInnerTexts();
     assert.deepStrictEqual(items.map((x) => x.replace(/ \(.*\)$/, '')), ['Paste a post link', 'Use my own video file', 'Pick from My inspiration', 'Use my own shot list']);

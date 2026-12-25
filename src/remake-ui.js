@@ -368,6 +368,20 @@
         var el = q(sel, home); if (el) el.hidden = true;
       });
       var note = q('.rmk-modeline', home); note.parentNode.appendChild(note); /* last, under the folds */
+      /* Aspect and Length as two small dropdowns; they press the (hidden) chips, so there is one place that sets the value */
+      var picks = document.createElement('div'); picks.className = 'rmk-ws-picks';
+      ['aspect', 'length'].forEach(function (kind) {
+        var chips = Array.prototype.slice.call(home.querySelectorAll('[data-' + kind + ']'));
+        if (!chips.length) return;
+        var wrap = document.createElement('label'); wrap.className = 'rmk-ws-pick';
+        var name = document.createElement('span'); name.textContent = kind === 'aspect' ? 'Aspect' : 'Length';
+        var sel = document.createElement('select'); sel.className = 'rmk-ws-' + kind;
+        chips.forEach(function (c) { var o = document.createElement('option'); o.value = c.getAttribute('data-' + kind); o.textContent = o.value; sel.appendChild(o); });
+        on(sel, 'change', function () { chips.forEach(function (c) { if (c.getAttribute('data-' + kind) === sel.value) c.click(); }); });
+        wrap.appendChild(name); wrap.appendChild(sel); picks.appendChild(wrap);
+        chips[0].parentNode.hidden = true;
+      });
+      var refRow = q('.rmk-ref-row', home); refRow.parentNode.insertBefore(picks, refRow.nextSibling);
       var label = q('.rmk-ref-row .rmk-label', home); if (label) label.textContent = 'Character picture';
       if (isApp) q('.rmk-modeline', home).textContent = 'Nothing paid runs until you confirm it, and the cost is shown first.' +
         (savesVideo() ? ' Videos you add are saved to your Syok storage (up to 90 MB).' : '');
@@ -420,7 +434,7 @@
         if (what === 'plus') q('.rmk-videofile').click();
         else if (what === 'source') srcMenu(menuEl.hidden);
         else if (what === 'character') showOption('.rmk-addref');
-        else showOption('[data-aspect][aria-pressed="true"]');
+        else showOption('.rmk-ws-aspect');
       });
       on(document, 'click', function (e) { if (!menuEl.hidden && !e.target.closest('.rmk-tb-src')) srcMenu(false); });
       on(document, 'keydown', function (e) { if (e.key === 'Escape' && !menuEl.hidden) { srcMenu(false); srcBtn.focus(); } });
@@ -787,6 +801,9 @@
     function syncChips() {
       qa('[data-aspect]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-aspect') === state.aspect)); });
       qa('[data-length]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-length') === state.length)); });
+      var sa = q('.rmk-ws-aspect'), sl = q('.rmk-ws-length');
+      if (sa) sa.value = state.aspect;
+      if (sl) sl.value = state.length;
       paintSummary();
     }
     function paintSummary() {
