@@ -59,9 +59,9 @@ function findChromium() {
   await page.goto(url);
   await page.waitForSelector('.rmk-app');
 
-  await step('sidebar has the 4 nav buttons', async () => {
+  await step('sidebar has the 5 nav buttons', async () => {
     const t = await page.locator('.rmk-side .rmk-nav-btn').allInnerTexts();
-    assert.deepStrictEqual(t, ['Remake', 'Templates', 'My assets', 'My inspiration']);
+    assert.deepStrictEqual(t, ['Remake', 'My shot list', 'Templates', 'My assets', 'My inspiration']);
     assert.strictEqual(await page.locator('.rmk-side .rmk-tasks li').count(), 5);
   });
 
@@ -559,7 +559,7 @@ function findChromium() {
 
   await step('mode line: app mode shows the accurate paid-step line, not the preview text', async () => {
     const t = await page3.locator('.rmk-modeline').innerText();
-    assert.ok(/^Free steps run on their own\. Paid steps \(Wan clip, character swap\) only run from the Final test card/.test(t), t);
+    assert.ok(/^Free steps run on their own\. Paid steps only run from the Final test card or from My shot list, after you confirm/.test(t), t);
     assert.ok(!/Nothing is generated or charged yet/.test(t));
   });
 

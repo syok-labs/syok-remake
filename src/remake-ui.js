@@ -48,7 +48,7 @@
 
   var STATUS_LABEL = { done: 'Done', checking: 'Checking', waiting: 'Waiting' };
   var REAL = { tasks: [], starters: [], assets: { Projects: [], Tasks: [], Characters: [], 'My voices': [], 'Upload history': [] }, inspiration: [], scenes: [] };
-  var NAV = [['remake', 'Remake'], ['starters', 'Templates'], ['assets', 'My assets'], ['inspiration', 'My inspiration']];
+  var NAV = [['remake', 'Remake'], ['shots', 'My shot list'], ['starters', 'Templates'], ['assets', 'My assets'], ['inspiration', 'My inspiration']];
   var TABS = ['Projects', 'Tasks', 'Characters', 'My voices', 'Upload history'];
   var MENU = ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help'];
   /* Saved and Mine are kept in this browser only (localStorage), shared with the Templates page */
@@ -131,7 +131,7 @@
        (Remake and Approve and release are still preview buttons that send nothing), and it shows the cost first. */
     var isApp = !!(deps.api || deps.apiRaw);
     var PREVIEW_LINE = 'Preview: this is the layout with sample data. Nothing is generated or charged yet.';
-    var APP_LINE = 'Free steps run on their own. Paid steps (Wan clip, character swap) only run from the Final test card, after you tick the consent box and press its button, and it always shows the cost first.';
+    var APP_LINE = 'Free steps run on their own. Paid steps only run from the Final test card or from My shot list, after you confirm, and the cost is always shown first.';
     var BOLT = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>';
     var BARLINKS = [['Features', 'features'], ['How it works', 'how'], ['Open source', 'open-source'], ['FAQ', 'faq'], ['Your own keys', 'keys']];
     var SITE = 'https://syok-ai.com/syok-remake';
@@ -201,6 +201,7 @@
                 '<div class="rmk-herobar"><label class="rmk-sr" for="' + uid + '-link">Post link</label>' +
                 '<input class="rmk-input rmk-link" id="' + uid + '-link" type="url" inputmode="url" autocomplete="off" placeholder="Paste a post link">' +
                 '<button type="button" class="rmk-btn rmk-primary rmk-check" disabled>Check the link</button></div>' +
+                '<p class="rmk-ownlist">No link? <button type="button" class="rmk-ownlist-btn">Use my own shot list</button></p>' +
               '</div>' +
             '</div>' +
             '<p class="rmk-note rmk-modeline">' + (isApp ? APP_LINE : PREVIEW_LINE) + '</p>' +
@@ -256,6 +257,9 @@
               '<video class="rmk-final-video" controls playsinline hidden></video>' +
             '</details>' +
           '</section>' +
+          /* own shot list */
+          '<section class="rmk-panel" data-panel="shots" aria-labelledby="' + uid + '-h-shots" hidden>' +
+            '<h1 class="rmk-h1" id="' + uid + '-h-shots">My shot list</h1><div class="rmk-sl-host"></div></section>' +
           /* 2 starters */
           '<section class="rmk-panel" data-panel="starters" aria-labelledby="' + uid + '-h-starters" hidden>' +
             '<h1 class="rmk-h1" id="' + uid + '-h-starters">Templates</h1>' + (cardsHtml ? '<div class="rmk-grid">' + cardsHtml + '</div>' : '') + exHtml + '</section>' +
@@ -504,6 +508,7 @@
         if (r.name === 'task' && a.getAttribute('data-task') === String(r.id)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
       if (r.name === 'task') renderTask(r.id);
+      if (r.name === 'shots') openShots();
       app.classList.remove('rmk-open');
       burger.setAttribute('aria-expanded', 'false');
       q('.rmk-main').scrollTop = 0;
@@ -674,6 +679,12 @@
         onUseReference: function (ref) { setReference(ref); }
       });
     }
+    /* ---------- my own shot list: its own screen (src/shotlist-ui.js) ---------- */
+    var shotUI = null, ShotUI = deps.shotListUI || (typeof window !== 'undefined' && window.SyokRemakeShotListUI) || null;
+    /* started on the first visit, so the link mode makes no extra calls */
+    function openShots() { if (!shotUI && ShotUI) shotUI = ShotUI.mount(q('.rmk-sl-host'), { api: real ? deps.api : null, apiRaw: real ? deps.apiRaw : null, fetch: deps.fetch }); }
+    if (!ShotUI) { q('.rmk-ownlist').hidden = true; q('[data-route="shots"]').hidden = true; }
+    on(q('.rmk-ownlist-btn'), 'click', function () { go('shots'); });
     var reader = deps.reader || (typeof window !== 'undefined' && window.SyokRemakeLinkReader) || null;
     var keyForm = q('.rmk-keyform');
     var keyInput = q('.rmk-keyinput');
@@ -1019,6 +1030,7 @@
       getReference: function () { return reference; },
       destroy: function () {
         if (faceUI) faceUI.destroy();
+        if (shotUI) shotUI.destroy();
         if (modal) modal.close();
         cleanups.forEach(function (fn) { fn(); });
         cleanups = [];

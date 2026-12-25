@@ -45,11 +45,28 @@ address; it does not fetch GNM from any other site or Syok tool.
 `src/facesheet.js` sheet logic, layout and file names; `src/face-ui.js` the panel; `tools/` the one-off conversion tools (not run
 by anything).
 
+## My shot list (no link needed)
+
+Menu, *My shot list* (or *Use my own shot list* under the link box). Rules and calls: `src/shotlist.js`. Screen: `src/shotlist-ui.js`.
+
+1. **Your shots.** Paste one shot per line (`SH07: The camera moves in (5s)`), a table copied from Excel, Google Sheets or a
+   Markdown document, or open a `.csv`, `.tsv`, `.txt` or `.md` file. Up to 60 shots. Only a description column is required.
+2. **Your pictures.** Choose them all at once. They are placed by file name: `SH07_FF` is the first picture of shot 7, `SH07_LF`
+   its last picture (optional). The newest version (`_v02`) wins. Files that could belong to two scenes are never guessed.
+3. **Make the clips.** The price is shown first and nothing starts before the tick and the button. Clips are made one at a time and
+   the run stops at the first problem. The list is saved before each paid call and again with the job code, so a clip that was on
+   its way when the page closed is picked up later without a second charge.
+
+The engine is LTX-2 on the user's own Modal GPU (3 or 5 s clips, about $0.29 each, measured on 5 s clips at 720p). To change it, edit the
+`ENGINES` table in `src/shotlist.js`. Lists, pictures and clips are kept in the user's Syok storage, in the folders *Syok Remake shot
+lists*, *Syok Remake shot pictures* and *Syok Remake clips*. Clips are made one by one; this screen does not join them into one film.
+Signed out, the screen works as a planner and sends nothing.
+
 ## Tests
 
     node --test test/*.test.cjs test/*.test.mjs
 
-This runs every test, including the two browser tests (`test/ui.test.cjs`, `test/face-ui.test.cjs`; they need Chromium and
+This runs every test, including the three browser tests (`test/ui.test.cjs`, `test/face-ui.test.cjs`, `test/shotlist-ui.test.cjs`; they need Chromium and
 `playwright-core`, see `.github/workflows/tests.yml`). The face-sheet tests only use the local files; none uses the network.
 
 Licence: MIT.
