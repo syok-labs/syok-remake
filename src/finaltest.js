@@ -122,6 +122,15 @@
     });
   }
 
+  /* Free check, run BEFORE anything paid: is the owner's MiniMax H3 app connected and answering? It runs nothing on a GPU.
+     Anything but a clear "ok" counts as not ready, so a paid Wan clip is never made when the swap cannot follow it. */
+  function checkSwapReady(api) {
+    return Promise.resolve().then(function () { return api('/v1/effects/modal/h3/health'); }).then(function (j) {
+      if (j && j.ok === true && j.weights !== 'ready') return { ok: false, message: j.weights === 'downloading' ? 'Your swap app is still downloading its model files. Wait until Syok Swap says the model is ready.' : 'The one-time setup is not finished: the model files are not on your Modal account yet. Open Syok Swap and start the download.' };
+      return j && j.ok === true ? { ok: true } : { ok: false, message: String((j && (j.message || j.error)) || 'Your MiniMax H3 app did not answer the free check.').slice(0, 200) };
+    }, function (e) { return { ok: false, message: String((e && e.message) || e).slice(0, 200) }; });
+  }
+
   /* ---------- (4) the state machine ---------- */
   function runFinalTest(deps, files, opts) {
     opts = opts || {};
@@ -171,13 +180,16 @@
         return out;
       });
     }
-    return wanStep().then(function (go) { return go ? swapStep() : out; }, function (e) {
-      return stop('wan', String((e && e.message) || e).slice(0, 200));
+    return checkSwapReady(deps.api).then(function (c) {
+      if (!c.ok) return stop('connect', c.message + ' Nothing was charged.');
+      return wanStep().then(function (go) { return go ? swapStep() : out; }, function (e) {
+        return stop('wan', String((e && e.message) || e).slice(0, 200));
+      });
     });
   }
 
   return {
-    buildSwapForm: buildSwapForm, makeSwapApi: makeSwapApi, describeCost: describeCost, runFinalTest: runFinalTest,
+    buildSwapForm: buildSwapForm, makeSwapApi: makeSwapApi, describeCost: describeCost, runFinalTest: runFinalTest, checkSwapReady: checkSwapReady,
     grabFrames: grabFrames, readDataUrl: readDataUrl, SWAP_LENGTH: SWAP_LENGTH, STOP_LIMIT_USD: STOP_LIMIT_USD, PRICES: PRICES
   };
 });

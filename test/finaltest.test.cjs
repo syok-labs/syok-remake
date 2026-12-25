@@ -15,6 +15,7 @@ function rig(over) {
   const api = async (p, o) => {
     calls.push([p, o && o.method]);
     if (over.api) { const r = await over.api(p, o, calls); if (r !== undefined) return r; }
+    if (p === '/v1/effects/modal/h3/health') return { ok: true, weights: 'ready' };
     if (p === '/v1/qwen/video') return { taskId: 'task-1' };
     if (p.indexOf('/v1/qwen/video/') === 0) return { state: 'done', videoUrl: 'https://x/wan.mp4' };
     if (p.indexOf('/status/') > 0) return calls.filter((c) => c[0] === p).length < 2 ? { check: { state: 'working' } } : { check: { state: 'ready' }, swap: { state: 'done' } };
@@ -72,7 +73,8 @@ test('happy path with Wan: Wan first, then the swap, upload is multipart through
   assert.strictEqual(out.wan.videoUrl, 'https://x/wan.mp4');
   assert.ok(out.swap.ok);
   assert.deepStrictEqual(stages, ['wan:start', 'wan:done', 'swap:start', 'saved:done']);
-  assert.strictEqual(r.calls[0][0], '/v1/qwen/video');
+  assert.strictEqual(r.calls[0][0], '/v1/effects/modal/h3/health'); // free check first
+  assert.strictEqual(r.calls[1][0], '/v1/qwen/video');
   assert.ok(r.calls.findIndex((c) => /generate\//.test(c[0])) > r.calls.findIndex((c) => /status\//.test(c[0])));
   assert.strictEqual(r.raws.length, 1);
   const [p, o] = r.raws[0];
@@ -122,7 +124,7 @@ test('territory 451 on the upload stops with the plain message and nothing else 
   assert.strictEqual(out.ok, false);
   assert.match(out.error, /not available where you are/);
   assert.strictEqual(r.raws.length, 1);
-  assert.strictEqual(r.calls.length, 0);
+  assert.deepStrictEqual(r.calls.map((c) => c[0]), ['/v1/effects/modal/h3/health']);
 });
 
 test('territory thrown by the status poll stops before the paid generate step', async () => {
@@ -145,4 +147,35 @@ test('missing files are refused before any call', async () => {
   const r = rig();
   await assert.rejects(FT.runFinalTest(r.deps, { clip }, { confirmed: true }), /Choose your source clip/);
   assert.strictEqual(r.calls.length + r.raws.length, 0);
+});
+
+test('swap app not connected: nothing paid starts, not even the ticked Wan clip', async () => {
+  const r = rig({ api: async (p) => { if (/h3\/health$/.test(p)) { const e = new Error('Connect your MiniMax H3 Modal app first.'); e.status = 400; throw e; } } });
+  const out = await FT.runFinalTest(r.deps, files, { confirmed: true, includeWan: true, sleep: noSleep });
+  assert.strictEqual(out.ok, false);
+  assert.strictEqual(out.failedStage, 'connect');
+  assert.ok(/Connect your MiniMax H3 Modal app first\. Nothing was charged\./.test(out.error), out.error);
+  assert.deepStrictEqual(r.calls.map((c) => c[0]), ['/v1/effects/modal/h3/health']);
+  assert.strictEqual(r.raws.length, 0);
+});
+
+test('an unclear health answer counts as not connected', async () => {
+  for (const answer of [{}, { error: 'x' }, null, { ok: 'yes' }]) {
+    const r = rig({ api: async (p) => (/h3\/health$/.test(p) ? answer : undefined) });
+    const out = await FT.runFinalTest(r.deps, files, { confirmed: true, includeWan: true, sleep: noSleep });
+    assert.strictEqual(out.failedStage, 'connect');
+    assert.strictEqual(r.calls.length, 1);
+    assert.strictEqual(r.raws.length, 0);
+  }
+});
+
+test('model files missing, downloading or unreported: nothing paid starts', async () => {
+  for (const [answer, re] of [[{ ok: true, weights: 'missing' }, /setup is not finished/], [{ ok: true, weights: 'downloading' }, /still downloading/], [{ ok: true }, /setup is not finished/]]) {
+    const r = rig({ api: async (p) => (/h3\/health$/.test(p) ? answer : undefined) });
+    const out = await FT.runFinalTest(r.deps, files, { confirmed: true, includeWan: true, sleep: noSleep });
+    assert.strictEqual(out.failedStage, 'connect');
+    assert.match(out.error, re);
+    assert.strictEqual(r.calls.length, 1);
+    assert.strictEqual(r.raws.length, 0);
+  }
 });
