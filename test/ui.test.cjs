@@ -812,6 +812,9 @@ function findChromium() {
     assert.match(await page5.locator('.rmk-wsgrid').innerText(), /No styles used yet/);
     await page5.locator('.rmk-wstab', { hasText: 'Community' }).click();
     // search: by style ID, with a visible count, and "/" focuses the box
+    /* the base button rule must not override the Use button's own white-on-dark style */
+    const useStyle = await page5.evaluate(() => { const c = getComputedStyle(document.querySelector('.rmk-wsuse')); return [c.color, c.fontSize, c.fontWeight]; });
+    assert.deepStrictEqual(useStyle, ['rgb(255, 255, 255)', '12px', '700']);
     const anId = await page5.locator('.rmk-wscard .rmk-wsuse').nth(1).getAttribute('data-exuse');
     await page5.locator('.rmk-wssearch').fill(anId);
     assert.ok(await page5.locator('.rmk-wscard').count() >= 1, 'search by ID finds the style');
