@@ -55,7 +55,8 @@
   function icon(d) { return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>'; }
   var NAV_ICONS = { remake: icon('<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>'), shots: icon('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
     starters: icon('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
-    assets: icon('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'), inspiration: icon('<path d="M6 4h12v16l-6-4-6 4z"/>') };
+    assets: icon('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'), inspiration: icon('<path d="M6 4h12v16l-6-4-6 4z"/>'),
+    style: icon('<path d="M6 4h12v16l-6-4-6 4z"/>') };
   var PANEL_ICON = icon('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>');
   var TABS = ['Projects', 'Tasks', 'Characters', 'My voices', 'Upload history'];
   var MENU = ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help'];
@@ -97,7 +98,8 @@
     }
 
     /* ---------- markup ---------- */
-    var navHtml = NAV.map(function (n) {
+    var navList = deps.layout === 'workspace' && typeof window !== 'undefined' && window.SyokExplainerRenderUI && window.SyokExplainerRender ? NAV.concat([['style', 'My style']]) : NAV;
+    var navHtml = navList.map(function (n) {
       return '<button type="button" class="rmk-nav-btn" data-route="' + n[0] + '" title="' + n[1] + '">' + NAV_ICONS[n[0]] + '<span class="rmk-nav-label">' + n[1] + '</span></button>';
     }).join('');
     var taskHtml = data.tasks.map(function (t) {
@@ -230,7 +232,7 @@
                 '<input class="rmk-input rmk-link" id="' + uid + '-link" type="url" inputmode="url" autocomplete="off" placeholder="Paste a post link">' +
                 '<button type="button" class="rmk-btn rmk-primary rmk-check" disabled>Check the link</button></div>' +
                 '<p class="rmk-fileline">Have the video? <button type="button" class="rmk-file-btn">Use a video file (free)</button>' +
-                '<input class="rmk-videofile" type="file" accept="video/*" hidden aria-label="Choose a video file"></p>' +
+                '<input class="rmk-videofile" type="file" accept="video/*,image/*" hidden aria-label="Choose a video file or picture"></p>' +
                 '<p class="rmk-ownlist">No link? <button type="button" class="rmk-ownlist-btn">Use my own shot list</button></p>' +
               '</div>' +
             '</div>' +
@@ -345,21 +347,116 @@
         /* the token form must be seen when a link asks for it, so it does not stay inside the closed fold */
         var wsKey = q('.rmk-keyform'); if (wsKey) wsOpts.parentNode.insertBefore(wsKey, wsOpts.nextSibling);
       }
-      /* Home keeps to starting a remake: the film styles live on the Templates screen, Home only links there */
-      if (wsHome && EXS.length) {
-        var wsLink = document.createElement('p'); wsLink.className = 'rmk-wsall';
-        wsLink.innerHTML = '<a href="#/starters">Browse ' + EXS.length + ' templates</a>';
-        var wsAfter = q('.rmk-refs') || q('.rmk-status');
-        (wsAfter ? wsAfter.parentNode : wsHome).insertBefore(wsLink, wsAfter ? wsAfter.nextSibling : null);
-        /* Render panel: free MP4 from a film style on GitHub Actions (own token, kept in memory only) */
+      /* My style: the Render panel (free MP4 from a film style on the user's own GitHub Actions; token kept in memory only) */
+      if (navList.length > NAV.length) {
+        var stPanel = document.createElement('section'); stPanel.className = 'rmk-panel'; stPanel.setAttribute('data-panel', 'style'); stPanel.hidden = true;
+        stPanel.setAttribute('aria-labelledby', uid + '-h-style');
+        stPanel.innerHTML = '<h1 class="rmk-h1" id="' + uid + '-h-style">My Style</h1>';
+        q('.rmk-main').appendChild(stPanel);
         try {
-          var rnUi = window.SyokExplainerRenderUI, rnQs = new URLSearchParams(location.search).get('style');
-          if (rnUi && window.SyokExplainerRender) {
-            var rnHost = document.createElement('div'); wsLink.parentNode.insertBefore(rnHost, wsLink.nextSibling);
-            rnUi.mount(rnHost, { styles: EXS, deps: deps, preselect: rnQs });
-          }
+          var rnHost = document.createElement('div'); stPanel.appendChild(rnHost);
+          window.SyokExplainerRenderUI.mount(rnHost, { styles: EXS, deps: deps, preselect: new URLSearchParams(location.search).get('style') });
         } catch (e) { /* the panel is optional: the page works without it */ }
       }
+      if (wsHome && wsBox) homeLayout(wsHome, wsOpts);
+    }
+
+    /* Home on the workspace page: the toolbar inside the link box and the "trending" column beside it */
+    function homeLayout(home, opts) {
+      var bar = q('.rmk-herobar', home); if (!bar) return;
+      var tb = document.createElement('div'); tb.className = 'rmk-tb';
+      tb.innerHTML = '<button type="button" class="rmk-tb-btn rmk-tb-plus" data-tb="plus" aria-label="Add your own video or picture" title="Add your own video or picture">+</button>' +
+        '<span class="rmk-tb-src"><button type="button" class="rmk-tb-btn" data-tb="source" aria-haspopup="menu" aria-expanded="false">' + icon('<path d="M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M8 12h8"/>') + 'Reference sources <b aria-hidden="true">*</b></button>' +
+        '<span class="rmk-tb-menu" role="menu" aria-label="Reference sources" hidden>' +
+          '<button type="button" role="menuitem" data-src="link">Paste a post link</button>' +
+          '<button type="button" role="menuitem" data-src="file">Use my own video file</button>' +
+          '<button type="button" role="menuitem" data-src="inspiration">Pick from My inspiration</button></span></span>' +
+        '<button type="button" class="rmk-tb-btn" data-tb="character">' + icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>') + 'Character</button>' +
+        '<button type="button" class="rmk-tb-btn" data-tb="auto">' + icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4"/>') + '<span class="rmk-tb-sum"></span></button>';
+      bar.appendChild(tb);
+      var menuEl = tb.querySelector('.rmk-tb-menu'), srcBtn = tb.querySelector('[data-tb="source"]');
+      function srcMenu(open) { menuEl.hidden = !open; srcBtn.setAttribute('aria-expanded', String(open)); }
+      function showOption(sel) {
+        if (!opts) return;
+        opts.open = true;
+        var el = q(sel, opts); if (!el) return;
+        if (el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+        el.focus({ preventScroll: true });
+      }
+      on(tb, 'click', function (e) {
+        var src = e.target.closest('[data-src]');
+        if (src) {
+          srcMenu(false);
+          var k = src.getAttribute('data-src');
+          if (k === 'link') q('.rmk-link').focus(); else if (k === 'file') q('.rmk-videofile').click(); else go('inspiration');
+          return;
+        }
+        var btn = e.target.closest('[data-tb]'); if (!btn) return;
+        var what = btn.getAttribute('data-tb');
+        if (what !== 'source') srcMenu(false);
+        if (what === 'plus') q('.rmk-videofile').click();
+        else if (what === 'source') srcMenu(menuEl.hidden);
+        else if (what === 'character') showOption('.rmk-addref');
+        else showOption('[data-aspect][aria-pressed="true"]');
+      });
+      on(document, 'click', function (e) { if (!menuEl.hidden && !e.target.closest('.rmk-tb-src')) srcMenu(false); });
+      on(document, 'keydown', function (e) { if (e.key === 'Escape' && !menuEl.hidden) { srcMenu(false); srcBtn.focus(); } });
+
+      var col = document.createElement('div'); col.className = 'rmk-hm-main';
+      while (home.firstChild) col.appendChild(home.firstChild);
+      home.appendChild(col);
+      home.classList.add('rmk-hm');
+      trendColumn(home);
+    }
+
+    /* "What's trending now": a list a weekly job writes (deps.trendingUrl). Only shown when the host gives the address.
+       Every link and picture address is checked against the platforms' own hosts before it is used. */
+    function trendColumn(home) {
+      if (!deps.trendingUrl) return;
+      var NAMES = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
+      var LINKS = { youtube: /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//, tiktok: /^https:\/\/(www\.)?tiktok\.com\//, instagram: /^https:\/\/(www\.)?instagram\.com\// };
+      var PICS = /^https:\/\/([a-z0-9-]+\.)*(ytimg\.com|tiktokcdn\.com|tiktokcdn-us\.com|cdninstagram\.com|fbcdn\.net|raw\.githubusercontent\.com)\//;
+      var AVATARS = /^https:\/\/yt3\.(ggpht|googleusercontent)\.com\//;
+      var box = document.createElement('aside'); box.className = 'rmk-trend'; box.setAttribute('aria-label', 'What is trending now');
+      box.innerHTML = '<button type="button" class="rmk-tr-h" aria-expanded="true">Whats Trending Now <span aria-hidden="true">\u25BE</span></button>' +
+        '<div class="rmk-tr-body"><div class="rmk-tr-chips" role="group" aria-label="Platform">' +
+        Object.keys(NAMES).map(function (k, i) { return '<button type="button" class="rmk-tr-chip" data-plat="' + k + '" aria-pressed="' + (i === 0) + '">' + NAMES[k] + '</button>'; }).join('') +
+        '</div><p class="rmk-note rmk-tr-note" role="status">Loading the list\u2026</p><div class="rmk-tr-grid"></div>' +
+        '<p class="rmk-note rmk-tr-legal" hidden>Data from YouTube. <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms</a> \u00b7 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a></p></div>';
+      home.appendChild(box);
+      var data = null, plat = 'youtube', grid = box.querySelector('.rmk-tr-grid'), note = box.querySelector('.rmk-tr-note');
+      var body = box.querySelector('.rmk-tr-body'), head = box.querySelector('.rmk-tr-h');
+      function num(n) { n = Number(n); if (!(n >= 0) || !isFinite(n)) return ''; return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(Math.round(n)); }
+      function items(k) {
+        /* a list older than 30 days is not shown (YouTube's storage limit), for example when the weekly job stopped */
+        var at = data ? Date.parse(data.updated) : NaN;
+        var a = data && Array.isArray(data[k]) && Date.now() - at < 30 * 864e5 ? data[k] : [];
+        return a.filter(function (x) { return x && typeof x.url === 'string' && LINKS[k].test(x.url) && typeof x.thumb === 'string' && PICS.test(x.thumb); }).slice(0, 30);
+      }
+      function paint() {
+        var list = items(plat), day = data && typeof data.updated === 'string' && /^\d{4}-\d{2}-\d{2}/.test(data.updated) ? data.updated.slice(0, 10) : '';
+        note.textContent = list.length ? (plat === 'youtube' ? 'Most viewed short videos of the past week. ' : '') + 'Updated weekly' + (day ? ', last on ' + day : '') + '.'
+          : plat === 'youtube' ? 'No YouTube list yet. It appears after the weekly update has run.' : 'No ' + NAMES[plat] + ' list yet. This one is not set up.';
+        box.querySelector('.rmk-tr-legal').hidden = !(plat === 'youtube' && list.length);
+        grid.innerHTML = list.map(function (x) {
+          var title = String(x.title || NAMES[plat] + ' video').slice(0, 140), views = num(x.views), likes = num(x.likes);
+          return '<article class="rmk-tr-card"><a class="rmk-tr-pic" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" aria-label="Watch ' + esc(title) + ' on ' + NAMES[plat] + '">' +
+            '<img loading="lazy" referrerpolicy="no-referrer" alt="" src="' + esc(x.thumb) + '">' + (views ? '<span class="rmk-tr-views">\u25B7 ' + views + '</span>' : '') + '</a>' +
+            '<h3>' + esc(title) + '</h3><p class="rmk-tr-by">' + (typeof x.avatar === 'string' && AVATARS.test(x.avatar) ? '<img loading="lazy" referrerpolicy="no-referrer" alt="" src="' + esc(x.avatar) + '">' : '') + '<span>' + esc(String(x.author || '').slice(0, 60)) + '</span>' + (likes ? '<span>\u2661 ' + likes + '</span>' : '') + '</p>' +
+            '<button type="button" class="rmk-btn rmk-sm rmk-tr-use" data-url="' + esc(x.url) + '" aria-label="Remake ' + esc(title) + '">Remake this</button></article>';
+        }).join('');
+      }
+      on(box, 'click', function (e) {
+        if (e.target.closest('.rmk-tr-h')) { body.hidden = !body.hidden; head.setAttribute('aria-expanded', String(!body.hidden)); return; }
+        var c = e.target.closest('[data-plat]');
+        if (c) { plat = c.getAttribute('data-plat'); qa('[data-plat]', box).forEach(function (b) { b.setAttribute('aria-pressed', String(b === c)); }); if (data) paint(); return; }
+        var u = e.target.closest('.rmk-tr-use'); if (!u) return;
+        var input = q('.rmk-link'); input.value = u.getAttribute('data-url'); input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.scrollIntoView({ block: 'center' }); input.focus({ preventScroll: true });
+      });
+      (deps.fetch || window.fetch.bind(window))(deps.trendingUrl, { credentials: 'omit' })
+        .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
+        .then(function (j) { data = j || {}; paint(); }, function () { data = {}; paint(); });
     }
     var link = q('.rmk-link');
     var check = q('.rmk-check');
@@ -374,7 +471,7 @@
       var parts = h.split('/');
       var name = parts[0] || 'remake';
       if (name === 'task') return { name: 'task', id: /^r[a-z0-9]{6,20}$/.test(parts[1] || '') ? parts[1] : (parseInt(parts[1], 10) || 1) };
-      if (NAV.some(function (n) { return n[0] === name; })) return { name: name };
+      if (navList.some(function (n) { return n[0] === name; })) return { name: name };
       return { name: 'remake' };
     }
     /* ---------- real remakes (signed in): list, pictures and the order page all come from the saved orders ---------- */
@@ -547,6 +644,7 @@
       d.addEventListener('change', function (e) {
         if (!e.target.classList.contains('rmk-langsel')) return;
         try { window.localStorage.setItem(LS_LANG, e.target.value); } catch (err) { /* ignore */ }
+        paintSummary();
         q('.rmk-sheet-note', d).textContent = 'Saved: ' + e.target.value + '. Used when the AI writes a script in the Render panel. The page itself is in English only so far.';
       });
       q('.rmk-sheet-x', d).focus();
@@ -619,6 +717,10 @@
     function syncChips() {
       qa('[data-aspect]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-aspect') === state.aspect)); });
       qa('[data-length]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-length') === state.length)); });
+      paintSummary();
+    }
+    function paintSummary() {
+      var el = q('.rmk-tb-sum'); if (el) el.textContent = (state.length === 'auto' ? 'Auto count' : state.length) + ' / ' + state.aspect + ' / ' + scriptLang();
     }
     syncChips();
     on(link, 'input', function () { check.disabled = link.value.trim() === ''; });
@@ -629,7 +731,7 @@
         qa('[data-mode]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
       });
     });
-    on(q('.rmk-character'), 'click', function () { statusEl.textContent = 'Character picker: not available in preview.'; });
+    on(q('.rmk-character'), 'click', function () { refFile.click(); statusEl.textContent = 'Pick a picture of your character, or make a face sheet here.'; });
 
     /* ---------- character reference: ONE entry point (setReference) used by an uploaded picture and by the face sheet ---------- */
     var reference = null; // {source, primary:{id,name,src}, extras:[...]}; the swap step takes reference.primary.src as its character image
@@ -646,9 +748,7 @@
     }
     var refFile = q('.rmk-refile');
     on(q('.rmk-addref'), 'click', function () { refFile.click(); });
-    on(refFile, 'change', function () {
-      var f = refFile.files && refFile.files[0];
-      if (!f) return;
+    function takePicture(f) {
       if (!/^image\//.test(f.type)) { statusEl.textContent = 'That file is not a picture.'; return; }
       var fr = new FileReader();
       fr.onload = function () {
@@ -657,6 +757,11 @@
       };
       fr.onerror = function () { statusEl.textContent = 'That picture could not be read.'; };
       fr.readAsDataURL(f);
+    }
+    on(refFile, 'change', function () {
+      var f = refFile.files && refFile.files[0];
+      if (!f) return;
+      takePicture(f);
       refFile.value = '';
     });
     var faceUI = null, FaceUI = deps.faceUI || (typeof window !== 'undefined' && window.SyokFaceUI) || null;
@@ -825,6 +930,7 @@
     on(videoInput, 'change', function () {
       var f = videoInput.files && videoInput.files[0];
       if (!f) return;
+      if (/^image\//.test(f.type)) { takePicture(f); videoInput.value = ''; return; }
       var fromLink = link.value.trim();
       var my = ++checkSeq; // anything still running for the link is now out of date
       check.disabled = fromLink === '';
@@ -1036,6 +1142,7 @@
         var u = e.target.closest('[data-exuse]'); if (!u) return;
         var id = u.getAttribute('data-exuse');
         exStyle = EXS.filter(function (x) { return x.id === id; })[0] || null;
+        var rnSel = q('.rmk-rn-style'); if (rnSel && exStyle) rnSel.value = exStyle.id;
         go('remake'); paintChip();
       });
       on(exQ, 'input', exPaint);
