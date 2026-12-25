@@ -155,7 +155,7 @@
       });
     }
     function swapStep() {
-      stage({ stage: 'swap', state: 'start', text: 'Sending your clip and picture to your MiniMax H3 app, then swapping the character…' });
+      stage({ stage: 'swap', state: 'start', text: 'Sending your clip and picture to your MiniMax H3 app, then swapping the character… The first run can take 20 minutes or more. Keep this page open.' });
       var jobs = swapMod.planSwaps([{ sceneId: 'final', videoUrl: 'file' }], 'file', { length: Number(SWAP_LENGTH), resolution: '480p' });
       jobs[0].form = buildSwapForm(clip, photo, { length: SWAP_LENGTH, resolution: '480p' });
       var api = makeSwapApi(deps);

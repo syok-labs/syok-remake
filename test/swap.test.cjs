@@ -84,3 +84,40 @@ test('a job that never finishes times out instead of hanging', async () => {
   assert.strictEqual(r[0].ok, false);
   assert.match(r[0].error, /too long/);
 });
+
+const jobApi = (statuses, calls) => async (path) => {
+  calls.push(path);
+  if (path.includes('/status/')) { const s = statuses.shift(); if (s instanceof Error) throw s; return s; }
+  if (path.includes('/generate/')) return { ok: true };
+  if (path.includes('/save/')) return { file: { url: 'u' } };
+  return { job: 'dddddddddddddddd' };
+};
+
+test('brief failed status reads do not end a running job, and the paid step is asked once', async () => {
+  const calls = [];
+  const st = [new Error('network'), { error: 'Modal took too long to answer.' }, { check: { state: 'ready' } }, new Error('network'), { swap: { state: 'done' } }];
+  const r = await runSwaps(planSwaps([clips[0]], 'c'), jobApi(st, calls), { confirmed: true, sleep: noSleep });
+  assert.strictEqual(r[0].ok, true);
+  assert.strictEqual(calls.filter((p) => p.includes('/generate/')).length, 1);
+});
+
+test('six failed status reads in a row give up, warn that the job may still run, and never start the paid step', async () => {
+  const calls = [];
+  const r = await runSwaps(planSwaps([clips[0]], 'c'), jobApi(Array.from({ length: 6 }, () => new Error('network')), calls), { confirmed: true, sleep: noSleep });
+  assert.strictEqual(r[0].ok, false);
+  assert.match(r[0].error, /may still be running/);
+  assert.strictEqual(calls.filter((p) => p.includes('/generate/')).length, 0);
+});
+
+test('a slow first check of 17 minutes is still waited for', async () => {
+  const calls = [];
+  const st = Array.from({ length: 204 }, () => ({ check: { state: 'running' } })).concat([{ check: { state: 'ready' } }, { swap: { state: 'done' } }]);
+  const r = await runSwaps(planSwaps([clips[0]], 'c'), jobApi(st, calls), { confirmed: true, sleep: noSleep });
+  assert.strictEqual(r[0].ok, true);
+});
+
+test('the engine\'s own failure message is shown', async () => {
+  const calls = [];
+  const r = await runSwaps(planSwaps([clips[0]], 'c'), jobApi([{ check: { state: 'error', message: 'No person was found.' } }], calls), { confirmed: true, sleep: noSleep });
+  assert.strictEqual(r[0].error, 'No person was found.');
+});

@@ -47,22 +47,35 @@
     opts = opts || {};
     if (opts.confirmed !== true) return Promise.reject(new Error('Character swaps use your own Modal credits and need your confirmation first. Nothing was started.'));
     var wait = typeof opts.sleep === 'function' ? opts.sleep : sleep;
-    var maxPolls = opts.maxPolls || 120;
+    // One hour per stage at 5 s a poll: the engine's own estimate for a cold first mask check is 17 minutes.
+    var maxPolls = opts.maxPolls || 720;
+    var MAX_MISSES = 6; // status reads in a row that may fail before giving up; the job keeps running on Modal
     var results = [];
     var blocked = false;
 
     function fail(job, msg) { return { sceneId: job.sceneId, ok: false, error: msg }; }
     function poll(job, id, want) {
-      var n = 0;
+      var n = 0, misses = 0;
+      var STILL = ' The job may still be running on your Modal app, so check Modal before you start again.';
+      function again() {
+        if (++n >= maxPolls) return fail(job, 'The swap took too long.' + STILL);
+        return wait(opts.pollMs || 5000).then(step);
+      }
+      // A status read that fails says nothing about the job itself, so read again (reading is free of new work).
+      function miss(msg) {
+        if (++misses >= MAX_MISSES) return fail(job, msg + STILL);
+        return again();
+      }
       function step() {
-        return Promise.resolve(api(BASE + 'status/' + id, { method: 'GET' })).then(function (s) {
+        return Promise.resolve().then(function () { return api(BASE + 'status/' + id, { method: 'GET' }); }).then(function (s) {
           if (isTerritory(s)) { blocked = true; return fail(job, TERRITORY_TEXT); }
           var part = s && s[want.key];
           if (part && part.state === want.state) return { ok: true, status: s };
-          if ((part && (part.state === 'failed' || part.state === 'error')) || (s && s.error)) return fail(job, (part && part.error) || s.error || 'The swap failed.');
-          if (++n >= maxPolls) return fail(job, 'The swap took too long.');
-          return wait(opts.pollMs || 5000).then(step);
-        });
+          if (part && (part.state === 'failed' || part.state === 'error')) return fail(job, part.message || part.error || s.error || 'The swap failed.');
+          if (!part) return miss((s && s.error) || 'The swap status could not be read.');
+          misses = 0;
+          return again();
+        }, function (e) { return miss((e && e.message) || 'The swap status could not be read.'); });
       }
       return step();
     }
