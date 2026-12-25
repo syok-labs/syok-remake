@@ -59,7 +59,7 @@
 }
 .rmk-app *, .rmk-app *::before, .rmk-app *::after { box-sizing: border-box; }
 .rmk-app [hidden] { display: none !important; }
-.rmk-app button, .rmk-app input, .rmk-app select { font: inherit; color: inherit; }
+:where(.rmk-app) button, :where(.rmk-app) input, :where(.rmk-app) select { font: inherit; color: inherit; }
 .rmk-app button { cursor: pointer; }
 .rmk-app :focus-visible { outline: 3px solid var(--rmk-focus); outline-offset: 2px; }
 .rmk-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
