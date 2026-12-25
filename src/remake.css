@@ -491,8 +491,8 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-excard .rmk-expal[hidden] { display: none; }
 .rmk-excard .rmk-expal { height: 120px; border-radius: 10px; }
 /* ---------- my own shot list ---------- */
-.rmk-ownlist { margin: 16px 0 0; text-align: center; color: var(--rmk-muted); }
-.rmk-ownlist-btn { background: none; border: 0; padding: 8px 4px; font: inherit; font-weight: 700; color: var(--rmk-text); text-decoration: underline; cursor: pointer; }
+.rmk-ownlist, .rmk-fileline { margin: 16px 0 0; text-align: center; color: var(--rmk-muted); }
+.rmk-ownlist-btn, .rmk-file-btn { background: none; border: 0; padding: 8px 4px; font: inherit; font-weight: 700; color: var(--rmk-text); text-decoration: underline; cursor: pointer; }
 .rmk-sl-box { background: var(--rmk-panel); border: 1px solid var(--rmk-line); border-radius: 18px; padding: 18px; margin: 0 0 18px; display: flex; flex-direction: column; gap: 14px; }
 .rmk-sl-box[hidden], .rmk-sl-work[hidden], .rmk-sl-stop[hidden] { display: none; }
 .rmk-sl-box .rmk-h2, .rmk-sl-box .rmk-note { margin: 0; }

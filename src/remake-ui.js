@@ -201,6 +201,8 @@
                 '<div class="rmk-herobar"><label class="rmk-sr" for="' + uid + '-link">Post link</label>' +
                 '<input class="rmk-input rmk-link" id="' + uid + '-link" type="url" inputmode="url" autocomplete="off" placeholder="Paste a post link">' +
                 '<button type="button" class="rmk-btn rmk-primary rmk-check" disabled>Check the link</button></div>' +
+                '<p class="rmk-fileline">Have the video? <button type="button" class="rmk-file-btn">Use a video file (free)</button>' +
+                '<input class="rmk-videofile" type="file" accept="video/*" hidden aria-label="Choose a video file"></p>' +
                 '<p class="rmk-ownlist">No link? <button type="button" class="rmk-ownlist-btn">Use my own shot list</button></p>' +
               '</div>' +
             '</div>' +
@@ -230,7 +232,9 @@
             '<p class="rmk-status" role="status" aria-live="polite"></p>' +
             '<div class="rmk-refs" hidden>' +
               '<button type="button" class="rmk-btn rmk-getframes">Get reference frames</button>' +
-              '<p class="rmk-note">Opens the video page in your own cloud browser and takes a few pictures of it. It uses a few of your free cloud-browser minutes. The video file and its sound are not downloaded.</p>' +
+              '<button type="button" class="rmk-btn rmk-primary rmk-social" hidden>Read this video with my Apify account</button>' +
+              '<p class="rmk-note rmk-socialnote" hidden>Your own Apify account fetches the video and pays for it from your Apify credit. The Apify run is capped at US$0.05 a press; Apify may also bill a little extra to store and send the video file. Frames are then taken in this browser. Only use videos you have the right to use.</p>' +
+              '<p class="rmk-note rmk-framesnote">Opens the video page in your own cloud browser and takes a few pictures of it. It uses a few of your free cloud-browser minutes. The video file and its sound are not downloaded.</p>' +
               '<div class="rmk-strip" aria-label="Reference frames"></div>' +
               '<p class="rmk-plan"></p>' +
               '<div class="rmk-memory" hidden>' +
@@ -695,6 +699,10 @@
     var pipe = deps.pipeline || (typeof window !== 'undefined' && window.SyokRemakePipeline) || null;
     var getFrames = q('.rmk-getframes');
     var tasksMod = deps.tasks || (typeof window !== 'undefined' && window.SyokRemakeTasks) || null;
+    var vframes = deps.videoFrames || (typeof window !== 'undefined' && window.SyokRemakeVideoFrames) || null;
+    var socialBtn = q('.rmk-social');
+    var videoInput = q('.rmk-videofile');
+    if (!vframes) q('.rmk-fileline').hidden = true;
     var mem = deps.memory || (typeof window !== 'undefined' && window.SyokRemakeMemory) || null;
     var memBox = q('.rmk-memory');
     var memStatus = q('.rmk-memstatus');
@@ -708,12 +716,20 @@
       memStatus.textContent = 'Optional. Uses your own Hindsight key from the Key book. Nothing runs until you press a button.';
     }
     var PART_NAMES = { caption: 'caption', frames: 'frames', video: 'video file' };
+    // Which way of getting frames the box below offers: 'browser' (YouTube), 'social' (own Apify), 'file'.
+    function showRefs(kind) {
+      var yt = kind === 'browser', so = kind === 'social';
+      getFrames.hidden = !yt; q('.rmk-framesnote').hidden = !yt;
+      socialBtn.hidden = !so; q('.rmk-socialnote').hidden = !so;
+      refs.hidden = false;
+    }
+    function clearFrames() { refs.hidden = true; strip.textContent = ''; planEl.textContent = ''; resetMemory(); }
     function describePlan(plan) {
       var parts = ['caption', 'frames', 'video'].filter(function (k) { return plan.gets[k] && plan.gets[k] !== 'needs_key'; }).map(function (k) { return PART_NAMES[k]; });
       return 'Link understood (' + plan.platform + '). Can be read: ' + (parts.join(', ') || 'nothing yet') + '.' +
-        (plan.note ? ' ' + plan.note : '') + ' Reading it is the next step and is not built yet: nothing was fetched or charged.';
+        (plan.note ? ' ' + plan.note : '') + ' Nothing was fetched or charged.';
     }
-    on(link, 'input', function () { checkSeq++; curOrder = null; keyForm.hidden = true; refs.hidden = true; strip.textContent = ''; planEl.textContent = ''; lastTitle = ''; resetMemory(); });
+    on(link, 'input', function () { checkSeq++; curOrder = null; keyForm.hidden = true; lastTitle = ''; clearFrames(); });
     on(check, 'click', function () {
       if (!deps.api || !reader) {
         statusEl.textContent = 'Preview only: nothing was sent. Aspect ' + state.aspect + ', length ' + state.length + '.';
@@ -727,7 +743,12 @@
         check.disabled = link.value.trim() === '';
         if (!plan.ok) { keyForm.hidden = true; statusEl.textContent = plan.reason; return; }
         keyForm.hidden = plan.canRun || !(plan.missing && plan.missing.length);
+        var social = (plan.platform === 'tiktok' || plan.platform === 'instagram') && vframes && reader.readSocialVideo && deps.apiRaw;
         statusEl.textContent = plan.canRun ? describePlan(plan) : plan.note;
+        if (social && plan.canRun) {
+          statusEl.textContent = 'Link understood (' + plan.platform + '). Press “Read this video with my Apify account” below, or use a video file (free). Nothing was fetched or charged.';
+          showRefs('social');
+        } else if (social) statusEl.textContent += ' Or use a video file instead (free, no key).';
         if (!keyForm.hidden) keyInput.focus();
         if (plan.canRun && plan.platform === 'youtube' && reader.readYouTube) {
           statusEl.textContent = 'Reading the YouTube video details (free)…';
@@ -742,7 +763,7 @@
             statusEl.textContent = r.ok
               ? 'YouTube video: “' + r.title + '” by ' + r.author + '. Press “Get reference frames” below for pictures from the video (its sound is not read). Nothing was charged.'
               : r.error;
-            refs.hidden = !r.ok;
+            if (r.ok) showRefs('browser'); else refs.hidden = true;
           });
         }
       });
@@ -757,6 +778,10 @@
         if (my !== checkSeq) return;
         strip.textContent = ''; planEl.textContent = ''; resetMemory();
         if (!r.ok) { statusEl.textContent = r.error; return; }
+        showFrames(r, link.value, 'Nothing was charged.');
+      });
+    });
+    function showFrames(r, fromLink, chargeLine) {
         r.frames.forEach(function (f) {
           var img = document.createElement('img');
           img.src = f.src; img.alt = 'Frame at ' + f.atSeconds + ' seconds'; img.className = 'rmk-frame';
@@ -768,15 +793,58 @@
           planEl.textContent += ' ' + tasksMod.describeLength(tasksMod.lengthCheck({ durationSec: r.durationSeconds, scenes: r.scenes }), r.scenes.length);
         }
         if (mem && r.scenes && r.scenes.length) {
-          lastPlan = { title: lastTitle, link: link.value, scenes: r.scenes, durationSeconds: r.durationSeconds };
+          lastPlan = { title: lastTitle, link: fromLink, scenes: r.scenes, durationSeconds: r.durationSeconds };
           memBox.hidden = false;
         }
         statusEl.textContent = r.frames.length + ' reference frames taken from the video (' + Math.round(r.durationSeconds) + ' s long)' +
-          (r.sceneCount ? ', which would be ' + r.sceneCount + ' scenes of up to 5 s' : '') + '. The remake itself is not built yet. Nothing was charged.';
+          (r.sceneCount ? ', which would be ' + r.sceneCount + ' scenes of up to 5 s' : '') + '. The remake itself is not built yet. ' + chargeLine;
         if (real && ordersMod && curOrder && r.scenes && r.scenes.length) {
           var up = ordersMod.withPlan(curOrder, r, Date.now());
           if (up) saveOrder(up).then(function (sv) { if (sv) statusEl.textContent += ' Saved under All tasks.'; });
         }
+    }
+    // Frames from a video that is already in this browser (the user's file, or the one Apify fetched).
+    function framesFrom(blob, fromLink, chargeLine) {
+      var my = checkSeq;
+      statusEl.textContent = 'Taking reference frames on this device…';
+      return vframes.fromBlob(blob, 4).then(function (r) {
+        if (my !== checkSeq) return false;
+        if (!r.ok) { statusEl.textContent = r.error + ' ' + chargeLine; return false; }
+        showFrames(r, fromLink, chargeLine);
+        return true;
+      });
+    }
+    on(q('.rmk-file-btn'), 'click', function () { videoInput.click(); });
+    on(videoInput, 'change', function () {
+      var f = videoInput.files && videoInput.files[0];
+      if (!f) return;
+      var fromLink = link.value.trim();
+      var my = ++checkSeq; // anything still running for the link is now out of date
+      check.disabled = fromLink === '';
+      curOrder = null; keyForm.hidden = true; clearFrames();
+      lastTitle = String(f.name || 'My video').replace(/\.[^.]*$/, '').slice(0, 120);
+      showRefs('file');
+      framesFrom(f, fromLink, 'The file stayed on this device; nothing was uploaded or charged.').then(function (ok) {
+        if (!ok && my === checkSeq) refs.hidden = true;
+        videoInput.value = '';
+      });
+    });
+    on(socialBtn, 'click', function () {
+      if (!deps.apiRaw || !reader || !reader.readSocialVideo) return;
+      var my = checkSeq;
+      socialBtn.disabled = true;
+      strip.textContent = ''; planEl.textContent = ''; resetMemory();
+      statusEl.textContent = 'Your Apify account is fetching the video… this can take a minute or two.';
+      reader.readSocialVideo(link.value, deps.apiRaw).then(function (r) {
+        if (my !== checkSeq) { socialBtn.disabled = false; return; }
+        if (!r.ok) { socialBtn.disabled = false; statusEl.textContent = r.error; return; }
+        lastTitle = r.caption.split('\n')[0].trim() || (r.platform === 'tiktok' ? 'TikTok video' : 'Instagram video');
+        if (real && ordersMod) {
+          var prev = orders.filter(function (x) { return x.link === r.link; })[0];
+          if (prev) curOrder = prev;
+          else curOrder = ordersMod.make({ title: lastTitle, author: '', link: r.link, platform: r.platform, style: exStyle ? exStyle.id : '' }, Date.now(), Math.random()); // saved once, with the scene plan
+        }
+        framesFrom(r.blob, r.link, 'The video was read with your Apify account.').then(function () { socialBtn.disabled = false; });
       });
     });
     function memFail(r) {

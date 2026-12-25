@@ -159,5 +159,22 @@
     });
   }
 
-  return { readFrames: readFrames, readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys, readYouTube: readYouTube };
+  // TikTok / Instagram: the user's own Apify account fetches the video; the bytes come back to this browser.
+  // apiRaw(path, opts) returns the raw Response. One press = one paid-for-by-Apify-credit read.
+  function readSocialVideo(link, apiRaw) {
+    var plan = readPlan(link, { scraper: true });
+    var no = function (error) { return { ok: false, error: error }; };
+    if (!plan.ok || (plan.platform !== 'tiktok' && plan.platform !== 'instagram')) return Promise.resolve(no('Only TikTok and Instagram links are read this way.'));
+    return Promise.resolve().then(function () {
+      return apiRaw('/v1/effects/remake/social-video', { method: 'POST', body: JSON.stringify({ link: plan.canonicalUrl }) });
+    }).then(function (res) {
+      if (res.status === 404) return no('Your Syok engine does not have this yet. Sign out and in again (or press “Update my router” in Syok), then try again. Nothing was charged.');
+      if (!res.ok) return res.json().then(function (j) { return no(String((j && j.error) || 'The video could not be read.').slice(0, 300)); }, function () { return no('The video could not be read.'); });
+      var caption = '';
+      try { caption = decodeURIComponent(res.headers.get('x-remake-caption') || '').slice(0, 300); } catch (e) { caption = ''; }
+      return res.blob().then(function (blob) { return { ok: true, platform: plan.platform, link: plan.canonicalUrl, caption: caption, blob: blob }; });
+    }).catch(function () { return no('The video did not arrive completely. Try again, or add the video file yourself (free).'); });
+  }
+
+  return { readSocialVideo: readSocialVideo, readFrames: readFrames, readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys, readYouTube: readYouTube };
 });
