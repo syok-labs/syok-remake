@@ -817,7 +817,7 @@ function findChromium() {
     const vw = page5.viewportSize().width;
     if (vw >= 700) {
       assert.ok(await page5.locator('.rmk-side').isVisible(), 'sidebar is open on a wide screen');
-      assert.strictEqual(Math.round((await page5.locator('.rmk-side').boundingBox()).width), 288);
+      assert.strictEqual(Math.round((await page5.locator('.rmk-side').boundingBox()).width), 208);
     }
     // Home has no style cards: only a link to the Templates screen, which holds them all
     assert.strictEqual(await page5.locator('[data-panel="remake"] .rmk-wscard').count(), 0, 'no cards on Home');

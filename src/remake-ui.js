@@ -367,6 +367,7 @@
       ['.rmk-fileline', '.rmk-ownlist', '.rmk-character', '.rmk-modes', '.rmk-keybooknote'].forEach(function (sel) {
         var el = q(sel, home); if (el) el.hidden = true;
       });
+      var note = q('.rmk-modeline', home); note.parentNode.appendChild(note); /* last, under the folds */
       var label = q('.rmk-ref-row .rmk-label', home); if (label) label.textContent = 'Character picture';
       if (isApp) q('.rmk-modeline', home).textContent = 'Nothing paid runs until you confirm it, and the cost is shown first.' +
         (savesVideo() ? ' Videos you add are saved to your Syok storage (up to 90 MB).' : '');

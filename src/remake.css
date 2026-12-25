@@ -558,7 +558,8 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app .rmk-menu { background: var(--rmk-panel); border-color: var(--rmk-line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .14); }
 .rmk-app .rmk-menu button:hover { background: var(--rmk-panel-hi); color: var(--rmk-text); }
 @media (min-width: 700px) {
-  .rmk-app .rmk-side, .rmk-app.rmk-ws .rmk-side { flex: 0 0 288px; width: 288px; }
+  .rmk-app .rmk-side { flex: 0 0 288px; width: 288px; }
+  .rmk-app.rmk-ws .rmk-side { flex: 0 0 208px; width: 208px; }
   /* hidden sidebar: a thin strip with the same button and icons */
   .rmk-app.rmk-collapsed .rmk-side, .rmk-app.rmk-ws.rmk-collapsed .rmk-side { display: flex; flex-basis: 49px; width: 49px; align-items: center; background: var(--rmk-bg); }
   .rmk-app.rmk-collapsed .rmk-logo, .rmk-app.rmk-collapsed .rmk-nav-label, .rmk-app.rmk-collapsed .rmk-tasks-h, .rmk-app.rmk-collapsed .rmk-tasks,
@@ -659,3 +660,17 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 
 /* workspace Home: one left edge for the folds */
 .rmk-app.rmk-ws .rmk-final, .rmk-app.rmk-ws .rmk-ws-mem { text-align: left; align-self: stretch; margin-left: 0; margin-right: 0; }
+
+/* workspace Home, middle column: one-row toolbar, the folds as matching cards, the payment note last */
+.rmk-app.rmk-ws .rmk-hm .rmk-tb { gap: 2px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-tb-btn { padding-left: 7px; padding-right: 7px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts, .rmk-app.rmk-ws .rmk-hm .rmk-final { box-sizing: border-box; width: 100%; max-width: 672px; margin: 12px 0 0; padding: 12px 16px; border: 1px solid var(--rmk-line); border-radius: 12px; text-align: left; align-self: flex-start; }
+.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts > summary, .rmk-app.rmk-ws .rmk-hm .rmk-final > summary { font-size: 14px; font-weight: 600; color: var(--rmk-text); text-transform: none; letter-spacing: 0; margin: 0; }
+.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts .rmk-card-box { border: 0; box-shadow: none; padding: 12px 0 0; margin: 0; background: transparent; }
+.rmk-app.rmk-ws .rmk-hm .rmk-modeline { margin: 14px 0 0; font-size: 13px; }
+@media (min-width: 1000px) { .rmk-app.rmk-ws .rmk-main { padding-left: 32px; padding-right: 32px; } .rmk-app.rmk-ws .rmk-hm:not([hidden]) { gap: 32px; } }
+.rmk-app.rmk-ws .rmk-side .rmk-logo { font-size: 17px; white-space: nowrap; }
+.rmk-app.rmk-ws .rmk-hm .rmk-tb { gap: 0; }
+.rmk-app.rmk-ws .rmk-hm .rmk-tb-btn { font-size: 12px; padding-left: 5px; padding-right: 5px; gap: 4px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-tb-plus { font-size: 22px; min-width: 30px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-status:empty { margin: 0; }
