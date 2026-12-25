@@ -653,6 +653,6 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app .rmk-tr-legal { font-size: 12px; margin-top: 12px; }
 .rmk-app.rmk-ws .rmk-hm .rmk-plats { display: none; } /* the platform buttons live in the trending column */
 .rmk-app .rmk-trend, .rmk-app .rmk-tr-note { text-align: left; }
-.rmk-app .rmk-tr-picks { grid-template-columns: minmax(0, 420px); }
-.rmk-app .rmk-tr-embed { display: block; width: 100%; height: 640px; border: 0; border-radius: 10px; background: var(--rmk-panel-hi); margin-bottom: 8px; }
-.rmk-app .rmk-tr-tiktok { height: 578px; }
+/* a TikTok or Instagram pick takes the same room as a YouTube card: picture (4:5) plus the 66px its title and channel line use */
+.rmk-app .rmk-tr-frame { position: relative; height: 0; padding-top: calc(125% + 66px); border-radius: 10px; overflow: hidden; background: var(--rmk-panel-hi); margin-bottom: 8px; }
+.rmk-app .rmk-tr-embed { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }

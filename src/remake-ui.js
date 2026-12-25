@@ -446,12 +446,25 @@
         note.textContent = !picks ? 'Loading the list\u2026' : list.length ? 'Our picks, shown in ' + NAMES[plat] + '\u2019s own player.' : 'No ' + NAMES[plat] + ' picks yet.';
         box.querySelector('.rmk-tr-legal').hidden = true;
         grid.className = 'rmk-tr-grid rmk-tr-picks';
+        if (fitter) fitter.disconnect();
         grid.innerHTML = list.map(function (x, i) {
-          return '<article class="rmk-tr-card"><iframe class="rmk-tr-embed rmk-tr-' + plat + '" src="' + esc(x.embed) + '" title="' + NAMES[plat] + ' pick ' + (i + 1) + '" loading="lazy" allow="fullscreen" ' +
-            'sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+          return '<article class="rmk-tr-card"><div class="rmk-tr-frame"><iframe class="rmk-tr-embed rmk-tr-' + plat + '" src="' + esc(x.embed) + '" title="' + NAMES[plat] + ' pick ' + (i + 1) + '" loading="lazy" allow="fullscreen" ' +
+            'sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' +
             '<button type="button" class="rmk-btn rmk-sm rmk-tr-use" data-url="' + esc(x.url) + '" aria-label="Remake ' + NAMES[plat] + ' pick ' + (i + 1) + '">Remake this</button></article>';
         }).join('');
+        Array.prototype.forEach.call(grid.querySelectorAll('.rmk-tr-frame'), function (fr) { fitEmbed(fr); if (fitter) fitter.observe(fr); });
       }
+      /* The platforms' players will not draw below about 325px wide, so each is drawn at that size and scaled into a YouTube-sized card.
+         TikTok is fitted whole (nothing cut); Instagram fills the width and its lower text is cut off. */
+      function fitEmbed(frame) {
+        var f = frame.firstChild, w = frame.clientWidth, h = frame.clientHeight;
+        if (!w || !h) return;
+        var tt = f.classList.contains('rmk-tr-tiktok'), k = tt ? Math.min(w / 325, h / 578) : w / 326;
+        var fw = tt ? 325 : 326, fh = tt ? 578 : Math.ceil(h / k);
+        f.style.width = fw + 'px'; f.style.height = fh + 'px';
+        f.style.transform = 'translateX(' + ((w - fw * k) / 2) + 'px) scale(' + k + ')';
+      }
+      var fitter = window.ResizeObserver ? new window.ResizeObserver(function (es) { es.forEach(function (e) { fitEmbed(e.target); }); }) : null;
       var data = null, plat = 'youtube', grid = box.querySelector('.rmk-tr-grid'), note = box.querySelector('.rmk-tr-note');
       var body = box.querySelector('.rmk-tr-body'), head = box.querySelector('.rmk-tr-h');
       function num(n) { n = Number(n); if (!(n >= 0) || !isFinite(n)) return ''; return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(Math.round(n)); }
