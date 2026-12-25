@@ -24,3 +24,4 @@ jobs:
           node test/ui.test.cjs
           node test/face-ui.test.cjs
           node test/shotlist-ui.test.cjs
+          node test/videoframes-ui.test.cjs
