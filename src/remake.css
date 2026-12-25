@@ -683,3 +683,14 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app .rmk-ws-picks { display: flex; gap: 14px; }
 .rmk-app .rmk-ws-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--rmk-muted); }
 .rmk-app .rmk-ws-pick select { min-height: 30px; padding: 3px 6px; border: 1px solid var(--rmk-line); border-radius: 8px; background: var(--rmk-panel); color: var(--rmk-text); font: 400 13px var(--rmk-sans, inherit); }
+/* inside "Final test": two file pickers side by side, the cost as plain full sentences, the consent as one sentence */
+.rmk-app.rmk-ws .rmk-hm .rmk-final { gap: 6px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-final[open] > * { margin-top: 0; }
+.rmk-app.rmk-ws .rmk-hm .rmk-final[open] > summary { margin-bottom: 8px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-final .rmk-note { margin: 0; font-size: 13px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-final .rmk-field { display: inline-block; vertical-align: top; width: 49%; font-size: 13px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-final .rmk-field input { display: block; max-width: 100%; font-size: 12px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-final label.rmk-check { display: block; font-size: 13px; }
+.rmk-app.rmk-ws .rmk-hm .rmk-final-cost { margin: 0; padding: 0; list-style: none; }
+.rmk-app.rmk-ws .rmk-hm .rmk-final-cost li { display: block; margin: 0 0 2px; padding: 0; border: 0; background: transparent; white-space: normal; overflow: visible; text-overflow: clip; font-size: 12px; color: var(--rmk-muted); }
+.rmk-app.rmk-ws .rmk-hm .rmk-final-steps:empty { display: none; }
