@@ -1,0 +1,26 @@
+name: picks reminder
+# Every Monday 09:00 Malaysia/Singapore time: opens one GitHub issue asking the owner to refresh picks.txt.
+on:
+  schedule:
+    - cron: '0 1 * * 1'
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          title="Weekly reminder: update this week's picks"
+          open=$(gh issue list --repo "$REPO" --state open --search "in:title \"$title\"" --json number --jq length)
+          if [ "$open" != "0" ]; then echo "A reminder is already open."; exit 0; fi
+          body=$(printf '%s\n' \
+            "1. Open TikTok and Instagram and pick the clips you like." \
+            "2. For each clip, use Share, then Copy link." \
+            "3. Open https://github.com/$REPO/edit/main/picks.txt, paste each link on its own line (newest at the top), then press **Commit changes**." \
+            "4. Close this issue.")
+          gh issue create --repo "$REPO" --title "$title" --body "$body" --assignee hosehmanagement

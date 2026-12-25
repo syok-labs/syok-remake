@@ -898,7 +898,7 @@ function findChromium() {
     assert.strictEqual(await home.locator('.rmk-link').inputValue(), 'https://www.youtube.com/shorts/ok');
     assert.ok(await home.locator('.rmk-herobar .rmk-check').isEnabled());
     await home.locator('[data-plat="tiktok"]').click();
-    assert.match(await home.locator('.rmk-tr-note').innerText(), /No TikTok list yet/);
+    assert.match(await home.locator('.rmk-tr-note').innerText(), /No TikTok picks yet/);
     assert.ok(await home.locator('.rmk-tr-legal').isHidden());
     assert.match(await home.locator('.rmk-tb-sum').innerText(), /Auto count \/ 9:16 \/ /);
     await home.locator('[data-tb="source"]').click();
@@ -914,6 +914,28 @@ function findChromium() {
     await page5.evaluate(() => { window.rmkHandle.destroy(); location.hash = '#/remake'; window.__list.updated = new Date(Date.now() - 31 * 864e5).toISOString(); window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { layout: 'workspace', trendingUrl: '/trend.json', fetch: async () => ({ ok: true, json: async () => window.__list }) }); });
     await page5.locator('[data-panel="remake"] .rmk-tr-note', { hasText: 'No YouTube list yet' }).waitFor({ timeout: 3000 });
     assert.strictEqual(await page5.locator('.rmk-tr-card').count(), 0);
+  });
+
+  await step('workspace Home: pasted picks show in the platform player, built from the video id only', async () => {
+    await page5.route(/^https:\/\/www\.(tiktok|instagram)\.com\//, (r) => r.abort());
+    await page5.evaluate(() => {
+      window.rmkHandle.destroy(); location.hash = '#/remake'; window.__calls = [];
+      const txt = ['# a comment https://www.tiktok.com/@c/video/999999999', 'https://www.tiktok.com/@some.one/video/7398101551744552225?is_from=1', 'https://www.tiktok.com/@some.one/video/7398101551744552225', 'https://vm.tiktok.com/abcdef/', 'https://evil.test/@a/video/1234567', 'javascript:alert(1)//instagram.com/reel/abcdefg', 'https://www.instagram.com/reel/DOEMHa6iPoz/?igsh=x', 'https://www.instagram.com/reel/abc"onload=x/'].join('\r\n');
+      window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { layout: 'workspace', trendingUrl: '/t.json', picksUrl: '/picks.txt', fetch: async (u) => ({ ok: true, json: async () => ({}), text: async () => txt }) });
+    });
+    const home = page5.locator('[data-panel="remake"]');
+    assert.strictEqual(await home.locator('iframe').count(), 0, 'no outside player until a platform is chosen');
+    await home.locator('[data-plat="tiktok"]').click();
+    await home.locator('.rmk-tr-embed').first().waitFor({ state: 'attached', timeout: 3000 });
+    assert.deepStrictEqual(await home.locator('.rmk-tr-embed').evaluateAll((a) => a.map((f) => f.getAttribute('src'))), ['https://www.tiktok.com/player/v1/7398101551744552225']);
+    await home.locator('.rmk-tr-use').click();
+    assert.strictEqual(await home.locator('.rmk-link').inputValue(), 'https://www.tiktok.com/@some.one/video/7398101551744552225');
+    await home.locator('[data-plat="instagram"]').click();
+    assert.deepStrictEqual(await home.locator('.rmk-tr-embed').evaluateAll((a) => a.map((f) => f.getAttribute('src'))), ['https://www.instagram.com/reel/DOEMHa6iPoz/embed/']);
+    await home.locator('[data-plat="youtube"]').click();
+    assert.strictEqual(await home.locator('iframe').count(), 0);
+    assert.deepStrictEqual(await page5.evaluate(() => window.__calls), []);
+    await page5.unroute(/^https:\/\/www\.(tiktok|instagram)\.com\//);
   });
 
   await step('explainer film styles in Starters: 132 cards, category filter, Preview links are the public demo pages, Use this look only notes it (no call, no charge)', async () => {
