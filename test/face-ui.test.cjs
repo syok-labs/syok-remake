@@ -176,6 +176,13 @@ function pngSize(buf) {
     assert.ok(over.right <= over.vw + 1 && over.scroll <= 1, JSON.stringify(over));
   });
 
+  await step('the panel still fits a phone screen with wider fonts (other machines draw text wider)', async () => {
+    const tag = await page.addStyleTag({ content: '.rmk-app, .rmk-app * { letter-spacing: 2px !important; }' });
+    const over = await page.evaluate(() => { const m = document.querySelector('.rmk-main'); const out = [...document.querySelectorAll('.rmk-face-body *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => e.className + ' ' + Math.round(e.getBoundingClientRect().right)).slice(0, 6); return { scroll: m.scrollWidth - m.clientWidth, out }; });
+    await tag.evaluate((n) => n.remove());
+    assert.ok(over.scroll <= 1 && !over.out.length, JSON.stringify(over));
+  });
+
   await step('no console or page errors', async () => { assert.deepStrictEqual(errors, []); });
 
   await browser.close(); server.close();
