@@ -149,7 +149,8 @@ function fakeSyok(saved) {
   });
   for (const [name, size, layout] of [['phone', { width: 390, height: 844 }], ['small-phone', { width: 320, height: 640 }], ['tablet', { width: 820, height: 1100 }], ['workspace', { width: 1280, height: 900 }, 'workspace'], ['workspace-phone', { width: 390, height: 844 }, 'workspace']]) {
     await step('nothing is cut off sideways: ' + name, async () => {
-      const first = await open({ size, layout, stay: true }); await snap(first, name + '-first'); await first.locator('.rmk-ownlist-btn').click();
+      const first = await open({ size, layout, stay: true }); await snap(first, name + '-first');
+      if (layout === 'workspace') { await first.locator('[data-tb="source"]').click(); await first.locator('.rmk-tb-menu [data-src="shots"]').click(); } else await first.locator('.rmk-ownlist-btn').click();
       await fill(first); await first.locator('.rmk-sl-ok').check(); await first.locator('.rmk-sl-go').click(); await first.waitForFunction(() => /2 clips are ready/.test(document.querySelector('.rmk-sl-run').textContent));
       const r = await first.evaluate(() => { const h = document.querySelector('.rmk-sl-host').getBoundingClientRect(); return { page: document.documentElement.scrollWidth - window.innerWidth, out: [...document.querySelectorAll('.rmk-sl-host *')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.right > h.right + 1 || b.left < h.left - 1); }).map((e) => e.className || e.tagName), small: [...document.querySelectorAll('.rmk-sl-host button, .rmk-ownlist-btn')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.height < 24; }).map((e) => e.className) }; });
       assert.ok(r.page <= 0, 'the page scrolls sideways by ' + r.page); assert.deepStrictEqual(r.out, []); assert.deepStrictEqual(r.small, []);

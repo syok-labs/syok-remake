@@ -341,7 +341,7 @@
       var wsHome = q('[data-panel="remake"]'), wsBox = q('.rmk-card-box'), wsModes = q('.rmk-modes'), wsHero = q('.rmk-hero');
       if (wsHome && wsBox && wsModes && wsHero) {
         var wsOpts = document.createElement('details'); wsOpts.className = 'rmk-ws-opts';
-        wsOpts.innerHTML = '<summary>Options: reference picture, character, aspect, length, mode</summary>';
+        wsOpts.innerHTML = '<summary>Character, size and length</summary>';
         wsOpts.appendChild(wsBox); wsOpts.appendChild(wsModes);
         wsHero.parentNode.insertBefore(wsOpts, wsHero.nextSibling);
         /* the token form must be seen when a link asks for it, so it does not stay inside the closed fold */
@@ -358,8 +358,44 @@
           window.SyokExplainerRenderUI.mount(rnHost, { styles: EXS, deps: deps, preselect: new URLSearchParams(location.search).get('style') });
         } catch (e) { /* the panel is optional: the page works without it */ }
       }
-      if (wsHome && wsBox) homeLayout(wsHome, wsOpts);
+      if (wsHome && wsBox) { homeLayout(wsHome, wsOpts); tidyHome(wsHome); }
     }
+
+    /* Workspace Home shows each control once: the toolbar in the link box covers the file, shot list and character buttons.
+       The elements stay in the page (the menu and toolbar use them); only the second copy is hidden. */
+    function tidyHome(home) {
+      ['.rmk-fileline', '.rmk-ownlist', '.rmk-character', '.rmk-modes', '.rmk-keybooknote'].forEach(function (sel) {
+        var el = q(sel, home); if (el) el.hidden = true;
+      });
+      var note = q('.rmk-modeline', home); note.parentNode.appendChild(note); /* last, under the folds */
+      /* Aspect and Length as two small dropdowns; they press the (hidden) chips, so there is one place that sets the value */
+      var picks = document.createElement('div'); picks.className = 'rmk-ws-picks';
+      ['aspect', 'length'].forEach(function (kind) {
+        var chips = Array.prototype.slice.call(home.querySelectorAll('[data-' + kind + ']'));
+        if (!chips.length) return;
+        var wrap = document.createElement('label'); wrap.className = 'rmk-ws-pick';
+        var name = document.createElement('span'); name.textContent = kind === 'aspect' ? 'Aspect' : 'Length';
+        var sel = document.createElement('select'); sel.className = 'rmk-ws-' + kind;
+        chips.forEach(function (c) { var o = document.createElement('option'); o.value = c.getAttribute('data-' + kind); o.textContent = o.value; sel.appendChild(o); });
+        on(sel, 'change', function () { chips.forEach(function (c) { if (c.getAttribute('data-' + kind) === sel.value) c.click(); }); });
+        wrap.appendChild(name); wrap.appendChild(sel); picks.appendChild(wrap);
+        chips[0].parentNode.hidden = true;
+      });
+      var refRow = q('.rmk-ref-row', home); refRow.parentNode.insertBefore(picks, refRow.nextSibling);
+      var label = q('.rmk-ref-row .rmk-label', home); if (label) label.textContent = 'Character picture';
+      if (isApp) q('.rmk-modeline', home).textContent = 'Nothing paid runs until you confirm it, and the cost is shown first.' +
+        (savesVideo() ? ' Videos you add are saved to your Syok storage (up to 90 MB).' : '');
+      q('.rmk-socialnote', home).textContent = 'Uses your own Apify account and credit: each run is capped at US$0.05, and Apify may add a little for storing and sending the video. Only use videos you have the right to use.';
+      var mem = q('.rmk-memory', home), fold = document.createElement('details');
+      fold.className = 'rmk-ws-mem';
+      fold.innerHTML = '<summary class="rmk-label">Memory (optional)</summary>';
+      q('h2', mem).remove();
+      while (mem.firstChild) fold.appendChild(mem.firstChild);
+      mem.appendChild(fold);
+    }
+
+    /* the same condition as the save itself: a signed-in page with storage and the orders module */
+    function savesVideo() { return !!(real && deps.apiRaw && (deps.orders || (typeof window !== 'undefined' && window.SyokRemakeOrders))); }
 
     /* Home on the workspace page: the toolbar inside the link box and the "trending" column beside it */
     function homeLayout(home, opts) {
@@ -369,8 +405,9 @@
         '<span class="rmk-tb-src"><button type="button" class="rmk-tb-btn" data-tb="source" aria-haspopup="menu" aria-expanded="false">' + icon('<path d="M9 8H7a4 4 0 0 0 0 8h2M15 8h2a4 4 0 0 1 0 8h-2M8 12h8"/>') + 'Reference sources <b aria-hidden="true">*</b></button>' +
         '<span class="rmk-tb-menu" role="menu" aria-label="Reference sources" hidden>' +
           '<button type="button" role="menuitem" data-src="link">Paste a post link</button>' +
-          '<button type="button" role="menuitem" data-src="file">Use my own video file</button>' +
-          '<button type="button" role="menuitem" data-src="inspiration">Pick from My inspiration</button></span></span>' +
+          '<button type="button" role="menuitem" data-src="file">Use my own video file (free' + (savesVideo() ? ', saved to your Syok storage, up to 90 MB' : '') + ')</button>' +
+          '<button type="button" role="menuitem" data-src="inspiration">Pick from My inspiration</button>' +
+          (deps.shotListUI || (typeof window !== 'undefined' && window.SyokRemakeShotListUI) ? '<button type="button" role="menuitem" data-src="shots">Use my own shot list</button>' : '') + '</span></span>' +
         '<button type="button" class="rmk-tb-btn" data-tb="character">' + icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>') + 'Character</button>' +
         '<button type="button" class="rmk-tb-btn" data-tb="auto">' + icon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4"/>') + '<span class="rmk-tb-sum"></span></button>';
       bar.appendChild(tb);
@@ -388,7 +425,7 @@
         if (src) {
           srcMenu(false);
           var k = src.getAttribute('data-src');
-          if (k === 'link') q('.rmk-link').focus(); else if (k === 'file') q('.rmk-videofile').click(); else go('inspiration');
+          if (k === 'link') q('.rmk-link').focus(); else if (k === 'file') q('.rmk-videofile').click(); else go(k);
           return;
         }
         var btn = e.target.closest('[data-tb]'); if (!btn) return;
@@ -397,7 +434,7 @@
         if (what === 'plus') q('.rmk-videofile').click();
         else if (what === 'source') srcMenu(menuEl.hidden);
         else if (what === 'character') showOption('.rmk-addref');
-        else showOption('[data-aspect][aria-pressed="true"]');
+        else showOption('.rmk-ws-aspect');
       });
       on(document, 'click', function (e) { if (!menuEl.hidden && !e.target.closest('.rmk-tb-src')) srcMenu(false); });
       on(document, 'keydown', function (e) { if (e.key === 'Escape' && !menuEl.hidden) { srcMenu(false); srcBtn.focus(); } });
@@ -764,6 +801,9 @@
     function syncChips() {
       qa('[data-aspect]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-aspect') === state.aspect)); });
       qa('[data-length]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-length') === state.length)); });
+      var sa = q('.rmk-ws-aspect'), sl = q('.rmk-ws-length');
+      if (sa) sa.value = state.aspect;
+      if (sl) sl.value = state.length;
       paintSummary();
     }
     function paintSummary() {
