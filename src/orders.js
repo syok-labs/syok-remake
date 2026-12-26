@@ -12,7 +12,7 @@
   var VIDEO_FOLDER = 'Syok Remake videos', MAX_VIDEO = 90 * 1024 * 1024;
   var VIDEO_EXT = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
   var NAME_RE = /^(.*)__(r[a-z0-9]{6,20})(?: \(\d+\))?\.json$/;
-  var STATUS = { checked: 'Link checked', planned: 'Scene plan ready' };
+  var STATUS = { checked: 'Link checked', planned: 'Scene plan ready', words: 'Words ready', made: 'Video ready' };
 
   function str(s, n) { return typeof s === 'string' ? s.slice(0, n) : ''; }
   function num(n) { return typeof n === 'number' && isFinite(n) && n >= 0 ? n : 0; }
@@ -35,23 +35,35 @@
     if (!v || !/^[A-Za-z0-9_-]{1,80}$/.test(v.fid || '') || !httpLink(v.url)) return null;
     return { fid: v.fid, url: httpLink(v.url), size: num(v.size) };
   }
+  /* the plan of a film made here; the film module checks every field again when it is opened */
+  function cleanFilm(f) {
+    if (!f || typeof f !== 'object' || !Array.isArray(f.scenes) || !f.scenes.length || f.scenes.length > 16) return null;
+    var s = JSON.stringify(f);
+    return s.length <= 20000 ? JSON.parse(s) : null;
+  }
   /* strict: anything that is not a well-formed order becomes null */
   function clean(o) {
     if (!o || typeof o !== 'object' || o.v !== VERSION || !/^r[a-z0-9]{6,20}$/.test(o.id || '')) return null;
     var file = o.platform === 'file'; // the user's own video file: there is no link
+    var film = o.platform === 'film' ? cleanFilm(o.film) : null; // a film made here: the original link is optional
+    if (o.platform === 'film' && !film) return null;
     var link = file ? '' : httpLink(o.link), title = str(o.title, 300).trim();
-    if ((!link && !file) || !title) return null;
+    if ((!link && !file && !film) || !title) return null;
     var scenes = (Array.isArray(o.scenes) ? o.scenes : []).slice(0, 60).map(cleanScene).filter(Boolean);
     var frames = (Array.isArray(o.frames) ? o.frames : []).slice(0, 6).map(cleanFrame).filter(Boolean);
-    var video = file ? cleanVideo(o.video) : null;
+    var video = file || film ? cleanVideo(o.video) : null;
     var out = { v: VERSION, id: o.id, title: title, author: str(o.author, 120), link: link, platform: str(o.platform, 20) || 'other',
       createdAt: num(o.createdAt), updatedAt: num(o.updatedAt), durationSec: num(o.durationSec), scenes: scenes, frames: frames,
       style: /^[a-z0-9-]{1,60}$/.test(o.style || '') ? o.style : '', status: scenes.length ? 'planned' : 'checked' };
     if (video) out.video = video;
+    if (film) { out.film = film; out.scenes = []; out.status = video ? 'made' : 'words'; }
     return out;
   }
   function make(o, now, rnd) {
     return clean({ v: VERSION, id: newId(now, rnd), title: o.title, author: o.author, link: o.link, platform: o.platform, createdAt: now, updatedAt: now, style: o.style });
+  }
+  function makeFilm(o, now, rnd) {
+    return clean({ v: VERSION, id: o.id || newId(now, rnd), title: o.film.title, author: '', link: o.link, platform: 'film', createdAt: o.createdAt || now, updatedAt: now, durationSec: o.film.seconds, frames: o.frames, film: o.film, video: o.video });
   }
   function withPlan(order, r, now) {
     return clean({ v: VERSION, id: order.id, title: order.title, author: order.author, link: order.link, platform: order.platform, createdAt: order.createdAt,
@@ -155,6 +167,6 @@
       });
     });
   }
-  return { FOLDER: FOLDER, VIDEO_FOLDER: VIDEO_FOLDER, saveVideo: saveVideo, drop: drop, make: make, withPlan: withPlan, parse: parse, clean: clean, statusLabel: statusLabel, thumb: thumb, frameFor: frameFor,
+  return { FOLDER: FOLDER, VIDEO_FOLDER: VIDEO_FOLDER, saveVideo: saveVideo, drop: drop, make: make, makeFilm: makeFilm, withPlan: withPlan, parse: parse, clean: clean, statusLabel: statusLabel, thumb: thumb, frameFor: frameFor,
     fileName: fileName, clock: clock, videoId: videoId, list: list, save: save, remove: remove };
 });

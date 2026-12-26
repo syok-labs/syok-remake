@@ -69,6 +69,8 @@ Signed out, the screen works as a planner and sends nothing.
 This runs every test, including the three browser tests (`test/ui.test.cjs`, `test/face-ui.test.cjs`, `test/shotlist-ui.test.cjs`; they need Chromium and
 `playwright-core`, see `.github/workflows/tests.yml`). The face-sheet tests only use the local files; none uses the network.
 
+`src/vendor/mp4-muxer.min.js` is mp4-muxer 5.2.2 by Vanilagy (MIT, see `src/vendor/mp4-muxer.LICENSE`).
+
 Licence: MIT.
 
 ## Final test (one small paid test)
