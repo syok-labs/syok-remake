@@ -623,7 +623,7 @@
     /* a film made with the three steps: watch, download, change the words, delete */
     function filmOrder(o, info, tl) {
       tl.innerHTML = '';
-      info.innerHTML = (o.video ? '<video class="rmk-order-video" controls preload="metadata" src="' + esc(o.video.url) + '"></video>' : '') +
+      info.innerHTML = (o.video ? '<video class="rmk-order-video" controls playsinline preload="metadata" src="' + esc(o.video.url) + '#t=0.001"></video>' : '') +
         '<p class="rmk-note">' + ordersMod.clock(o.durationSec) + ' long' + (o.link ? ' \u00B7 <a href="' + esc(o.link) + '" target="_blank" rel="noopener noreferrer">Open the original</a>' : '') + (o.video ? '' : ' \u00B7 The words are saved. The video is not made yet.') + '</p>' +
         '<p class="rmk-row">' + (o.video ? '<button type="button" class="rmk-btn rmk-primary rmk-order-down">Download MP4</button> ' : '') + '<button type="button" class="rmk-btn rmk-order-words">Change the words</button> <button type="button" class="rmk-btn rmk-order-del">Delete this remake</button></p>' +
         (o.video ? '<p class="rmk-note">Anyone you give the video\u2019s web address to can watch it.</p>' : '');
@@ -662,7 +662,7 @@
       info.innerHTML = (th ? '<img class="rmk-order-cover" alt="" src="' + esc(th) + '">' : '') +
         '<p class="rmk-note">' + (o.author ? 'By ' + esc(o.author) + ' \u00B7 ' : '') + (o.link ? esc(o.platform) : 'Your video file') + (o.durationSec ? ' \u00B7 ' + ordersMod.clock(o.durationSec) + ' long' : '') +
         (o.link ? ' \u00B7 <a href="' + esc(o.link) + '" target="_blank" rel="noopener noreferrer">Open the original</a>' : '') + '</p>' +
-        (o.video ? '<video class="rmk-order-video" controls preload="metadata" src="' + esc(o.video.url) + '"></video>' +
+        (o.video ? '<video class="rmk-order-video" controls playsinline preload="metadata" src="' + esc(o.video.url) + '#t=0.001"></video>' +
           '<p class="rmk-note"><a href="' + esc(o.video.url) + '" target="_blank" rel="noopener noreferrer">Open your saved video</a>. Anyone you give this web address to can watch it.</p>' : '') +
         '<p class="rmk-note">' + (!o.link ? (o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. No clip has been made or charged.'
           : o.frames.length + ' reference frames are saved. There is no scene plan: a plan needs a video of 3 minutes or less.')

@@ -8,7 +8,7 @@
   'use strict';
   var SIZES = { '9:16': [1080, 1920], '16:9': [1920, 1080] };
   var CODECS = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'];
-  var NOT_ABLE = 'This browser cannot make the video. Please open this page in Chrome or Edge on a computer. Your words are saved.';
+  var NOT_ABLE = 'This browser cannot make the video. Please update this phone or browser, or open this page in Chrome or Edge on a computer. Your words are saved.';
 
   /** Makes the near-white area joined to the edges see-through. White INSIDE the object (like fruit flesh) is kept. */
   function cutOut(px, w, h) {
@@ -126,7 +126,7 @@
     }, Promise.resolve(null));
   }
 
-  /** deps: { film: SyokRemakeFilm, muxer: Mp4Muxer }. onProgress(0..1). signal: AbortSignal. Resolves {blob, hasSound, seconds}. */
+  /** deps: { film: SyokRemakeFilm, muxer: Mp4Muxer }. onProgress(0..1). signal: AbortSignal. Resolves {blob, hasSound, seconds, poster}. */
   /** Lets the page do other work. Not a timer: browsers slow timers down in a tab that is in the background, which made a 30 s film take minutes. */
   function breathe() {
     return new Promise(function (ok) {
@@ -138,9 +138,13 @@
   function room(enc) {
     return new Promise(function (ok) { var t = setTimeout(done, 50); function done() { clearTimeout(t); enc.ondequeue = null; ok(); } enc.ondequeue = done; });
   }
+  /** One small picture of the film, shown in the player before play is pressed. */
+  function still(cv) {
+    try { var c = document.createElement('canvas'); c.width = Math.round(cv.width / 3); c.height = Math.round(cv.height / 3); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.8); } catch (e) { return ''; }
+  }
   function makeVideo(film, pics, deps, onProgress, signal) {
     var F = deps.film, M = deps.muxer, size = deps.size || SIZES[film.aspect], W = size[0], H = size[1], fps = F.FPS, total = Math.round(film.seconds * fps);
-    var failed = null, enc = null, aenc = null;
+    var failed = null, enc = null, aenc = null, poster = '', shot = Math.min(total - 1, Math.round(1.5 * fps));
     function stopIf() { if (failed) throw failed; if (signal && signal.aborted) { var e = new Error('Stopped. Nothing was saved.'); e.name = 'AbortError'; throw e; } }
     return canMake(W, H).then(function (cfg) {
       if (!cfg) throw new Error(NOT_ABLE);
@@ -163,12 +167,13 @@
         for (var i = 0; i < total; i++) {
           stopIf();
           F.drawFilm(ctx, W, H, film, i / fps, pics);
+          if (i === shot) poster = still(cv);
           var vf = new root.VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) }); enc.encode(vf, { keyFrame: i % (fps * 2) === 0 }); vf.close();
           // Let the encoder catch up and the page stay alive.
           if (i % 5 === 4 || enc.encodeQueueSize > 8) { if (onProgress) onProgress((i + 1) / total * 0.98); await breathe(); stopIf(); while (enc.encodeQueueSize > 8) { await room(enc); stopIf(); } }
         }
         await enc.flush(); if (aenc) await aenc.flush(); stopIf(); mux.finalize(); if (onProgress) onProgress(1);
-        return { blob: new Blob([target.buffer], { type: 'video/mp4' }), hasSound: !!buf, seconds: film.seconds };
+        return { blob: new Blob([target.buffer], { type: 'video/mp4' }), hasSound: !!buf, seconds: film.seconds, poster: poster };
       });
     }).finally(function () { [enc, aenc].forEach(function (e) { try { if (e && e.state !== 'closed') e.close(); } catch (x) { /* already closed */ } }); });
   }
