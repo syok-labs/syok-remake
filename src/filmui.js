@@ -64,7 +64,7 @@
         '<p class="rmk-note">Free: only your free AI connections write the words. A new video is drawn from scratch, with no people and nothing copied from the original.</p>' +
       '</section>' +
       '<section class="rmk-fcard" data-step="2" aria-label="Step 2 of 3: check the words" hidden>' +
-        '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom.</p><div class="rmk-frows"></div>' +
+        '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><div class="rmk-frows"></div>' +
         '<div class="rmk-frow"><button type="button" class="rmk-btn rmk-fback">Back</button><button type="button" class="rmk-btn rmk-fagain">Write again</button>' +
         '<button type="button" class="rmk-btn rmk-primary rmk-fmake">Make the video</button></div>' +
         '<p class="rmk-note">Free. Pictures come from free picture makers, and the video is made in this browser. Keep this tab open while it works.</p></section>' +
@@ -118,7 +118,7 @@
         }
         if (r.ok) o.title = r.title;
         last = { link: plan && plan.canonicalUrl && /^https:/.test(plan.canonicalUrl) ? plan.canonicalUrl : '', o: o };
-        say((r.ok ? 'Found: \u201C' + r.title + '\u201D. ' : o.note || '') + 'Writing your version (free, usually a minute or two)\u2026');
+        say((r.ok ? 'Found: \u201C' + r.title + '\u201D. ' : o.note || '') + 'Writing your version (free, usually under a minute)\u2026');
         return writePlan(deps.api, F, o).then(function (f) {
           if (my !== seq) return;
           film = f; order = null; rows(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
@@ -140,11 +140,11 @@
           function get(tries) {
             var saved = pics[key];
             if (!saved && !free) { missed++; return Promise.resolve(); }
-            return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', prompt: F.picturePrompt(spec) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }))
+            return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', prompt: F.picturePrompt(spec, 2 - tries) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }))
               .then(function (src) { return K.preparePicture(src, ink).then(function (x) { pics[key] = src; shown[k] = x; }); })
               .catch(function (e) { delete pics[key]; if (tries > 0 && !signal.aborted) return get(tries - 1); missed++; });
           }
-          return get(1);
+          return get(2);
         });
       }, Promise.resolve()).then(function () { return { list: shown, missed: missed, total: Object.keys(used).length, plan: !free }; }); }
     }
