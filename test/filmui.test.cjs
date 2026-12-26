@@ -94,3 +94,7 @@ test('voice: my own file is asked for before any picture is drawn, never sent an
   Object.defineProperty(t.q('.rmk-fsound'), 'files', { value: [{ size: 10, arrayBuffer: async () => 'ok' }] }); await mk(t);
   assert.strictEqual(t.make.got.f.seconds, 41); assert.strictEqual(t.make.got.voice.length, 1); assert.ok(!t.calls.some((c) => c.p === '/v1/voice/say'));
 });
+test('voice: Stop while the pictures are drawn also stops the voice request', async () => {
+  let let_go; const t = rig({ voices: all, api: (p) => (p === '/v1/media' ? new Promise((r) => { let_go = () => r({ url: 'data:image/png;base64,QUJD' }); }) : undefined) }); await go(t); t.q('.rmk-fmake').click(); await wait(); t.q('.rmk-fstop').click(); let_go(); await wait(); await wait();
+  assert.ok(!t.calls.some((c) => c.p === '/v1/voice/say')); assert.match(t.status(), /Stopped/);
+});

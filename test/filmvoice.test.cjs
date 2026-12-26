@@ -25,6 +25,7 @@ test('scenes grow to fit their sentence, others keep their time, and the film on
 test('an answer scene says the answer, once', () => {
   const f = film(); assert.deepStrictEqual(V.script(f), ['Hello there', 'Spiky and smelly', "It's a durian! The king of fruits."]);
   f.scenes[2].say = 'Yes, durian it is.'; assert.strictEqual(V.script(f)[2], 'Yes, durian it is.'); f.scenes[0].say = ''; assert.strictEqual(V.script(f)[0], 'Guess');
+  f.scenes[0].say = '[music]'; assert.strictEqual(V.script(f)[0], '', 'nothing to say, like in the router'); f.scenes[0].say = 'Hi <laugh> you'; assert.strictEqual(V.script(f)[0], 'Hi you');
 });
 const buf = (x) => ({ sampleRate: R, numberOfChannels: 1, duration: x.length / R, getChannelData: () => x });
 test('every sentence starts inside its own scene, and none runs into the next', async () => {

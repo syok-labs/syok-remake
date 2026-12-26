@@ -234,7 +234,7 @@
         if (!able) throw new Error(K.NOT_ABLE);
         return getPictures(film, ctl.signal);
       }).then(function (g) {
-        got = g; return getVoice();
+        got = g; return ctl.signal.aborted ? { film: film, parts: [], note: '', paid: false } : getVoice();
       }).then(function (x) {
         vo = x; if (ctl.signal.aborted) { var ab = new Error('Stopped.'); ab.name = 'AbortError'; throw ab; } say('Making the video in this browser\u2026 keep this tab open.');
         return K.makeVideo(vo.film, got.list, { film: F, muxer: deps.muxer, voice: vo.parts }, function (x) { q('progress').value = x; }, ctl.signal);

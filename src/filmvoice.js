@@ -12,7 +12,10 @@
   function code(lang) { return CODES[lang] || 'en'; }
 
   /** What each scene says. An answer scene says the answer first, unless its sentence already has it. */
-  function script(film) {
+  function script(film) { return lines(film).map(plain); }
+  /** The router leaves out <tags>, [notes] and |pipes| (a voice treats them as stage directions); the same is done here, so both count the same sentences. */
+  function plain(t) { return String(t).replace(/<[^>]{0,40}>|\[[^\]]{0,40}\]/g, ' ').replace(/[<>|[\]]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function lines(film) {
     return film.scenes.map(function (s) {
       var big = String(s.big || '').trim(), say = String(s.say || '').trim();
       if (!say) return big;
