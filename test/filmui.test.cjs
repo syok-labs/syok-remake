@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { JSDOM } = require('jsdom');
-const F = require('../src/film.js'), UI = require('../src/filmui.js'), O = require('../src/orders.js'), R = require('../src/linkreader.js');
+const F = require('../src/film.js'), UI = require('../src/filmui.js'), O = require('../src/orders.js'), R = require('../src/linkreader.js'), V = require('../src/filmvoice.js');
 const plan = { title: 'Fruit', look: 'pop', pictures: [{ name: 'durian', draw: 'green' }], scenes: [{ kind: 'title', seconds: 3, say: 'Hi "you" <b>', big: 'Guess' }, { kind: 'question', seconds: 4, say: 'Spiky', big: 'One?', picture: 0 }, { kind: 'reveal', seconds: 3, say: 'Yes', big: 'Durian', picture: 0 }] };
 const wait = () => new Promise((r) => setTimeout(r, 15));
 function rig(o) {
@@ -9,10 +9,10 @@ function rig(o) {
   global.URL.createObjectURL = () => 'blob:x'; global.URL.revokeObjectURL = () => {}; dom.window.HTMLMediaElement.prototype.pause = () => {};
   const calls = [], saved = [], videos = [];
   const api = async (p, x) => { const b = x && x.body ? JSON.parse(x.body) : {}; calls.push({ p, b, h: (x && x.headers) || {} }); if (o.api) { const r = await o.api(p, b, calls); if (r !== undefined) return r; }
-    if (p === '/v1/chat') return { text: JSON.stringify(plan) }; if (p === '/v1/keys/free-only') { if (o.oldRouter) { const e = new Error('Not found'); e.status = 404; throw e; } return { ok: true, chat: true, pictures: !o.noPics }; } if (p === '/v1/media') return { url: 'data:image/png;base64,QUJD' }; if (/remake\/read/.test(p)) return { ok: true, title: 'Orig', author: 'A' }; return {}; };
-  const make = { SIZES: { '9:16': [1080, 1920], '16:9': [1920, 1080] }, NOT_ABLE: 'This browser cannot make the video.', canMake: async () => (o.cannot ? null : {}), preparePicture: async () => { if (o.badPic) throw new Error('x'); return { w: 1, h: 1 }; }, makeVideo: async (f, pics) => { make.got = { f: JSON.parse(JSON.stringify(f)), pics }; return { blob: { size: 5 }, hasSound: true }; } };
+    if (p === '/v1/chat') return { text: JSON.stringify(plan) }; if (p === '/v1/keys/free-only') { if (o.oldRouter) { const e = new Error('Not found'); e.status = 404; throw e; } return { ok: true, chat: true, pictures: !o.noPics, ...(o.voices && !o.noVoiceFlag ? { voices: true } : {}) }; } if (p === '/v1/voice/sources' && o.voices) return o.voices; if (p === '/v1/voice/say') return { source: 'gemini', label: 'Google Gemini', free: true, joined: false, clips: b.lines.map(() => 'data:audio/wav;base64,QUJD'), attempts: [], ...(o.said || {}) }; if (p === '/v1/media') return { url: 'data:image/png;base64,QUJD' }; if (/remake\/read/.test(p)) return { ok: true, title: 'Orig', author: 'A' }; return {}; };
+  const make = { SIZES: { '9:16': [1080, 1920], '16:9': [1920, 1080] }, NOT_ABLE: 'This browser cannot make the video.', canMake: async () => (o.cannot ? null : {}), preparePicture: async () => { if (o.badPic) throw new Error('x'); return { w: 1, h: 1 }; }, canSound: async () => !o.mute, decodeSound: async (b) => { if (b === 'bad') throw new Error('x'); const d = new Float32Array(48000 * (o.voiceSeconds || 1)).fill(0.3); return { sampleRate: 48000, numberOfChannels: 1, duration: d.length / 48000, getChannelData: () => d }; }, makeVideo: async (f, pics, dd) => { make.got = { f: JSON.parse(JSON.stringify(f)), pics, voice: dd.voice }; return { blob: { size: 5 }, hasSound: true }; } };
   global.document.createElement = ((c) => function (t) { const e = c.call(dom.window.document, t); if (t === 'canvas') { e.getContext = () => ({ fillRect() {}, drawImage() {} }); e.toDataURL = () => 'data:image/jpeg;base64,QUJD'; } return e; })(dom.window.document.createElement);
-  const ui = UI.mount(dom.window.document.getElementById('h'), { api, link: dom.window.document.getElementById('l'), status: dom.window.document.getElementById('s'), reader: R, film: F, make, muxer: {}, langs: ['English'], orders: O, saveOrder: o.saveOrder || (async (x) => { saved.push(x); return x; }), saveVideo: o.saveVideo || (async (id) => { videos.push(id); return { fid: 'v1', url: 'https://s.test/v', size: 5 }; }), dropVideo: async () => {} });
+  const ui = UI.mount(dom.window.document.getElementById('h'), { api, link: dom.window.document.getElementById('l'), status: dom.window.document.getElementById('s'), reader: R, film: F, make, muxer: {}, voice: o.voices ? V : undefined, fetch: async () => ({ arrayBuffer: async () => 'bytes' }), langs: ['English', 'Bahasa Melayu'], orders: O, saveOrder: o.saveOrder || (async (x) => { saved.push(x); return x; }), saveVideo: o.saveVideo || (async (id) => { videos.push(id); return { fid: 'v1', url: 'https://s.test/v', size: 5 }; }), dropVideo: async () => {} });
   const q = (s) => dom.window.document.querySelector(s); return { q, ui, calls, saved, videos, make, step: () => q('[data-step]:not([hidden])').getAttribute('data-step'), status: () => q('#s').textContent };
 }
 test('nothing runs on opening; every AI call is free-only and every picture call is freeOnly', async () => {
@@ -64,4 +64,37 @@ test('a plan without pictures still makes the film, asks for no picture, and say
 test('when saving the entry fails, it says to download instead of claiming it is saved', async () => {
   const t = rig({ saveOrder: async () => null }); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait();
   assert.ok(!/Saved under/.test(t.status())); assert.match(t.status(), /please download it/);
+});
+const GEM = { id: 'gemini', label: 'Google Gemini', free: true, connected: true, voices: [{ id: 'Kore', name: 'Kore (firm)' }] }, BUILT = { id: 'builtin', label: 'Built-in', free: true, connected: true, langs: ['en'] }, SM = { id: 'speechma', label: 'Speechma', free: false, connected: true };
+const all = { autoFree: ['gemini', 'builtin'], sources: [GEM, BUILT, SM, { id: 'fish', connected: false }] };
+const go = async (t) => { t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); await wait(); }, mk = async (t) => { t.q('.rmk-fmake').click(); for (let i = 0; i < 6; i++) await wait(); };
+const pick = (t, v) => { const s = t.q('.rmk-fvoice'); s.value = v; assert.strictEqual(s.value, v); s.dispatchEvent(new (t.q('body').ownerDocument.defaultView.Event)('change')); };
+test('voice: the free voice is chosen by itself, asked once for the whole film, freeOnly, and again only when the words change', async () => {
+  const t = rig({ voices: all, voiceSeconds: 9 }); await go(t); assert.strictEqual(t.q('.rmk-fvoice').value, 'auto'); assert.match(t.q('.rmk-fvnote').textContent, /Google.*EU/);
+  await mk(t); const s = () => t.calls.filter((c) => c.p === '/v1/voice/say'); assert.strictEqual(s().length, 1); assert.deepStrictEqual([s()[0].b.freeOnly, s()[0].b.source, s()[0].b.lines.length], [true, 'auto', 3]);
+  assert.strictEqual(t.make.got.voice.length, 3); assert.ok(t.make.got.f.seconds > 27, 'the film grew to fit 9 s sentences'); assert.match(t.q('.rmk-finfo').textContent, /with voice and music/); assert.match(t.status(), /Only free plans were used\. Voice: Google Gemini/);
+  t.q('.rmk-fredo').click(); for (let i = 0; i < 6; i++) await wait(); assert.strictEqual(s().length, 1, 'another look does not use up the daily free voices');
+  t.q('.rmk-fwords').click(); t.q('[data-k="say"][data-i="0"]').value = 'Other words'; await mk(t); assert.strictEqual(s().length, 2);
+});
+test('voice: a paid one is used only when picked, and the status says so; a voice that is not free is refused for a free choice', async () => {
+  let t = rig({ voices: all, said: { source: 'speechma', label: 'Speechma', free: false } }); await go(t); pick(t, 'speechma'); assert.match(t.q('.rmk-fvnote').textContent, /paid Speechma plan/); await mk(t);
+  assert.strictEqual(t.calls.find((c) => c.p === '/v1/voice/say').b.freeOnly, false); assert.match(t.status(), /used your paid plan/); assert.ok(!/Only free plans were used/.test(t.status()));
+  t = rig({ voices: all, said: { free: false } }); await go(t); await mk(t); assert.strictEqual(t.step(), '3'); assert.strictEqual(t.make.got.voice.length, 0); assert.match(t.status(), /No voice this time/);
+});
+test('voice: no voice, a router without voices and a failing voice still give a video', async () => {
+  let t = rig({ voices: all }); await go(t); pick(t, 'none'); await mk(t); assert.ok(!t.calls.some((c) => c.p === '/v1/voice/say')); assert.match(t.q('.rmk-finfo').textContent, /with music/);
+  t = rig({ voices: { autoFree: [], sources: [{ id: 'gemini', connected: false }] } }); await go(t); assert.deepStrictEqual([...t.q('.rmk-fvoice').options].map((x) => x.value), ['none', 'file']); assert.match(t.q('.rmk-fvnote').textContent, /connect Google Gemini/);
+  t = rig({ voices: all, mute: true }); await go(t); await mk(t); assert.ok(!t.calls.some((c) => c.p === '/v1/voice/say'), 'no free request is used up for nothing'); assert.match(t.status(), /cannot add sound/);
+  t = rig({ voices: all, noVoiceFlag: true }); await go(t); await mk(t); assert.ok(!t.calls.some((c) => c.p === '/v1/voice/say')); assert.match(t.status(), /needs its update/); assert.strictEqual(t.step(), '3');
+  t = rig({ voices: { autoFree: ['builtin'], sources: [BUILT] } }); t.q('.rmk-flang').value = 'Bahasa Melayu'; await go(t); assert.strictEqual(t.q('.rmk-fvoice').value, 'none', 'the built-in voice does not speak Malay');
+});
+test('voice: my own file is asked for before any picture is drawn, never sent anywhere, and the film grows to it', async () => {
+  const t = rig({ voices: all, voiceSeconds: 40 }); await go(t); pick(t, 'file'); assert.strictEqual(t.q('.rmk-fsound').hidden, false); await mk(t);
+  assert.match(t.status(), /Choose your sound file/); assert.ok(!t.calls.some((c) => c.p === '/v1/media'));
+  Object.defineProperty(t.q('.rmk-fsound'), 'files', { value: [{ size: 10, arrayBuffer: async () => 'ok' }] }); await mk(t);
+  assert.strictEqual(t.make.got.f.seconds, 41); assert.strictEqual(t.make.got.voice.length, 1); assert.ok(!t.calls.some((c) => c.p === '/v1/voice/say'));
+});
+test('voice: Stop while the pictures are drawn also stops the voice request', async () => {
+  let let_go; const t = rig({ voices: all, api: (p) => (p === '/v1/media' ? new Promise((r) => { let_go = () => r({ url: 'data:image/png;base64,QUJD' }); }) : undefined) }); await go(t); t.q('.rmk-fmake').click(); await wait(); t.q('.rmk-fstop').click(); let_go(); await wait(); await wait();
+  assert.ok(!t.calls.some((c) => c.p === '/v1/voice/say')); assert.match(t.status(), /Stopped/);
 });
