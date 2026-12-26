@@ -1,4 +1,7 @@
 /* Syok Remake UI. UMD module: window.SyokRemakeUI.mount(containerEl, deps) -> { destroy() }.
+   deps.header: the host page draws the shared Syok header (top bar) itself. Then this UI draws no top bar and no show/hide button of its own,
+   and the host uses the returned pane, place(), search(), busy() and dark(); deps.onPlace() says one of them changed, deps.onHelp() opens Help.
+   Without deps.header the UI keeps its own show/hide button.
    deps = { api, apiRaw, reader } and may be undefined (preview). This file makes no network calls itself:
    the link check and key save go through deps.api via SyokRemakeLinkReader, and only when deps.api is given.
    All sample data below is fake. Pair it with remake.css (every class there starts with rmk-). */
@@ -204,8 +207,7 @@
     container.innerHTML =
       '<div class="rmk-app" data-rmk-root>' +
       '<aside class="rmk-side" id="' + uid + '-side" aria-label="Syok Remake sidebar">' +
-        '<div class="rmk-side-head"><button type="button" class="rmk-icon-btn rmk-collapse" aria-label="Hide sidebar" title="Hide sidebar (Ctrl+B)" aria-keyshortcuts="Control+B Meta+B">' + PANEL_ICON + '</button>' +
-        '<p class="rmk-logo">' + MARK + '<span>Syok Remake</span></p></div>' +
+        '<div class="rmk-side-head"><button type="button" class="rmk-icon-btn rmk-collapse" aria-label="Hide sidebar" title="Hide sidebar (Ctrl+B)" aria-keyshortcuts="Control+B Meta+B">' + PANEL_ICON + '</button></div>' +
         '<nav class="rmk-nav" aria-label="Main">' + navHtml + '</nav>' +
         '<h2 class="rmk-tasks-h">All tasks</h2>' +
         '<ul class="rmk-tasks" aria-label="All tasks">' + taskHtml + '</ul>' +
@@ -332,6 +334,10 @@
     var qa = function (sel, r) { return Array.prototype.slice.call((r || app).querySelectorAll(sel)); };
     var overlay = q('.rmk-overlay'), filmUI = null;
     app.classList.add('rmk-light'); /* light by default, like Claude; Account > Theme switches to dark */
+    var header = !!deps.header; /* the host page draws the shared Syok header: no top bar or show/hide button of our own */
+    if (header) app.classList.add('rmk-hdr');
+    /* tells the host that the place, the pane or the theme changed */
+    function moved() { if (deps.onPlace) { try { deps.onPlace(); } catch (e) { /* the header must never break the tool */ } } }
     /* Workspace layout (Popost-style tool page, syok-ai.com/syok-remake/workspace/): one slim bar, a big heading and one big prompt card.
        Only a look: the same elements, handlers and rules as the app layout. The app keeps its own layout (deps.layout is not set there). */
     if (deps.layout === 'workspace') {
@@ -591,6 +597,7 @@
           '<span class="rmk-task-name">' + esc(o.title) + '</span><span class="rmk-sr">' + esc(ordersMod.statusLabel(o)) + '</span></a></li>';
       }).join('');
       q('.rmk-tasks-empty').hidden = orders.length > 0;
+      moved(); /* a remake's name may have just arrived */
       q('.rmk-inspo-list').innerHTML = orders.map(function (o) {
         return '<li class="rmk-li">' + orderThumb(o) + '<span class="rmk-li-t">' + esc(o.title) + '<small>' + (o.link ? esc(o.link.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + ' \u00B7 ' + esc(o.platform) : o.film ? 'Your own idea' : 'Your video file') + '</small></span>' +
           '<a class="rmk-btn rmk-sm" href="#/task/' + o.id + '" aria-label="Open remake ' + esc(o.title) + '">Open</a></li>';
@@ -704,36 +711,47 @@
       });
       if (r.name === 'task') renderTask(r.id);
       if (r.name === 'shots') openShots();
-      app.classList.remove('rmk-open');
-      burger.setAttribute('aria-expanded', 'false');
+      if (sheetClose) sheetClose(); /* Back and Forward leave no pop-up over another page */
+      if (modal) modal.close();
+      closeDrawer();
       q('.rmk-main').scrollTop = 0;
+      moved();
     }
     function go(name) { location.hash = '#/' + name; }
     on(window, 'hashchange', route);
 
     qa('.rmk-nav-btn').forEach(function (b) {
-      on(b, 'click', function () { app.classList.remove('rmk-open'); burger.setAttribute('aria-expanded', 'false'); go(b.getAttribute('data-route')); });
+      on(b, 'click', function () { closeDrawer(); go(b.getAttribute('data-route')); });
     });
 
-    /* ---------- sidebar collapse / hamburger ---------- */
+    /* ---------- sidebar show / hide ---------- */
     var mobile = function () { return window.matchMedia('(max-width: 699px)').matches; };
+    function closeDrawer() {
+      var was = app.classList.contains('rmk-open');
+      app.classList.remove('rmk-open');
+      if (mobile()) burger.setAttribute('aria-expanded', 'false');
+      if (was) moved();
+    }
+    function paneOpen() { return mobile() ? app.classList.contains('rmk-open') : !app.classList.contains('rmk-collapsed'); }
     function toggleSide() {
       if (mobile()) {
         var open = app.classList.toggle('rmk-open');
         burger.setAttribute('aria-expanded', String(open));
         q('.rmk-collapse').setAttribute('aria-label', 'Close menu');
-        if (open) { var f = q('.rmk-nav-btn'); if (f) f.focus(); } else burger.focus();
+        if (open) { var f = q('.rmk-nav-btn'); if (f) f.focus(); } else if (!header) burger.focus();
       } else {
         setSide(!app.classList.contains('rmk-collapsed'));
         try { window.localStorage.setItem(LS_SIDE, app.classList.contains('rmk-collapsed') ? '1' : ''); } catch (e) { /* storage off: not remembered */ }
-        q('.rmk-collapse').focus();
+        if (!header) (app.classList.contains('rmk-collapsed') ? burger : q('.rmk-collapse')).focus();
       }
+      moved();
     }
-    /* hidden = a narrow strip of icons that stays on screen, so the same button brings the sidebar back */
+    /* hidden = gone completely; the button in the top bar (the shared header's, or our own) brings it back */
     function setSide(hidden) {
       var b = q('.rmk-collapse'), word = hidden ? 'Show sidebar' : 'Hide sidebar';
       app.classList.toggle('rmk-collapsed', hidden);
       burger.setAttribute('aria-expanded', String(!hidden));
+      burger.setAttribute('aria-label', hidden ? word : 'Open menu');
       b.setAttribute('aria-label', word); b.setAttribute('title', word + ' (Ctrl+B)');
     }
     if (!mobile()) { try { if (window.localStorage.getItem(LS_SIDE) === '1') setSide(true); } catch (e) { /* storage off */ } }
@@ -746,19 +764,21 @@
       }
     });
     on(burger, 'click', toggleSide);
-    on(q('.rmk-collapse'), 'click', function () { if (mobile()) { app.classList.remove('rmk-open'); burger.setAttribute('aria-expanded', 'false'); burger.focus(); } else toggleSide(); });
-    on(q('.rmk-scrim'), 'click', function () { app.classList.remove('rmk-open'); burger.setAttribute('aria-expanded', 'false'); burger.focus(); });
+    on(q('.rmk-collapse'), 'click', function () { if (mobile()) { closeDrawer(); burger.focus(); } else toggleSide(); });
+    on(q('.rmk-scrim'), 'click', function () { closeDrawer(); if (!header) burger.focus(); });
 
     /* ---------- small dialog used by the account menu ---------- */
     function scriptLang() { try { var v = window.localStorage.getItem(LS_LANG); return LANGS.indexOf(v) >= 0 ? v : 'English'; } catch (e) { return 'English'; } }
+    var sheetClose = null;
     function sheet(title, html) {
-      var old = q('.rmk-sheet'); if (old) old.remove();
+      if (sheetClose) sheetClose();
       var d = document.createElement('div'); d.className = 'rmk-sheet';
       d.innerHTML = '<div class="rmk-sheet-box" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="rmk-sheet-head"><h2>' + esc(title) + '</h2>' +
         '<button type="button" class="rmk-icon-btn rmk-sheet-x" aria-label="Close">\u2715</button></div><div class="rmk-sheet-body">' + html + '</div></div>';
       app.appendChild(d);
-      app.classList.remove('rmk-open'); burger.setAttribute('aria-expanded', 'false');
-      function close() { d.remove(); document.removeEventListener('keydown', esc2); }
+      closeDrawer();
+      function close() { d.remove(); document.removeEventListener('keydown', esc2); if (sheetClose === close) sheetClose = null; }
+      sheetClose = close;
       function esc2(e) { if (e.key === 'Escape') close(); }
       document.addEventListener('keydown', esc2);
       d.addEventListener('click', function (e) {
@@ -789,11 +809,14 @@
     });
     on(menu, 'click', function (e) {
       var b = e.target.closest('[data-menu]'); if (!b) return;
-      var name = b.getAttribute('data-menu');
       closeMenu(true);
+      menuAction(b.getAttribute('data-menu'));
+    });
+    function menuAction(name) {
       if (name === 'Theme') {
         var light = app.classList.toggle('rmk-light');
         statusEl.textContent = 'Theme: ' + (light ? 'light' : 'dark') + '.';
+        moved();
       } else if (name === 'My orders') {
         var rows = qa('.rmk-task-link').map(function (a) {
           return '<li><a href="' + esc(a.getAttribute('href')) + '" data-sheet-close>' + esc(q('.rmk-task-name', a).textContent) + '</a><span>' + esc((q('.rmk-sr', a) || {}).textContent || '') + '</span></li>';
@@ -817,6 +840,7 @@
           '<select id="' + uid + '-lang" class="rmk-input rmk-langsel">' + LANGS.map(function (l) { return '<option' + (l === cur ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select>' +
           '<p class="rmk-sheet-note" role="status">Saved in this browser. Used when the AI writes a script in the Render panel. The page itself is in English only so far.</p>');
       } else if (name === 'Help') {
+        if (header && deps.onHelp) { closeDrawer(); deps.onHelp(); return; }
         window.open('https://syok-ai.com/syok-remake/#faq', '_blank', 'noopener');
         statusEl.textContent = 'Help: opened the FAQ in a new tab.';
       } else if (name === 'Log out') {
@@ -831,7 +855,7 @@
         /* the page can sign in in place (a small window, without leaving Remake); otherwise the normal sign-in link */
         if (!(typeof deps.signIn === 'function' && deps.signIn())) window.location.href = '/app/?return=' + encodeURIComponent('/syok-remake/workspace/');
       }
-    });
+    }
     on(menu, 'keydown', function (e) {
       var items = qa('[role="menuitem"]', menu), i = items.indexOf(document.activeElement);
       if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
@@ -1041,7 +1065,9 @@
       function say(t) { if (my === checkSeq) statusEl.textContent += t; }
       var missed = '';
       say(' Saving the video to your Syok storage\u2026');
-      return ordersMod.saveVideo(deps.apiRaw, o.id, file).then(function (v) { o.video = v; }, function (e) {
+      uploading++;
+      var finished = function () { uploading--; };
+      var work = ordersMod.saveVideo(deps.apiRaw, o.id, file).then(function (v) { o.video = v; }, function (e) {
         missed = ' The video itself was not saved: ' + String((e && e.message) || 'unknown error').slice(0, 160);
       }).then(function () {
         var prev = curOrder;
@@ -1055,7 +1081,10 @@
           say((o.video ? ' Saved under All tasks, with the video.' : ' Saved under All tasks.') + missed);
         });
       });
+      work.then(finished, finished);
+      return work;
     }
+    var uploading = 0;
     if (real && ordersMod && deps.apiRaw) q('.rmk-fileline').appendChild(document.createTextNode(' The video is saved to your Syok storage (up to 90 MB).'));
     on(q('.rmk-file-btn'), 'click', function () { videoInput.click(); });
     on(videoInput, 'change', function () {
@@ -1379,6 +1408,44 @@
       q('.rmk-modal-x', overlay).focus();
     }
 
+    /* ---------- what the shared header asks about (deps.header) ---------- */
+    function ordersSheet() { menuAction('My orders'); }
+    function navName(route) { var n = navList.filter(function (x) { return x[0] === route; })[0]; return n ? n[1] : 'Home'; }
+    /* where the person is; the last entry is the current page */
+    function place() {
+      var r = parseRoute();
+      if (r.name !== 'task') return [{ t: navName(r.name) }];
+      var list = real ? orders : data.tasks, t = list.filter(function (x) { return x.id === r.id; })[0] || (real ? null : list[0]);
+      return [{ t: 'All tasks', run: ordersSheet }, { t: t ? (t.title || t.name) : 'Remake' }];
+    }
+    function search() {
+      var out = [];
+      navList.forEach(function (n) { if (n[0] !== 'shots' || ShotUI) out.push({ t: n[1], s: 'Page', k: n[0], run: function () { go(n[0]); } }); });
+      (real ? orders : data.tasks).slice(0, 100).forEach(function (t) { out.push({ t: t.title || t.name, s: 'Task', k: 'remake order', run: function () { go('task/' + t.id); } }); });
+      data.starters.forEach(function (x, i) { out.push({ t: x[0], s: 'Template', k: x[1], run: function () { go('starters'); setTimeout(function () { var b = q('[data-open="' + i + '"]'); if (b) b.click(); }, 0); } }); });
+      EXS.forEach(function (x) {
+        out.push({ t: x.title, s: 'Template', k: x.id + ' ' + x.category + ' ' + x.tagline, run: function () {
+          go('starters');
+          if (exBox) { exList = ''; exCat = ''; exQ.value = x.title; exPressed('data-wslist', 'aria-selected', q('[data-wslist=""]', exBox)); exPressed('data-wscat', 'aria-pressed', q('[data-wscat=""]', exBox)); exPaint(); }
+        } });
+      });
+      [['My orders', 'My orders'], ['Connections & API keys', 'Connections & API keys'], ['Language', 'Language'], ['Theme', 'Theme: light or dark']].forEach(function (a) {
+        out.push({ t: a[1], s: 'Action', k: 'settings', run: function () { menuAction(a[0]); } });
+      });
+      return out;
+    }
+    /* true only when leaving now would lose work: something is being made or saved, or typed words are not used yet */
+    var editedLine = null;
+    on(app, 'input', function (e) { if (e.target.closest('.rmk-frows')) editedLine = e.target; });
+    function busy() {
+      if (uploading > 0 || (filmUI && (filmUI.busy() || (filmUI.unsaved && filmUI.unsaved()))) || (shotUI && shotUI.busy && shotUI.busy())) return true;
+      var change = q('.rmk-fchange'); if (!change) return false;
+      var step = q('.rmk-film [data-step]:not([hidden])'); step = step ? step.getAttribute('data-step') : '1';
+      if (step === '3') return false; /* the video is made and safe (see unsaved above): its words are saved */
+      if (editedLine && editedLine.isConnected) return true;
+      return step === '1' && !!(change.value.trim() || link.value.trim());
+    }
+
     /* ---------- start ---------- */
     if (!location.hash) { try { history.replaceState(null, '', '#/remake'); } catch (e) { location.hash = '#/remake'; } }
     route();
@@ -1404,6 +1471,9 @@
 
     return {
       getReference: function () { return reference; },
+      pane: { open: paneOpen, toggle: toggleSide, width: function () { return q('.rmk-side').getBoundingClientRect().width; } },
+      place: place, search: search, busy: busy,
+      dark: function () { return !app.classList.contains('rmk-light'); },
       destroy: function () {
         if (faceUI) faceUI.destroy();
         if (shotUI) shotUI.destroy();
