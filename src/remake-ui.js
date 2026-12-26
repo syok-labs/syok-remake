@@ -330,7 +330,7 @@
     var app = container.querySelector('[data-rmk-root]');
     var q = function (sel, r) { return (r || app).querySelector(sel); };
     var qa = function (sel, r) { return Array.prototype.slice.call((r || app).querySelectorAll(sel)); };
-    var overlay = q('.rmk-overlay');
+    var overlay = q('.rmk-overlay'), filmUI = null;
     app.classList.add('rmk-light'); /* light by default, like Claude; Account > Theme switches to dark */
     /* Workspace layout (Popost-style tool page, syok-ai.com/syok-remake/workspace/): one slim bar, a big heading and one big prompt card.
        Only a look: the same elements, handlers and rules as the app layout. The app keeps its own layout (deps.layout is not set there). */
@@ -362,6 +362,25 @@
         } catch (e) { /* the panel is optional: the page works without it */ }
       }
       if (wsHome && wsBox) { homeLayout(wsHome, wsOpts); tidyHome(wsHome); }
+      if (wsHome) filmHome(wsHome);
+    }
+
+    /* The three-step film screen (src/filmui.js) replaces the old check, options and Final test controls on the workspace page.
+       The link box and status line are MOVED into it, so the trending list, a link from the front page and saved remakes keep using them. */
+    function filmHome(home) {
+      var W = typeof window !== 'undefined' ? window : {}, UI = deps.filmUI || W.SyokRemakeFilmUI, FM = deps.film || W.SyokRemakeFilm, MK = deps.filmMake || W.SyokRemakeFilmMake, MX = deps.muxer || W.Mp4Muxer;
+      var om = deps.orders || W.SyokRemakeOrders, rd = deps.linkReader || W.SyokRemakeLinkReader;
+      if (!UI || !FM || !MK || !MX || !deps.api) return;
+      var col = q('.rmk-hm-main', home) || home, linkEl = q('.rmk-link', home), st = q('.rmk-status', home), h1 = q('.rmk-h1', home);
+      Array.prototype.slice.call(col.children).forEach(function (el) { el.hidden = true; });
+      var fin = q('.rmk-final', home); if (fin) fin.classList.add('rmk-gone');
+      var box = document.createElement('div'), hostEl = document.createElement('div'); box.className = 'rmk-film-wrap';
+      box.appendChild(h1); box.appendChild(hostEl); col.insertBefore(box, col.firstChild);
+      filmUI = UI.mount(hostEl, { api: deps.api, link: linkEl, status: st, reader: rd, film: FM, make: MK, muxer: MX, langs: LANGS, lang: function () { return scriptLang(); },
+        fetch: deps.fetch || (W.fetch && W.fetch.bind(W)), orders: real && deps.apiRaw ? om : null,
+        saveOrder: function (o) { return saveOrder(o); },
+        saveVideo: real && deps.apiRaw && om ? function (id, blob) { return om.saveVideo(deps.apiRaw, id, blob); } : null,
+        dropVideo: function (fid) { return om.drop(deps.apiRaw, fid); } });
     }
 
     /* Workspace Home shows each control once: the toolbar in the link box covers the file, shot list and character buttons.
@@ -535,7 +554,7 @@
         if (c) { plat = c.getAttribute('data-plat'); qa('[data-plat]', box).forEach(function (b) { b.setAttribute('aria-pressed', String(b === c)); }); if (plat !== 'youtube' || data) paint(); return; }
         var u = e.target.closest('.rmk-tr-use'); if (!u) return;
         var input = q('.rmk-link'); input.value = u.getAttribute('data-url'); input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.scrollIntoView({ block: 'center' }); input.focus({ preventScroll: true });
+        input.scrollIntoView({ block: 'center' }); if (filmUI) filmUI.linkArrived(); else input.focus({ preventScroll: true });
       });
       (deps.fetch || window.fetch.bind(window))(deps.trendingUrl, { credentials: 'omit' })
         .then(function (r) { if (!r.ok) throw new Error('none'); return r.json(); })
@@ -568,12 +587,12 @@
       var r = parseRoute();
       q('.rmk-tasks').innerHTML = orders.map(function (o) {
         return '<li><a class="rmk-task-link" href="#/task/' + o.id + '" data-task="' + o.id + '"' + (r.name === 'task' && r.id === o.id ? ' aria-current="page"' : '') + '>' +
-          '<span class="rmk-dot rmk-s-' + (o.status === 'planned' ? 'done' : 'checking') + '" aria-hidden="true"></span>' +
+          '<span class="rmk-dot rmk-s-' + (o.status === 'planned' || o.status === 'made' ? 'done' : 'checking') + '" aria-hidden="true"></span>' +
           '<span class="rmk-task-name">' + esc(o.title) + '</span><span class="rmk-sr">' + esc(ordersMod.statusLabel(o)) + '</span></a></li>';
       }).join('');
       q('.rmk-tasks-empty').hidden = orders.length > 0;
       q('.rmk-inspo-list').innerHTML = orders.map(function (o) {
-        return '<li class="rmk-li">' + orderThumb(o) + '<span class="rmk-li-t">' + esc(o.title) + '<small>' + (o.link ? esc(o.link.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + ' \u00B7 ' + esc(o.platform) : 'Your video file') + '</small></span>' +
+        return '<li class="rmk-li">' + orderThumb(o) + '<span class="rmk-li-t">' + esc(o.title) + '<small>' + (o.link ? esc(o.link.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + ' \u00B7 ' + esc(o.platform) : o.film ? 'Your own idea' : 'Your video file') + '</small></span>' +
           '<a class="rmk-btn rmk-sm" href="#/task/' + o.id + '" aria-label="Open remake ' + esc(o.title) + '">Open</a></li>';
       }).join('');
       q('.rmk-inspo-empty').hidden = orders.length > 0;
@@ -594,6 +613,31 @@
         return null;
       });
     }
+    /* a film made with the three steps: watch, download, change the words, delete */
+    function filmOrder(o, info, tl) {
+      tl.innerHTML = '';
+      info.innerHTML = (o.video ? '<video class="rmk-order-video" controls preload="metadata" src="' + esc(o.video.url) + '"></video>' : '') +
+        '<p class="rmk-note">' + ordersMod.clock(o.durationSec) + ' long' + (o.link ? ' \u00B7 <a href="' + esc(o.link) + '" target="_blank" rel="noopener noreferrer">Open the original</a>' : '') + (o.video ? '' : ' \u00B7 The words are saved. The video is not made yet.') + '</p>' +
+        '<p class="rmk-row">' + (o.video ? '<button type="button" class="rmk-btn rmk-primary rmk-order-down">Download MP4</button> ' : '') + '<button type="button" class="rmk-btn rmk-order-words">Change the words</button> <button type="button" class="rmk-btn rmk-order-del">Delete this remake</button></p>' +
+        (o.video ? '<p class="rmk-note">Anyone you give the video\u2019s web address to can watch it.</p>' : '');
+      var dl = q('.rmk-order-down', info);
+      if (dl) dl.onclick = function () {
+        dl.disabled = true;
+        (deps.fetch || window.fetch.bind(window))(o.video.url).then(function (r) { if (!r.ok) throw new Error('no file'); return r.blob(); }).then(function (b) {
+          var a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = (o.title.replace(/[^\w .-]+/g, '').trim().slice(0, 50) || 'My video') + '.mp4'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+        }).catch(function () { q('.rmk-task-msg').textContent = 'The saved video could not be downloaded. Press play, or try again in a minute.'; }).then(function () { dl.disabled = false; });
+      };
+      var w = q('.rmk-order-words', info);
+      if (!filmUI) w.hidden = true;
+      w.onclick = function () { var ok = filmUI.open(o); go('remake'); if (ok) curOrder = o; };
+      q('.rmk-order-del', info).onclick = function () { deleteOrder(this, o); };
+    }
+    function deleteOrder(b, o) {
+      if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to delete for good'; return; }
+      b.disabled = true;
+      ordersMod.remove(deps.apiRaw, o.id).then(function () { orders = orders.filter(function (x) { return x.id !== o.id; }); if (curOrder && curOrder.id === o.id) curOrder = null; paintOrders(); go('remake'); statusEl.textContent = 'Remake deleted from your storage.'; },
+        function (e) { b.disabled = false; q('.rmk-task-msg').textContent = String((e && e.message) || 'Could not delete.').slice(0, 160); });
+    }
     function renderOrder(id) {
       var o = orders.filter(function (x) { return x.id === id; })[0];
       var info = q('.rmk-order-info'), tl = q('.rmk-timeline'), pill = q('.rmk-task-status');
@@ -605,7 +649,8 @@
         return;
       }
       q('#' + uid + '-h-task').textContent = o.title;
-      pill.textContent = ordersMod.statusLabel(o); pill.className = 'rmk-pill rmk-task-status ' + (o.status === 'planned' ? 'rmk-pass' : 'rmk-fail');
+      pill.textContent = ordersMod.statusLabel(o); pill.className = 'rmk-pill rmk-task-status ' + (o.status === 'planned' || o.status === 'made' ? 'rmk-pass' : 'rmk-fail');
+      if (o.film) { filmOrder(o, info, tl); return; }
       var th = ordersMod.thumb(o);
       info.innerHTML = (th ? '<img class="rmk-order-cover" alt="" src="' + esc(th) + '">' : '') +
         '<p class="rmk-note">' + (o.author ? 'By ' + esc(o.author) + ' \u00B7 ' : '') + (o.link ? esc(o.platform) : 'Your video file') + (o.durationSec ? ' \u00B7 ' + ordersMod.clock(o.durationSec) + ' long' : '') +
@@ -614,21 +659,16 @@
           '<p class="rmk-note"><a href="' + esc(o.video.url) + '" target="_blank" rel="noopener noreferrer">Open your saved video</a>. Anyone you give this web address to can watch it.</p>' : '') +
         '<p class="rmk-note">' + (!o.link ? (o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. No clip has been made or charged.'
           : o.frames.length + ' reference frames are saved. There is no scene plan: a plan needs a video of 3 minutes or less.')
-          : o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. The finished video cannot be made from here yet; no clip has been made or charged.'
-          : 'The link is checked. Next: reopen it and press \u201CGet reference frames\u201D to plan the scenes.') + '</p>' +
+          : o.status === 'planned' ? o.scenes.length + ' scenes planned from ' + o.frames.length + ' reference frames. ' + (filmUI ? 'Reopen it to make a finished video.' : 'No clip has been made or charged.')
+          : filmUI ? 'The link is checked. Reopen it to make your version.' : 'The link is checked. Next: reopen it and press \u201CGet reference frames\u201D to plan the scenes.') + '</p>' +
         '<p class="rmk-row">' + (o.link ? '<button type="button" class="rmk-btn rmk-primary rmk-order-reopen">Reopen on the Remake page</button> ' : '') + '<button type="button" class="rmk-btn rmk-order-del">Delete this remake</button></p>';
       tl.innerHTML = o.scenes.map(function (sc, i) {
         var f = ordersMod.frameFor(o, sc);
         return '<li class="rmk-scene"><div class="rmk-scene-top"><span class="rmk-time">Scene ' + (i + 1) + ' \u00B7 ' + ordersMod.clock(sc.start) + ' - ' + ordersMod.clock(sc.end) + '</span>' +
           '<span class="rmk-pill">Planned</span></div>' + (f ? '<img class="rmk-order-frame" alt="Nearest reference frame for scene ' + (i + 1) + '" src="' + esc(f) + '">' : '') + '</li>';
       }).join('');
-      if (o.link) q('.rmk-order-reopen', info).onclick = function () { link.value = o.link; link.dispatchEvent(new Event('input', { bubbles: true })); curOrder = o; go('remake'); link.focus(); };
-      q('.rmk-order-del', info).onclick = function () {
-        var b = this; if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to delete for good'; return; }
-        b.disabled = true;
-        ordersMod.remove(deps.apiRaw, o.id).then(function () { orders = orders.filter(function (x) { return x.id !== o.id; }); if (curOrder && curOrder.id === o.id) curOrder = null; paintOrders(); go('remake'); statusEl.textContent = 'Remake deleted from your storage.'; },
-          function (e) { b.disabled = false; q('.rmk-task-msg').textContent = String((e && e.message) || 'Could not delete.').slice(0, 160); });
-      };
+      if (o.link) q('.rmk-order-reopen', info).onclick = function () { link.value = o.link; link.dispatchEvent(new Event('input', { bubbles: true })); curOrder = o; go('remake'); if (filmUI) filmUI.linkArrived(); else link.focus(); };
+      q('.rmk-order-del', info).onclick = function () { deleteOrder(this, o); };
     }
     function renderTask(id) {
       if (real) { renderOrder(id); return; }
@@ -1359,7 +1399,7 @@
       if (!p || typeof p.u !== 'string' || p.u.length > 2000 || !/^https?:\/\/\S+$/i.test(p.u) || !(Date.now() - p.t >= 0 && Date.now() - p.t < 3600000)) return;
       var input = q('.rmk-link');
       input.value = p.u; input.dispatchEvent(new Event('input', { bubbles: true }));
-      q('[data-panel="remake"] .rmk-status').textContent = 'Your link from the front page is here. Press the arrow to check it. Nothing has run yet.';
+      if (filmUI) filmUI.linkArrived(); else q('[data-panel="remake"] .rmk-status').textContent = 'Your link from the front page is here. Press the arrow to check it. Nothing has run yet.';
     }
 
     return {
