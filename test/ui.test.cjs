@@ -849,7 +849,7 @@ function findChromium() {
     assert.ok(await page6.locator('.rmk-bar').isHidden() && await page6.locator('.rmk-collapse').isHidden());
     const box = await page6.locator('.rmk-app').boundingBox();
     assert.deepStrictEqual([box.y, box.height], [52, 748]);
-    assert.strictEqual(await page6.evaluate(() => window.rmkHandle.pane.width()), 208);
+    assert.strictEqual(await page6.evaluate(() => window.rmkHandle.pane.width()), 240);
     const before = await page6.evaluate(() => window.__moved);
     await page6.evaluate(() => window.rmkHandle.pane.toggle());
     assert.strictEqual(await page6.evaluate(() => window.rmkHandle.pane.open()), false);
@@ -962,7 +962,7 @@ function findChromium() {
     const vw = page5.viewportSize().width;
     if (vw >= 700) {
       assert.ok(await page5.locator('.rmk-side').isVisible(), 'sidebar is open on a wide screen');
-      assert.strictEqual(Math.round((await page5.locator('.rmk-side').boundingBox()).width), 208);
+      assert.strictEqual(Math.round((await page5.locator('.rmk-side').boundingBox()).width), 240);
     }
     // Home has no style cards: only a link to the Templates screen, which holds them all
     assert.strictEqual(await page5.locator('[data-panel="remake"] .rmk-wscard').count(), 0, 'no cards on Home');

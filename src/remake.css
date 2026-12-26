@@ -557,7 +557,7 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app .rmk-menu button:hover { background: var(--rmk-panel-hi); color: var(--rmk-text); }
 @media (min-width: 700px) {
   .rmk-app .rmk-side { flex: 0 0 288px; width: 288px; }
-  .rmk-app.rmk-ws .rmk-side { flex: 0 0 208px; width: 208px; }
+  .rmk-app.rmk-ws .rmk-side { flex: 0 0 240px; width: 240px; }
   /* hidden sidebar: gone completely. Without the shared header a slim bar with the button stays, so it can come back */
   .rmk-app.rmk-collapsed .rmk-side, .rmk-app.rmk-ws.rmk-collapsed .rmk-side { display: none; }
   .rmk-app.rmk-ws.rmk-collapsed:not(.rmk-hdr) .rmk-bar { display: flex; padding: 8px 12px; }
