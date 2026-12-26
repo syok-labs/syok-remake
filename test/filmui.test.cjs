@@ -9,7 +9,7 @@ function rig(o) {
   global.URL.createObjectURL = () => 'blob:x'; global.URL.revokeObjectURL = () => {}; dom.window.HTMLMediaElement.prototype.pause = () => {};
   const calls = [], saved = [], videos = [];
   const api = async (p, x) => { const b = x && x.body ? JSON.parse(x.body) : {}; calls.push({ p, b, h: (x && x.headers) || {} }); if (o.api) { const r = await o.api(p, b, calls); if (r !== undefined) return r; }
-    if (p === '/v1/chat') return { text: JSON.stringify(plan) }; if (p === '/v1/media') return { url: 'data:image/png;base64,QUJD' }; if (/remake\/read/.test(p)) return { ok: true, title: 'Orig', author: 'A' }; return {}; };
+    if (p === '/v1/chat') return { text: JSON.stringify(plan) }; if (p === '/v1/media' && b.freeOnly === 'check') { const e = new Error(o.oldRouter ? '`prompt` is required' : '`freeOnly` must be true or false.'); e.status = 400; throw e; } if (p === '/v1/media') return { url: 'data:image/png;base64,QUJD' }; if (/remake\/read/.test(p)) return { ok: true, title: 'Orig', author: 'A' }; return {}; };
   const make = { SIZES: { '9:16': [1080, 1920], '16:9': [1920, 1080] }, NOT_ABLE: 'This browser cannot make the video.', canMake: async () => (o.cannot ? null : {}), preparePicture: async () => { if (o.badPic) throw new Error('x'); return { w: 1, h: 1 }; }, makeVideo: async (f, pics) => { make.got = { f: JSON.parse(JSON.stringify(f)), pics }; return { blob: { size: 5 }, hasSound: true }; } };
   global.document.createElement = ((c) => function (t) { const e = c.call(dom.window.document, t); if (t === 'canvas') { e.getContext = () => ({ fillRect() {}, drawImage() {} }); e.toDataURL = () => 'data:image/jpeg;base64,QUJD'; } return e; })(dom.window.document.createElement);
   const ui = UI.mount(dom.window.document.getElementById('h'), { api, link: dom.window.document.getElementById('l'), status: dom.window.document.getElementById('s'), reader: R, film: F, make, muxer: {}, langs: ['English'], orders: O, saveOrder: async (x) => { saved.push(x); return x; }, saveVideo: o.saveVideo || (async (id) => { videos.push(id); return { fid: 'v1', url: 'https://s.test/v', size: 5 }; }), dropVideo: async () => {} });
@@ -20,7 +20,7 @@ test('nothing runs on opening; every AI call is free-only and every picture call
   t.q('#l').value = 'https://www.youtube.com/shorts/Dk46yv5j2WU'; t.q('.rmk-fwrite').click(); await wait();
   assert.strictEqual(t.step(), '2'); t.q('.rmk-fmake').click(); await wait(); await wait(); assert.strictEqual(t.step(), '3');
   for (const c of t.calls.filter((x) => x.p === '/v1/chat')) { assert.strictEqual(c.h['X-Syok-Mode'], 'free'); assert.strictEqual(c.h['X-Syok-Ceiling'], 'free'); }
-  for (const c of t.calls.filter((x) => x.p === '/v1/media')) { assert.strictEqual(c.b.freeOnly, true); assert.strictEqual(c.b.kind, 'image'); }
+  assert.strictEqual(t.calls.find((x) => x.p === '/v1/media').b.freeOnly, 'check'); for (const c of t.calls.filter((x) => x.p === '/v1/media' && x.b.prompt)) { assert.strictEqual(c.b.freeOnly, true); assert.strictEqual(c.b.kind, 'image'); }
   assert.deepStrictEqual([...new Set(t.calls.map((x) => x.p))].sort(), ['/v1/chat', '/v1/effects/remake/read', '/v1/media']);
   assert.match(t.status(), /Nothing was charged/); assert.match(t.status(), /Saved under All tasks/); assert.strictEqual(t.saved.at(-1).status, 'made'); assert.strictEqual(t.saved.at(-1).video.fid, 'v1'); assert.strictEqual(new Set(t.saved.map((x) => x.id)).size, 1);
 });
@@ -46,10 +46,14 @@ test('a browser that cannot make videos is told before any picture is asked for'
 });
 test('missing pictures are admitted, and a failed save says to download', async () => {
   const t = rig({ badPic: true, saveVideo: async () => { throw new Error('Storage full.'); } }); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait();
-  assert.strictEqual(t.step(), '3'); assert.match(t.status(), /1 of 1 pictures could not be made/); assert.match(t.status(), /Storage full.*download it/); assert.strictEqual(t.calls.filter((c) => c.p === '/v1/media').length, 2);
+  assert.strictEqual(t.step(), '3'); assert.match(t.status(), /1 of 1 pictures could not be made/); assert.match(t.status(), /Storage full.*download it/); assert.strictEqual(t.calls.filter((c) => c.p === '/v1/media' && c.b.prompt).length, 2);
 });
 test('a saved film opens again with its words and pictures, without a new picture call', async () => {
   const t = rig(); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait();
   const o = O.parse(JSON.stringify(t.saved.at(-1))); assert.ok(o); const t2 = rig(); assert.strictEqual(t2.ui.open(o), true); assert.strictEqual(t2.step(), '2'); t2.q('.rmk-fmake').click(); await wait(); await wait();
   assert.strictEqual(t2.step(), '3'); assert.strictEqual(t2.calls.length, 0); assert.strictEqual(t2.saved.at(-1).id, o.id);
+});
+test('an older router that does not know freeOnly is never asked for a picture; the film is made with words only and says why', async () => {
+  const t = rig({ oldRouter: true }); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait();
+  const m = t.calls.filter((c) => c.p === '/v1/media'); assert.strictEqual(m.length, 1); assert.deepStrictEqual(m[0].b, { kind: 'image', freeOnly: 'check' }); assert.strictEqual(t.step(), '3'); assert.match(t.status(), /router needs its latest update/);
 });

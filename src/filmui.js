@@ -25,6 +25,14 @@
     });
   }
 
+  /** True only when the user's router knows the freeOnly switch. An older router would ignore it and could use a paid key, so then no
+      picture is asked for at all. There is no prompt in this question, so neither an old nor a new router can make (or charge for) anything. */
+  function picturesAreFree(api) {
+    return api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: 'check' }) }).then(function () { return false; }, function (e) {
+      return !!(e && e.status === 400 && /freeOnly/.test(String(e.message)));
+    });
+  }
+
   function toBlob(src, fetchFn) {
     if (/^data:image\//.test(src)) return Promise.resolve(src);
     if (!/^https:\/\//.test(src)) return Promise.reject(new Error('No picture came back.'));
@@ -118,20 +126,23 @@
     function getPictures(f, signal) {
       var used = {}, ink = F.LOOKS[f.look].ink, missed = 0, shown = [];
       f.scenes.forEach(function (s) { if (s.picture >= 0) used[s.picture] = 1; });
-      return Object.keys(used).reduce(function (p, k, n, all) {
+      var need = Object.keys(used).some(function (k) { return !pics[f.pictures[k].name + '|' + f.pictures[k].draw]; });
+      return (need ? picturesAreFree(deps.api) : Promise.resolve(true)).then(function (free) { return draw(free); });
+      function draw(free) { return Object.keys(used).reduce(function (p, k, n, all) {
         return p.then(function () {
           if (signal.aborted) return;
           var spec = f.pictures[k], key = spec.name + '|' + spec.draw;
           say('Drawing picture ' + (n + 1) + ' of ' + all.length + ' (free)\u2026');
           function get(tries) {
             var saved = pics[key];
+            if (!saved && !free) { missed++; return Promise.resolve(); }
             return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', prompt: F.picturePrompt(spec) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }))
               .then(function (src) { return K.preparePicture(src, ink).then(function (x) { pics[key] = src; shown[k] = x; }); })
               .catch(function (e) { delete pics[key]; if (tries > 0 && !signal.aborted) return get(tries - 1); missed++; });
           }
           return get(1);
         });
-      }, Promise.resolve()).then(function () { return { list: shown, missed: missed, total: Object.keys(used).length }; });
+      }, Promise.resolve()).then(function () { return { list: shown, missed: missed, total: Object.keys(used).length, old: !free }; }); }
     }
     /** Small JPEG copies, so a saved film can be opened again with the same pictures. */
     function keepPictures(list) {
@@ -157,7 +168,7 @@
       }).then(function (v) {
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(v.blob); show(url, v.hasSound);
-        var missed = got.missed ? ' ' + got.missed + ' of ' + got.total + ' pictures could not be made for free just now, so those scenes use words only. Press Make it to try again.' : '';
+        var missed = got.missed ? ' ' + got.missed + ' of ' + got.total + ' pictures could not be made for free' + (got.old ? ' because your Syok router needs its latest update' : ' just now') + ', so those scenes use words only. Press Make it to try again.' : '';
         var done = 'Your video is ready (' + Math.round((Date.now() - t0) / 1000) + ' s to make). Nothing was charged.' + missed;
         say(done);
         if (!deps.saveVideo || !deps.orders) return;
@@ -198,5 +209,5 @@
       busy: function () { return !!busy; }
     };
   }
-  return { mount: mount, writePlan: writePlan, fileName: fileName };
+  return { mount: mount, writePlan: writePlan, picturesAreFree: picturesAreFree, fileName: fileName };
 });
