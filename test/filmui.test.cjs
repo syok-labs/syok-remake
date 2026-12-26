@@ -46,7 +46,7 @@ test('a browser that cannot make videos is told before any picture is asked for'
 });
 test('missing pictures are admitted, and a failed save says to download', async () => {
   const t = rig({ badPic: true, saveVideo: async () => { throw new Error('Storage full.'); } }); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait();
-  assert.strictEqual(t.step(), '3'); assert.match(t.status(), /1 of 1 pictures could not be made/); assert.match(t.status(), /Storage full.*download it/); assert.strictEqual(t.calls.filter((c) => c.p === '/v1/media' && c.b.prompt).length, 2);
+  assert.strictEqual(t.step(), '3'); assert.match(t.status(), /1 of 1 pictures could not be made/); assert.match(t.status(), /Storage full.*download it/); assert.strictEqual(new Set(t.calls.filter((c) => c.p === '/v1/media').map((c) => c.b.prompt)).size, 3, 'three different requests: the same one would bring the same picture'); assert.ok(t.calls.filter((c) => c.p === '/v1/media').every((c) => c.b.freeOnly === true && /no people/.test(c.b.prompt)));
 });
 test('a saved film opens again with its words and pictures, without a new picture call', async () => {
   const t = rig(); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait();
