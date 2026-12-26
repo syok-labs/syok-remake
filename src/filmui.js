@@ -12,16 +12,26 @@
   function clock(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function fileName(t) { return (String(t).replace(/[^\w .-]+/g, '').trim().slice(0, 50) || 'My video') + '.mp4'; }
 
-  /** The words, from the user's free AI connections only. One more try when the reply is not usable. */
-  function writePlan(api, film, o) {
-    var p = film.planPrompt(o);
-    function ask(extra) {
-      return api('/v1/chat', { method: 'POST', headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', temperature: 0.5, messages: [{ role: 'system', content: p.system + (extra || '') }, { role: 'user', content: p.user }] }) })
-        .then(function (r) { return film.readPlan(String((r && r.text) || ''), o); });
+  /** A free AI that is slow must not leave the page waiting for minutes. Nothing is heard from a request that was given up. */
+  function inTime(ask, ms) {
+    var t, c = new AbortController();
+    return Promise.race([ask(c.signal), new Promise(function (ok, bad) {
+      t = setTimeout(function () { var e = new Error('The free AI took too long. Press Write my version to try again.'); e.status = 408; bad(e); c.abort(); }, ms);
+    })]).finally(function () { clearTimeout(t); });
+  }
+  /** The words, from the user's free AI connections only. One more try when the reply is not usable or does not come: the free AIs count
+      requests by the minute, so when the first one was full, the second try is usually answered in seconds. */
+  function writePlan(api, film, o, slow) {
+    var p = film.planPrompt(o), wait = o.wait || [45000, 100000];
+    function ask(extra, ms) {
+      return inTime(function (signal) {
+        return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', temperature: 0.5, messages: [{ role: 'system', content: p.system + extra }, { role: 'user', content: p.user }] }) });
+      }, ms).then(function (r) { return film.readPlan(String((r && r.text) || ''), o); });
     }
-    return ask().catch(function (e) {
-      if (e && e.status) throw e; // the service said no: asking again would not help
-      return ask('\nYour last reply could not be used. Send only the complete JSON object.');
+    return ask('', wait[0]).catch(function (e) {
+      if (e && e.status && e.status !== 408) throw e; // the service said no: asking again would not help
+      if (e && e.status) { if (slow) slow(); return ask('', wait[1]); }
+      return ask('\nYour last reply could not be used. Do not ask anything. Send only the complete JSON object.', wait[1]);
     });
   }
 
@@ -188,7 +198,7 @@
         if (r.ok) o.title = r.title;
         last = { link: plan && plan.canonicalUrl && /^https:/.test(plan.canonicalUrl) ? plan.canonicalUrl : '', o: o };
         say((r.ok ? 'Found: \u201C' + r.title + '\u201D. ' : o.note || '') + 'Writing your version (free, usually under a minute)\u2026');
-        return writePlan(deps.api, F, o).then(function (f) {
+        return writePlan(deps.api, F, o, function () { if (my === seq) say('The free AI is slow right now. Trying once more\u2026'); }).then(function (f) {
           if (my !== seq) return;
           film = f; order = null; rows(); loadVoices(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
           return store();

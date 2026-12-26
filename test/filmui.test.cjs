@@ -117,3 +117,12 @@ test('phone: the screen stays on while the video is made, again after coming bac
   const n = log.length; see(true); see(false); await wait(); assert.strictEqual(log.length, n, 'not asked again after it is over');
   t.q('.rmk-fmake').click(); await wait(); await wait(); finish(new Error('Something else')); await wait(); await wait(); assert.strictEqual(t.status(), 'Something else', 'an ordinary problem is not blamed on leaving the page');
 });
+test('an AI that asks a question back is told not to and asked once more; a slow one is given up and asked once more, then plain words', async () => {
+  const t = rig({ api: (p, b, calls) => { if (p === '/v1/chat' && calls.filter((c) => c.p === p).length === 1) return { text: 'Do you want all three drinks or only two?' }; } });
+  await go(t); assert.strictEqual(t.step(), '2'); assert.match(t.calls.filter((c) => c.p === '/v1/chat')[1].b.messages[0].content, /Do not ask anything\./);
+  const o = { change: 'a quiz about fruits', seconds: 15, wait: [10, 10] }; let n = 0, slow = 0; const signals = [];
+  const film = await UI.writePlan((p, x) => { signals.push(x.signal); return ++n === 1 ? new Promise(() => {}) : Promise.resolve({ text: JSON.stringify(plan) }); }, F, o, () => slow++);
+  assert.ok(film.scenes.length); assert.deepStrictEqual([n, slow, signals[0].aborted, signals[1].aborted], [2, 1, true, false], 'the first request is cancelled, the second is used');
+  n = 0; await assert.rejects(UI.writePlan(() => { n++; return new Promise(() => {}); }, F, o), /took too long.*try again/); assert.strictEqual(n, 2);
+  n = 0; await assert.rejects(UI.writePlan(() => { n++; const e = new Error('Daily limit'); e.status = 429; return Promise.reject(e); }, F, o), /Daily limit/); assert.strictEqual(n, 1);
+});
