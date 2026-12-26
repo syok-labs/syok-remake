@@ -55,7 +55,7 @@
       '<section class="rmk-fcard" data-step="1" aria-label="Step 1 of 3: link and change">' +
         '<div class="rmk-flink"></div>' +
         '<label class="rmk-flabel" for="' + uid + 'c">What should be different?</label>' +
-        '<textarea class="rmk-fchange" id="' + uid + 'c" rows="3" maxlength="600" placeholder="Example: same guessing game, but with Malaysian fruits: durian, rambutan, mangosteen"></textarea>' +
+        '<textarea class="rmk-fchange" id="' + uid + 'c" rows="3" maxlength="600" placeholder="Example: same guessing game, but with tropical fruits: durian, rambutan, mangosteen"></textarea>' +
         '<div class="rmk-frow"><select class="rmk-flook" aria-label="Look">' + opts([['', 'Look: pick for me']].concat(Object.keys(F.LOOKS).map(function (k) { return [k, F.LOOKS[k].label]; })), '') + '</select>' +
         '<select class="rmk-fshape" aria-label="Shape">' + opts([['9:16', '9:16 tall'], ['16:9', '16:9 wide']], '9:16') + '</select>' +
         '<select class="rmk-flen" aria-label="Length">' + opts(F.LENGTHS.map(function (n) { return [String(n), n + ' s']; }), '30') + '</select>' +
