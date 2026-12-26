@@ -118,6 +118,17 @@
   }
 
   /** deps: { film: SyokRemakeFilm, muxer: Mp4Muxer }. onProgress(0..1). signal: AbortSignal. Resolves {blob, hasSound, seconds}. */
+  /** Lets the page do other work. Not a timer: browsers slow timers down in a tab that is in the background, which made a 30 s film take minutes. */
+  function breathe() {
+    return new Promise(function (ok) {
+      if (!root.MessageChannel) { setTimeout(ok, 0); return; }
+      var c = new root.MessageChannel(); c.port1.onmessage = function () { c.port1.close(); ok(); }; c.port2.postMessage(0);
+    });
+  }
+  /** Waits until the encoder has taken a frame off its list (the timer is only for browsers without that signal). */
+  function room(enc) {
+    return new Promise(function (ok) { var t = setTimeout(done, 50); function done() { clearTimeout(t); enc.ondequeue = null; ok(); } enc.ondequeue = done; });
+  }
   function makeVideo(film, pics, deps, onProgress, signal) {
     var F = deps.film, M = deps.muxer, size = deps.size || SIZES[film.aspect], W = size[0], H = size[1], fps = F.FPS, total = Math.round(film.seconds * fps);
     var failed = null, enc = null, aenc = null;
@@ -145,7 +156,7 @@
           F.drawFilm(ctx, W, H, film, i / fps, pics);
           var vf = new root.VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) }); enc.encode(vf, { keyFrame: i % (fps * 2) === 0 }); vf.close();
           // Let the encoder catch up and the page stay alive.
-          if (i % 5 === 4 || enc.encodeQueueSize > 8) { if (onProgress) onProgress((i + 1) / total * 0.98); do { await new Promise(function (ok) { setTimeout(ok, 0); }); stopIf(); } while (enc.encodeQueueSize > 8); }
+          if (i % 5 === 4 || enc.encodeQueueSize > 8) { if (onProgress) onProgress((i + 1) / total * 0.98); await breathe(); stopIf(); while (enc.encodeQueueSize > 8) { await room(enc); stopIf(); } }
         }
         await enc.flush(); if (aenc) await aenc.flush(); stopIf(); mux.finalize(); if (onProgress) onProgress(1);
         return { blob: new Blob([target.buffer], { type: 'video/mp4' }), hasSound: !!buf, seconds: film.seconds };
