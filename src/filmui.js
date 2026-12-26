@@ -25,11 +25,15 @@
     });
   }
 
-  /** True only when the user's router knows the freeOnly switch. An older router would ignore it and could use a paid key, so then no
-      picture is asked for at all. There is no prompt in this question, so neither an old nor a new router can make (or charge for) anything. */
-  function picturesAreFree(api) {
-    return api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: 'check' }) }).then(function () { return false; }, function (e) {
-      return !!(e && e.status === 400 && /freeOnly/.test(String(e.message)));
+  /** Asked before anything runs. Only an up-to-date personal router, which honours "free only" for words AND pictures, says yes.
+      An older router, or Syok's shared one, would ignore the switch and could use a paid key, so then nothing is sent at all. */
+  function askFree(api) {
+    return api('/v1/keys/free-only').then(function (r) {
+      if (!r || r.ok !== true || r.chat !== true) throw new Error('no');
+      return { pictures: r.pictures === true };
+    }).catch(function (e) {
+      if (e && (e.status === 401 || e.status === 429 || e.status >= 500)) throw e;
+      throw new Error('Syok could not confirm that only free AI would be used, so nothing was sent. Open the Syok app once to let your router update, then try again.');
     });
   }
 
@@ -42,7 +46,7 @@
   /** deps: api, link (the page's link input), status (its status line), reader, film, make, muxer, orders, saveOrder, saveVideo, lang(), fetch */
   function mount(host, deps) {
     var F = deps.film, K = deps.make, uid = 'rf' + Math.random().toString(36).slice(2, 7);
-    var film = null, order = null, pics = {}, busy = null, seq = 0, url = '', last = null, lang = (deps.lang && deps.lang()) || 'English';
+    var film = null, order = null, pics = {}, busy = null, writing = false, seq = 0, url = '', last = null, lang = (deps.lang && deps.lang()) || 'English';
     var LANGS = deps.langs || ['English'];
     function opts(a, sel) { return a.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === sel ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
     host.className = 'rmk-film';
@@ -71,7 +75,7 @@
       '<div class="rmk-fprog" hidden><progress max="1" value="0" aria-label="Making the video"></progress><button type="button" class="rmk-btn rmk-sm rmk-fstop">Stop</button></div>';
     var q = function (s) { return host.querySelector(s); }, st = deps.status;
     var lk = q('.rmk-flink'); lk.innerHTML = '<label class="rmk-flabel" for="' + esc(deps.link.id) + '">Post link</label>'; lk.appendChild(deps.link); deps.link.placeholder = 'Paste a post link (optional)';
-    host.appendChild(st);
+    host.appendChild(st); st.hidden = false;
 
     function say(t) { st.textContent = t; }
     function step(n) {
@@ -104,8 +108,8 @@
       var link = deps.link.value.trim(), change = q('.rmk-fchange').value.trim(), my = ++seq;
       if (!link && change.length < 8) { say('Paste a link, or describe the video you want in the box.'); q('.rmk-fchange').focus(); return Promise.resolve(); }
       var o = { change: change, seconds: +q('.rmk-flen').value, aspect: q('.rmk-fshape').value, look: q('.rmk-flook').value, language: q('.rmk-flang').value };
-      lock(true); say(link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026');
-      return Promise.resolve(link && deps.reader ? deps.reader.readYouTube(link, deps.api) : { ok: false }).then(function (r) {
+      lock(true); writing = true; say(link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026');
+      return askFree(deps.api).then(function () { return link && deps.reader ? deps.reader.readYouTube(link, deps.api) : { ok: false }; }).then(function (r) {
         var plan = link && deps.reader ? deps.reader.readPlan(link, {}) : null;
         if (link && !r.ok) {
           // Only YouTube titles can be read for free. Any other link still works from the user's own words.
@@ -120,19 +124,19 @@
           film = f; order = null; rows(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
           return store();
         });
-      }).catch(function (e) { if (my !== seq) return; lock(false); say('The words could not be written: ' + msg(e) + ' Nothing was charged.'); });
+      }).catch(function (e) { if (my !== seq) return; lock(false); say('The words could not be written: ' + msg(e) + ' Nothing was charged.'); }).then(function () { if (my === seq) writing = false; });
     }
 
     function getPictures(f, signal) {
       var used = {}, ink = F.LOOKS[f.look].ink, missed = 0, shown = [];
       f.scenes.forEach(function (s) { if (s.picture >= 0) used[s.picture] = 1; });
       var need = Object.keys(used).some(function (k) { return !pics[f.pictures[k].name + '|' + f.pictures[k].draw]; });
-      return (need ? picturesAreFree(deps.api) : Promise.resolve(true)).then(function (free) { return draw(free); });
+      return (need ? askFree(deps.api).then(function (a) { return a.pictures; }) : Promise.resolve(true)).then(draw);
       function draw(free) { return Object.keys(used).reduce(function (p, k, n, all) {
         return p.then(function () {
           if (signal.aborted) return;
           var spec = f.pictures[k], key = spec.name + '|' + spec.draw;
-          say('Drawing picture ' + (n + 1) + ' of ' + all.length + ' (free)\u2026');
+          if (free) say('Drawing picture ' + (n + 1) + ' of ' + all.length + ' (free)\u2026');
           function get(tries) {
             var saved = pics[key];
             if (!saved && !free) { missed++; return Promise.resolve(); }
@@ -142,7 +146,7 @@
           }
           return get(1);
         });
-      }, Promise.resolve()).then(function () { return { list: shown, missed: missed, total: Object.keys(used).length, old: !free }; }); }
+      }, Promise.resolve()).then(function () { return { list: shown, missed: missed, total: Object.keys(used).length, plan: !free }; }); }
     }
     /** Small JPEG copies, so a saved film can be opened again with the same pictures. */
     function keepPictures(list) {
@@ -163,21 +167,25 @@
         if (!able) throw new Error(K.NOT_ABLE);
         return getPictures(film, ctl.signal);
       }).then(function (g) {
-        got = g; say('Making the video in this browser\u2026 keep this tab open.');
+        got = g; if (ctl.signal.aborted) { var ab = new Error('Stopped.'); ab.name = 'AbortError'; throw ab; } say('Making the video in this browser\u2026 keep this tab open.');
         return K.makeVideo(film, g.list, { film: F, muxer: deps.muxer }, function (x) { q('progress').value = x; }, ctl.signal);
       }).then(function (v) {
         if (url) URL.revokeObjectURL(url);
-        url = URL.createObjectURL(v.blob); show(url, v.hasSound);
-        var missed = got.missed ? ' ' + got.missed + ' of ' + got.total + ' pictures could not be made for free' + (got.old ? ' because your Syok router needs its latest update' : ' just now') + ', so those scenes use words only. Press Make it to try again.' : '';
-        var done = 'Your video is ready (' + Math.round((Date.now() - t0) / 1000) + ' s to make). Nothing was charged.' + missed;
+        url = URL.createObjectURL(v.blob); show(url, v.hasSound); q('.rmk-fprog').hidden = true; // the video exists: there is nothing left to stop
+        var missed = got.missed ? ' ' + got.missed + ' of ' + got.total + ' pictures could not be made for free' + (got.plan ? ' because picture making is not part of your Syok plan' : ' just now') + ', so those scenes use words only.' + (got.plan ? '' : ' Press Make it to try again.') : '';
+        var done = 'Your video is ready (' + Math.round((Date.now() - t0) / 1000) + ' s to make). Only free plans were used.' + missed;
         say(done);
         if (!deps.saveVideo || !deps.orders) return;
         return store({ frames: keepPictures(got.list) }).then(function (o) {
-          if (!o) return;
+          if (!o) { say(done + ' It could not be saved to your storage, so please download it.'); return; }
           say(done + ' Saving it to your Syok storage\u2026');
           var old = order.video;
           return deps.saveVideo(order.id, v.blob).then(function (vid) {
-            return store({ video: vid }).then(function (ok) { if (ok && old && old.fid !== vid.fid && deps.dropVideo) return deps.dropVideo(old.fid); }).then(function () { say(done + ' Saved under All tasks.'); });
+            return store({ video: vid }).then(function (ok) {
+              if (!ok) { if (deps.dropVideo) Promise.resolve(deps.dropVideo(vid.fid)).catch(function () {}); say(done + ' It could not be saved to your storage, so please download it.'); return; }
+              if (old && old.fid !== vid.fid && deps.dropVideo) Promise.resolve(deps.dropVideo(old.fid)).catch(function () { /* the old copy stays; the new one is safe */ });
+              say(done + ' Saved under All tasks.');
+            });
           }, function (e) { say(done + ' It could not be saved to your storage (' + msg(e) + '), so please download it.'); });
         });
       }).catch(function (e) { say(e && e.name === 'AbortError' ? 'Stopped. Your words are still here.' : msg(e)); }).then(function () { busy = null; lock(false); q('.rmk-fprog').hidden = true; });
@@ -199,15 +207,15 @@
     return {
       /** Opens a film saved earlier, with its words and pictures. */
       open: function (o) {
-        if (busy) { say('A video is being made. Please wait or press Stop first.'); return false; }
-        try { film = F.readPlan(o.film, { seconds: o.film.seconds, aspect: o.film.aspect, look: o.film.look }); } catch (e) { say(msg(e)); return false; }
+        if (busy || writing) { say('Something is still being made. Please wait or press Stop first.'); return false; }
+        try { film = F.readPlan(o.film, { seconds: o.film.seconds, aspect: o.film.aspect, look: o.film.look, saved: true }); } catch (e) { say(msg(e)); return false; }
         order = o; last = { link: o.link, o: {} }; q('.rmk-flen').value = String(film.seconds); q('.rmk-fshape').value = film.aspect; deps.link.value = o.link || '';
         (o.frames || []).forEach(function (f) { var s = film.pictures[f.atSeconds]; if (s) pics[s.name + '|' + s.draw] = f.src; });
         rows(); step(2); say('Opened. Change the words, then press Make the video.'); return true;
       },
-      linkArrived: function () { if (!busy) { step(1); say('Your link is in the box. Say what should be different, then press Write my version.'); q('.rmk-fchange').focus(); } },
+      linkArrived: function () { if (!busy && !writing) { step(1); say('Your link is in the box. Say what should be different, then press Write my version.'); q('.rmk-fchange').focus(); } },
       busy: function () { return !!busy; }
     };
   }
-  return { mount: mount, writePlan: writePlan, picturesAreFree: picturesAreFree, fileName: fileName };
+  return { mount: mount, writePlan: writePlan, askFree: askFree, fileName: fileName };
 });

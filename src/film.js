@@ -48,9 +48,9 @@
   }
 
   function hide(text, name) {
-    var low = text.toLowerCase(), n = name.toLowerCase(), i;
-    while (n && (i = low.indexOf(n)) >= 0) { text = text.slice(0, i) + '???' + text.slice(i + n.length); low = text.toLowerCase(); }
-    return text;
+    // One pass only (never re-reads its own result), and the regular expression does the letter-case matching, so it always ends.
+    if (!/[^\s?]/.test(name)) return text;
+    return text.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), '???');
   }
   function parseJson(text) {
     var s = String(text == null ? '' : text), a = s.indexOf('{'), b = s.lastIndexOf('}');
@@ -85,7 +85,7 @@
       if (!s.say && !s.big && !s.items.length) return;
       scenes.push(s);
     });
-    if (scenes.length < 3) throw new Error('The AI sent too few scenes. Press Write again.');
+    if (scenes.length < (o.saved ? 1 : 3)) throw new Error('The AI sent too few scenes. Press Write again.');
     var film = {
       v: 1, title: clean(p.title, 90) || 'My video', seconds: sec, aspect: (o.aspect || p.aspect) === '16:9' ? '16:9' : '9:16',
       look: LOOK_IDS.indexOf(o.look) >= 0 ? o.look : (LOOK_IDS.indexOf(p.look) >= 0 ? p.look : 'sunny'), pictures: pics, scenes: scenes

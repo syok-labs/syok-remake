@@ -46,3 +46,9 @@ test('a browser that cannot make the video is told so before any work', async ()
   await assert.rejects(makeVideo(F.readPlan(base(), {}), [], { film: F, muxer: {} }), /cannot make the video/);
 });
 test('counting numbers keeps their shape', () => { assert.strictEqual(F.countUp('1,200 km', 0.5), '600 km'); assert.strictEqual(F.countUp('4.5%', 1), '4.5%'); });
+test('hiding the answer always ends, whatever the name is', () => {
+  for (const [name, text] of [['?', 'what? why?'], ['???', '??? ???'], ['elma', '\u0130\u0130\u0130\u0130 Elma elma'], ['a.*(b', 'x a.*(b y'], ['  ', 'z']]) {
+    const p = base(); p.pictures[0].name = name; p.scenes[1].say = text; const f = F.readPlan(p, { seconds: 15 });
+    if (name === 'elma') assert.ok(!/elma/i.test(f.scenes[1].say)); if (name === 'a.*(b') assert.strictEqual(f.scenes[1].say, 'x ??? y');
+  }
+});

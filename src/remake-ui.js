@@ -209,7 +209,7 @@
         '<nav class="rmk-nav" aria-label="Main">' + navHtml + '</nav>' +
         '<h2 class="rmk-tasks-h">All tasks</h2>' +
         '<ul class="rmk-tasks" aria-label="All tasks">' + taskHtml + '</ul>' +
-        (real ? '<p class="rmk-note rmk-tasks-empty">No remakes yet. Check a link on the Remake page and it is saved here.</p>' : '') +
+        (real ? '<p class="rmk-note rmk-tasks-empty">No remakes yet. The ones you make are saved here.</p>' : '') +
         '<div class="rmk-acct-wrap">' +
           '<div class="rmk-menu" role="menu" aria-label="Account" hidden>' + menuHtml + '</div>' +
           '<button type="button" class="rmk-acct-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu">' +

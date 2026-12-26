@@ -82,7 +82,7 @@
     return CODECS.reduce(function (p, codec) {
       return p.then(function (got) {
         if (got) return got;
-        var cfg = { codec: codec, width: w, height: h, bitrate: 6e6, framerate: 30 };
+        var cfg = { codec: codec, width: w, height: h, bitrate: 3e6 /* plenty for flat graphics; keeps a 60 s film under the 25 MB a file of the free storage plan */, framerate: 30 };
         return root.VideoEncoder.isConfigSupported(cfg).then(function (r) { return r && r.supported ? cfg : null; }, function () { return null; });
       });
     }, Promise.resolve(null));
