@@ -711,11 +711,14 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-fcard { border: 1px solid var(--rmk-line, #e5e2da); border-radius: 16px; padding: 18px; background: var(--rmk-card, #fff); }
 .rmk-flabel { display: block; margin: 14px 0 6px; font-size: 14px; font-weight: 500; }
 .rmk-flink .rmk-flabel { margin-top: 0; }
-.rmk-ws .rmk-flink .rmk-input, .rmk-fchange, .rmk-fline .rmk-input, .rmk-frow select { box-sizing: border-box; border: 1px solid var(--rmk-line, #d9d5cb); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
+.rmk-ws .rmk-flink .rmk-input, .rmk-fchange, .rmk-fline .rmk-input, .rmk-fvoicebox select, .rmk-frow select { box-sizing: border-box; border: 1px solid var(--rmk-line, #d9d5cb); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
 .rmk-ws .rmk-flink .rmk-input { width: 100%; min-height: 46px; padding: 10px 12px; }
 .rmk-fchange { width: 100%; padding: 10px 12px; resize: vertical; min-height: 84px; }
 .rmk-frow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
-.rmk-frow select { min-height: 40px; padding: 6px 8px; font-size: 14px; max-width: 100%; }
+.rmk-fvoicebox { margin-top: 6px; }
+.rmk-fsound { display: block; margin-top: 8px; font-size: 14px; max-width: 100%; }
+.rmk-fsound[hidden], .rmk-fvoicebox[hidden] { display: none; }
+.rmk-fvoicebox select, .rmk-frow select { min-height: 40px; padding: 6px 8px; font-size: 14px; max-width: 100%; }
 .rmk-frow .rmk-fwrite, .rmk-frow .rmk-fmake { margin-left: auto; }
 .rmk-fhelp { margin: 0 0 8px; font-size: 14px; }
 .rmk-fline { display: grid; grid-template-columns: 92px minmax(0, 2fr) minmax(0, 3fr); gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rmk-line, #eee9df); }

@@ -30,7 +30,7 @@
   function askFree(api) {
     return api('/v1/keys/free-only').then(function (r) {
       if (!r || r.ok !== true || r.chat !== true) throw new Error('no');
-      return { pictures: r.pictures === true };
+      return { pictures: r.pictures === true, voices: r.voices === true };
     }).catch(function (e) {
       if (e && (e.status === 401 || e.status === 429 || e.status >= 500)) throw e;
       throw new Error('Syok could not confirm that only free AI would be used, so nothing was sent. Open the Syok app once to let your router update, then try again.');
@@ -65,9 +65,11 @@
       '</section>' +
       '<section class="rmk-fcard" data-step="2" aria-label="Step 2 of 3: check the words" hidden>' +
         '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><div class="rmk-frows"></div>' +
+        '<div class="rmk-fvoicebox"><label class="rmk-flabel" for="' + uid + 'v">Voice</label><select class="rmk-fvoice" id="' + uid + 'v"></select>' +
+        '<input type="file" class="rmk-fsound" accept="audio/*" aria-label="Your sound file" hidden><p class="rmk-note rmk-fvnote"></p></div>' +
         '<div class="rmk-frow"><button type="button" class="rmk-btn rmk-fback">Back</button><button type="button" class="rmk-btn rmk-fagain">Write again</button>' +
         '<button type="button" class="rmk-btn rmk-primary rmk-fmake">Make the video</button></div>' +
-        '<p class="rmk-note">Free. Pictures come from free picture makers, and the video is made in this browser. Keep this tab open while it works.</p></section>' +
+        '<p class="rmk-note">Pictures come from free picture makers, and the video is made in this browser. Keep this tab open while it works.</p></section>' +
       '<section class="rmk-fcard" data-step="3" aria-label="Step 3 of 3: your video" hidden>' +
         '<div class="rmk-fout"><video class="rmk-fvideo" controls playsinline></video><div><h2 class="rmk-ftitle"></h2><p class="rmk-note rmk-finfo"></p>' +
         '<div class="rmk-frow"><a class="rmk-btn rmk-primary rmk-fdown">Download MP4</a><button type="button" class="rmk-btn rmk-fwords">Change the words</button><button type="button" class="rmk-btn rmk-fnew">New video</button></div>' +
@@ -83,7 +85,7 @@
       Array.prototype.forEach.call(host.querySelectorAll('.rmk-fsteps li'), function (li, i) { if (i === n - 1) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); li.classList.toggle('rmk-fdone', i < n - 1); });
       if (n !== 3) { try { q('.rmk-fvideo').pause(); } catch (e) { /* no video yet */ } }
     }
-    function lock(on) { Array.prototype.forEach.call(host.querySelectorAll('.rmk-fcard button, .rmk-fcard select, .rmk-fcard textarea, .rmk-frows input'), function (b) { b.disabled = on; }); deps.link.disabled = on; }
+    function lock(on) { Array.prototype.forEach.call(host.querySelectorAll('.rmk-fcard button, .rmk-fcard select, .rmk-fcard textarea, .rmk-fcard input'), function (b) { b.disabled = on; }); deps.link.disabled = on; }
     function rows() {
       q('.rmk-frows').innerHTML = film.scenes.map(function (s, i) {
         return '<div class="rmk-fline"><span class="rmk-ftime">' + clock(s.start) + ' to ' + clock(s.end) + '</span>' +
@@ -91,6 +93,70 @@
           '<textarea class="rmk-input" rows="2" data-i="' + i + '" data-k="say" maxlength="140" aria-label="Sentence ' + (i + 1) + '">' + esc(s.say) + '</textarea>' +
           (s.items || []).map(function (it, k) { return '<input class="rmk-input rmk-fitem" data-i="' + i + '" data-k="item" data-n="' + k + '" maxlength="40" aria-label="Scene ' + (i + 1) + ' item ' + (k + 1) + '" value="' + esc(it) + '">'; }).join('') + '</div>';
       }).join('');
+    }
+    // ---------- voice ----------
+    var VO = deps.voice, voices = null, said = { key: '', got: null };
+    var RULES = 'Free on Google\u2019s free plan. Google may use these words and the sound to improve its products, so nothing private. In the EU, UK, Switzerland, Norway, Iceland and Liechtenstein you need a Google key with billing on.';
+    function src(id) { return voices && voices.sources.filter(function (s) { return s.id === id; })[0]; }
+    function langOf() { return VO ? VO.code((last && last.o && last.o.language) || q('.rmk-flang').value) : 'en'; }
+    /** Asked once, when step 2 opens. An older router, or none that can speak: only "No voice" and "My own sound file". */
+    function loadVoices() {
+      if (!VO) { q('.rmk-fvoicebox').hidden = true; return Promise.resolve(); }
+      if (voices) { drawVoices(); return Promise.resolve(); }
+      drawVoices();
+      return deps.api('/v1/voice/sources').then(function (r) { if (r && Array.isArray(r.sources) && Array.isArray(r.autoFree)) { voices = r; drawVoices(); } }).catch(function () { /* the two choices that need no router stay */ });
+    }
+    function drawVoices() {
+      var sel = q('.rmk-fvoice'), was = sel.getAttribute('data-picked') ? sel.value : '', a = [], lang = langOf(), g = src('gemini'), built = src('builtin');
+      var auto = voices && voices.autoFree.some(function (id) { return id !== 'builtin' || (built && built.langs || []).indexOf(lang) >= 0; });
+      if (auto) a.push(['auto', 'Free AI voice']);
+      a.push(['none', 'No voice, only music']);
+      if (g && g.connected) (g.voices || []).forEach(function (v) { a.push(['gemini:' + v.id, 'Google Gemini: ' + v.name]); });
+      if (src('fish') && src('fish').connected) a.push(['fish', 'Fish Audio: free model, personal use only']);
+      if (src('speechma') && src('speechma').connected) a.push(['speechma', 'Speechma: your paid plan']);
+      a.push(['file', 'My own sound file']);
+      sel.innerHTML = opts(a, a.some(function (x) { return x[0] === was; }) ? was : a[0][0]); voiceNote();
+    }
+    function voiceNote() {
+      var v = q('.rmk-fvoice').value, id = v.split(':')[0], n = q('.rmk-fvnote'); q('.rmk-fsound').hidden = v !== 'file';
+      var first = id === 'auto' && voices ? voices.autoFree[0] : id;
+      n.textContent = first === 'gemini' ? RULES : first === 'builtin' ? 'Free, inside your own daily Cloudflare allowance.' : first === 'speechma' ? 'This one uses your own paid Speechma plan.' : first === 'fish' ? 'Fish Audio\u2019s free plan is for personal use only, not for videos that earn money.'
+        : first === 'file' ? 'Choose a sound up to two minutes long, for example one you recorded. The video grows to its length.' : voices && !(src('gemini') || {}).connected ? 'For a free voice, connect Google Gemini on the Providers page of Syok.' : '';
+    }
+    function decode(from) {
+      return Promise.resolve(typeof from === 'string' ? deps.fetch(from).then(function (r) { return r.arrayBuffer(); }) : from.arrayBuffer()).then(function (b) { return K.decodeSound(b); });
+    }
+    /** -> { film, parts, note, paid }. Without a usable voice the video is still made, and the note says why. */
+    function getVoice() {
+      var v = VO ? q('.rmk-fvoice').value : 'none', id = v.split(':')[0], plain = { film: film, parts: [], note: '', paid: false };
+      if (id === 'none' || !id) return Promise.resolve(plain);
+      return K.canSound().then(function (can) {
+        if (can) return speak(v, id, plain);
+        plain.note = ' No voice: this browser cannot add sound to a video. Use Chrome or Edge on a computer.'; return plain;
+      });
+    }
+    function speak(v, id, plain) {
+      if (id === 'file') {
+        var file = q('.rmk-fsound').files && q('.rmk-fsound').files[0];
+        if (!file) return Promise.reject(new Error('Choose your sound file first, or pick another voice.'));
+        if (file.size > 30e6) return Promise.reject(new Error('That sound file is over 30 MB. Use a smaller one.'));
+        return decode(file).catch(function () { throw new Error('That file could not be opened as a sound. Try an MP3, M4A or WAV file.'); }).then(function (b) { var o = VO.own(film, b, F.retime); return { film: o.film, parts: o.parts, note: '', paid: false }; });
+      }
+      var lines = VO.script(film), pays = id === 'speechma', body = { lines: lines.filter(Boolean), lang: langOf(), source: id, voice: v.split(':')[1] || '', freeOnly: !pays }, key = JSON.stringify(body);
+      if (!body.lines.length) return Promise.resolve(plain);
+      say('Making the voice (' + (pays ? 'your Speechma plan' : 'free') + ')\u2026');
+      return (said.key === key ? Promise.resolve(said.got) : askFree(deps.api).then(function (a) {
+        if (!a.voices) throw new Error('Your Syok router needs its update first. Open the Syok app once, then try again.');
+        return deps.api('/v1/voice/say', { method: 'POST', body: key });
+      })).then(function (r) {
+        if (!r || !Array.isArray(r.clips) || !r.clips.length) throw new Error((r && r.message) || 'No voice came back.');
+        if (!pays && r.free !== true) throw new Error('Syok could not confirm that this voice was free.');
+        said = { key: key, got: r };
+        return VO.place(film, lines, r.clips, r.joined === true, decode).then(function (p) {
+          var other = id !== 'auto' && r.source !== id;
+          return { film: p.film, parts: p.parts, paid: r.free !== true, note: ' Voice: ' + r.label + '.' + (other ? ' Your choice did not answer: ' + (((r.attempts || [])[0] || {}).message || '') : '') };
+        });
+      }).catch(function (e) { return { film: film, parts: [], paid: false, note: ' No voice this time: ' + msg(e) }; });
     }
     function takeEdits() {
       Array.prototype.forEach.call(q('.rmk-frows').querySelectorAll('input, textarea'), function (el) {
@@ -121,7 +187,7 @@
         say((r.ok ? 'Found: \u201C' + r.title + '\u201D. ' : o.note || '') + 'Writing your version (free, usually under a minute)\u2026');
         return writePlan(deps.api, F, o).then(function (f) {
           if (my !== seq) return;
-          film = f; order = null; rows(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
+          film = f; order = null; rows(); loadVoices(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
           return store();
         });
       }).catch(function (e) { if (my !== seq) return; lock(false); say('The words could not be written: ' + msg(e) + ' Nothing was charged.'); }).then(function () { if (my === seq) writing = false; });
@@ -160,20 +226,23 @@
 
     function make() {
       if (busy || !film) return Promise.resolve();
+      if (VO && q('.rmk-fvoice').value === 'file' && !(q('.rmk-fsound').files || [])[0]) { step(2); say('Choose your sound file first, or pick another voice.'); q('.rmk-fsound').focus(); return Promise.resolve(); }
       var ctl = new AbortController(), t0 = Date.now(); busy = ctl;
       lock(true); q('.rmk-fprog').hidden = false; q('progress').value = 0;
-      var size = K.SIZES[film.aspect], got;
+      var size = K.SIZES[film.aspect], got, vo;
       return K.canMake(size[0], size[1]).then(function (able) {
         if (!able) throw new Error(K.NOT_ABLE);
         return getPictures(film, ctl.signal);
       }).then(function (g) {
-        got = g; if (ctl.signal.aborted) { var ab = new Error('Stopped.'); ab.name = 'AbortError'; throw ab; } say('Making the video in this browser\u2026 keep this tab open.');
-        return K.makeVideo(film, g.list, { film: F, muxer: deps.muxer }, function (x) { q('progress').value = x; }, ctl.signal);
+        got = g; return getVoice();
+      }).then(function (x) {
+        vo = x; if (ctl.signal.aborted) { var ab = new Error('Stopped.'); ab.name = 'AbortError'; throw ab; } say('Making the video in this browser\u2026 keep this tab open.');
+        return K.makeVideo(vo.film, got.list, { film: F, muxer: deps.muxer, voice: vo.parts }, function (x) { q('progress').value = x; }, ctl.signal);
       }).then(function (v) {
         if (url) URL.revokeObjectURL(url);
-        url = URL.createObjectURL(v.blob); show(url, v.hasSound); q('.rmk-fprog').hidden = true; // the video exists: there is nothing left to stop
+        url = URL.createObjectURL(v.blob); show(url, v.hasSound, vo); q('.rmk-fprog').hidden = true; // the video exists: there is nothing left to stop
         var missed = got.missed ? ' ' + got.missed + ' of ' + got.total + ' pictures could not be made for free' + (got.plan ? ' because picture making is not part of your Syok plan' : ' just now') + ', so those scenes use words only.' + (got.plan ? '' : ' Press Make it to try again.') : '';
-        var done = 'Your video is ready (' + Math.round((Date.now() - t0) / 1000) + ' s to make). Only free plans were used.' + missed;
+        var done = 'Your video is ready (' + Math.round((Date.now() - t0) / 1000) + ' s to make).' + (vo.paid ? ' The voice used your paid plan; the rest was free.' : ' Only free plans were used.') + vo.note + missed;
         say(done);
         if (!deps.saveVideo || !deps.orders) return;
         return store({ frames: keepPictures(got.list) }).then(function (o) {
@@ -190,14 +259,15 @@
         });
       }).catch(function (e) { say(e && e.name === 'AbortError' ? 'Stopped. Your words are still here.' : msg(e)); }).then(function () { busy = null; lock(false); q('.rmk-fprog').hidden = true; });
     }
-    function show(src, sound) {
-      q('.rmk-fvideo').src = src; q('.rmk-ftitle').textContent = film.title;
-      q('.rmk-finfo').textContent = film.seconds + ' s, ' + film.aspect + ', MP4' + (sound === false ? ', no sound (this browser cannot add music)' : sound ? ', with music' : '');
-      var a = q('.rmk-fdown'); a.href = src; a.setAttribute('download', fileName(film.title)); q('.rmk-flook2').value = film.look; step(3);
+    function show(from, sound, vo) {
+      q('.rmk-fvideo').src = from; q('.rmk-ftitle').textContent = film.title;
+      q('.rmk-finfo').textContent = Math.round(vo.film.seconds) + ' s, ' + film.aspect + ', MP4' + (sound === false ? ', no sound (this browser cannot add music)' : sound ? (vo.parts.length ? ', with voice and music' : ', with music') : '');
+      var a = q('.rmk-fdown'); a.href = from; a.setAttribute('download', fileName(film.title)); q('.rmk-flook2').value = film.look; step(3);
     }
     function wire(sel, ev, fn) { q(sel).addEventListener(ev, fn); }
     wire('.rmk-fwrite', 'click', write); wire('.rmk-fagain', 'click', write); wire('.rmk-fback', 'click', function () { step(1); say(''); });
     wire('.rmk-fmake', 'click', function () { takeEdits(); return make(); });
+    wire('.rmk-fvoice', 'change', function () { q('.rmk-fvoice').setAttribute('data-picked', '1'); voiceNote(); });
     wire('.rmk-fstop', 'click', function () { if (busy) busy.abort(); });
     wire('.rmk-fwords', 'click', function () { rows(); step(2); say('Change the words, then press Make the video.'); });
     wire('.rmk-fredo', 'click', function () { film.look = q('.rmk-flook2').value; make(); });
@@ -211,7 +281,7 @@
         try { film = F.readPlan(o.film, { seconds: o.film.seconds, aspect: o.film.aspect, look: o.film.look, saved: true }); } catch (e) { say(msg(e)); return false; }
         order = o; last = { link: o.link, o: {} }; q('.rmk-flen').value = String(film.seconds); q('.rmk-fshape').value = film.aspect; deps.link.value = o.link || '';
         (o.frames || []).forEach(function (f) { var s = film.pictures[f.atSeconds]; if (s) pics[s.name + '|' + s.draw] = f.src; });
-        rows(); step(2); say('Opened. Change the words, then press Make the video.'); return true;
+        rows(); loadVoices(); step(2); say('Opened. Change the words, then press Make the video.'); return true;
       },
       linkArrived: function () { if (!busy && !writing) { step(1); say('Your link is in the box. Say what should be different, then press Write my version.'); q('.rmk-fchange').focus(); } },
       busy: function () { return !!busy; }

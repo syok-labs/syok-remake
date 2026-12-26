@@ -13,7 +13,7 @@ jobs:
         with:
           node-version: 20
       - name: Core tests
-        run: node --test test/core.test.cjs test/linkreader.test.cjs test/shotlist.test.cjs test/trending.test.cjs test/film.test.cjs
+        run: node --test test/core.test.cjs test/linkreader.test.cjs test/shotlist.test.cjs test/trending.test.cjs test/film.test.cjs test/filmvoice.test.cjs
       - name: Face sheet tests (camera, rasteriser, GNM port, real head)
         run: node --test test/facecam.test.cjs test/facerast.test.cjs test/facesheet.test.cjs test/gnm.test.mjs test/facehead.test.mjs
       - name: Browser layout tests

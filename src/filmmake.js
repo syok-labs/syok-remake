@@ -80,11 +80,20 @@
   }
 
   /** A small original tune and sound marks, made from sine waves on the device: no samples, so no music licence is needed. */
-  function makeSound(film, rate) {
+  /** voice: [{ at, data (mono samples), rate }], spoken over the music, which then plays softly. */
+  function makeSound(film, rate, voice) {
+    voice = voice || [];
     rate = rate || 48000;
     var OAC = root && (root.OfflineAudioContext || root.webkitOfflineAudioContext);
     if (!OAC) return Promise.resolve(null);
-    var ac = new OAC(2, Math.round(film.seconds * rate), rate), out = ac.createGain(); out.gain.value = 0.55; out.connect(ac.destination);
+    var ac = new OAC(2, Math.round(film.seconds * rate), rate), out = ac.createGain(); out.gain.value = voice.length ? 0.17 : 0.55; out.connect(ac.destination);
+    var level = out.gain.value;
+    voice.forEach(function (v) {
+      if (!v.data.length) return;
+      var top = 0; for (var i = 0; i < v.data.length; i++) { var a = Math.abs(v.data[i]); if (a > top) top = a; }
+      var b = ac.createBuffer(1, v.data.length, v.rate), src = ac.createBufferSource(), g = ac.createGain(); b.copyToChannel(v.data, 0);
+      g.gain.value = top > 0.001 ? Math.min(6, 0.8 / top) : 1; src.buffer = b; src.connect(g); g.connect(ac.destination); src.start(v.at);
+    });
     function note(t, f, len, vol, type) {
       if (t >= film.seconds) return;
       var o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.value = f;
@@ -102,7 +111,7 @@
       if (s.kind === 'question') for (var k = Math.ceil(s.start) ; k < s.end - 0.2; k++) note(k, 990, 0.06, 0.1, 'square');
       if (s.kind === 'reveal') [523.25, 659.25, 783.99, 1046.5].forEach(function (f, k) { note(s.start + k * 0.07, f, 0.5, 0.16, 'triangle'); });
     });
-    out.gain.setValueAtTime(0.55, Math.max(0, film.seconds - 0.8)); out.gain.linearRampToValueAtTime(0.0001, film.seconds);
+    out.gain.setValueAtTime(level, Math.max(0, film.seconds - 0.8)); out.gain.linearRampToValueAtTime(0.0001, film.seconds);
     return ac.startRendering();
   }
 
@@ -136,7 +145,7 @@
     return canMake(W, H).then(function (cfg) {
       if (!cfg) throw new Error(NOT_ABLE);
       stopIf();
-      return Promise.all([makeSound(film).catch(function () { return null; }), Promise.resolve(root.AudioEncoder ? root.AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 }).then(function (r) { return !!(r && r.supported); }, function () { return false; }) : false)]).then(async function (r) {
+      return Promise.all([makeSound(film, 0, deps.voice).catch(function () { return null; }), canSound()]).then(async function (r) {
         var buf = r[1] ? r[0] : null, target = new M.ArrayBufferTarget();
         var mux = new M.Muxer(Object.assign({ target: target, fastStart: 'in-memory', video: { codec: 'avc', width: W, height: H, frameRate: fps } }, buf ? { audio: { codec: 'aac', numberOfChannels: 2, sampleRate: 48000 } } : {}));
         enc = new root.VideoEncoder({ output: function (c, m) { mux.addVideoChunk(c, m); }, error: function (e) { failed = e; } }); enc.configure(cfg);
@@ -163,5 +172,14 @@
       });
     }).finally(function () { [enc, aenc].forEach(function (e) { try { if (e && e.state !== 'closed') e.close(); } catch (x) { /* already closed */ } }); });
   }
-  return { SIZES: SIZES, NOT_ABLE: NOT_ABLE, cutOut: cutOut, preparePicture: preparePicture, makeSound: makeSound, canMake: canMake, makeVideo: makeVideo };
+  /** Can this browser put sound into an MP4? */
+  function canSound() {
+    return Promise.resolve(root.AudioEncoder ? root.AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 }).then(function (r) { return !!(r && r.supported); }, function () { return false; }) : false);
+  }
+  /** Any sound file the browser can open -> its samples. */
+  function decodeSound(bytes) {
+    var OAC = root && (root.OfflineAudioContext || root.webkitOfflineAudioContext); if (!OAC) return Promise.reject(new Error('This browser cannot open sounds.'));
+    return new OAC(1, 1, 48000).decodeAudioData(bytes);
+  }
+  return { canSound: canSound, decodeSound: decodeSound, SIZES: SIZES, NOT_ABLE: NOT_ABLE, cutOut: cutOut, preparePicture: preparePicture, makeSound: makeSound, canMake: canMake, makeVideo: makeVideo };
 });

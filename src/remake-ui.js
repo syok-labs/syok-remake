@@ -376,7 +376,7 @@
       var fin = q('.rmk-final', home); if (fin) fin.classList.add('rmk-gone');
       var box = document.createElement('div'), hostEl = document.createElement('div'); box.className = 'rmk-film-wrap';
       box.appendChild(h1); box.appendChild(hostEl); col.insertBefore(box, col.firstChild);
-      filmUI = UI.mount(hostEl, { api: deps.api, link: linkEl, status: st, reader: rd, film: FM, make: MK, muxer: MX, langs: LANGS, lang: function () { return scriptLang(); },
+      filmUI = UI.mount(hostEl, { api: deps.api, link: linkEl, status: st, reader: rd, film: FM, make: MK, muxer: MX, voice: deps.filmVoice || W.SyokRemakeFilmVoice, langs: LANGS, lang: function () { return scriptLang(); },
         fetch: deps.fetch || (W.fetch && W.fetch.bind(W)), orders: real && deps.apiRaw ? om : null,
         saveOrder: function (o) { return saveOrder(o); },
         saveVideo: real && deps.apiRaw && om ? function (id, blob) { return om.saveVideo(deps.apiRaw, id, blob); } : null,
