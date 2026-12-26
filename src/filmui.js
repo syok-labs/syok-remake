@@ -69,7 +69,7 @@
         '<input type="file" class="rmk-fsound" accept="audio/*" aria-label="Your sound file" hidden><p class="rmk-note rmk-fvnote"></p></div>' +
         '<div class="rmk-frow"><button type="button" class="rmk-btn rmk-fback">Back</button><button type="button" class="rmk-btn rmk-fagain">Write again</button>' +
         '<button type="button" class="rmk-btn rmk-primary rmk-fmake">Make the video</button></div>' +
-        '<p class="rmk-note">Pictures come from free picture makers, and the video is made in this browser. Keep this tab open while it works.</p></section>' +
+        '<p class="rmk-note">Pictures come from free picture makers, and the video is made in this browser. Keep this page open while it works.</p></section>' +
       '<section class="rmk-fcard" data-step="3" aria-label="Step 3 of 3: your video" hidden>' +
         '<div class="rmk-fout"><video class="rmk-fvideo" controls playsinline></video><div><h2 class="rmk-ftitle"></h2><p class="rmk-note rmk-finfo"></p>' +
         '<div class="rmk-frow"><a class="rmk-btn rmk-primary rmk-fdown">Download MP4</a><button type="button" class="rmk-btn rmk-fwords">Change the words</button><button type="button" class="rmk-btn rmk-fnew">New video</button></div>' +
@@ -80,10 +80,13 @@
     host.appendChild(st); st.hidden = false;
 
     function say(t) { st.textContent = t; }
+    /** On a phone the message line and the next step are often off the screen: bring them there. Does nothing when they can be seen. */
+    function bring(el) { if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
     function step(n) {
       Array.prototype.forEach.call(host.querySelectorAll('[data-step]'), function (s) { s.hidden = s.getAttribute('data-step') !== String(n); });
       Array.prototype.forEach.call(host.querySelectorAll('.rmk-fsteps li'), function (li, i) { if (i === n - 1) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); li.classList.toggle('rmk-fdone', i < n - 1); });
       if (n !== 3) { try { q('.rmk-fvideo').pause(); } catch (e) { /* no video yet */ } }
+      bring(q('.rmk-fsteps'));
     }
     function lock(on) { Array.prototype.forEach.call(host.querySelectorAll('.rmk-fcard button, .rmk-fcard select, .rmk-fcard textarea, .rmk-fcard input'), function (b) { b.disabled = on; }); deps.link.disabled = on; }
     function rows() {
@@ -132,7 +135,7 @@
       if (id === 'none' || !id) return Promise.resolve(plain);
       return K.canSound().then(function (can) {
         if (can) return speak(v, id, plain);
-        plain.note = ' No voice: this browser cannot add sound to a video. Use Chrome or Edge on a computer.'; return plain;
+        plain.note = ' No voice: this browser cannot add sound to a video. Update this phone or browser, or use Chrome or Edge on a computer.'; return plain;
       });
     }
     function speak(v, id, plain) {
@@ -172,9 +175,9 @@
 
     function write() {
       var link = deps.link.value.trim(), change = q('.rmk-fchange').value.trim(), my = ++seq;
-      if (!link && change.length < 8) { say('Paste a link, or describe the video you want in the box.'); q('.rmk-fchange').focus(); return Promise.resolve(); }
+      if (!link && change.length < 8) { say('Paste a link, or describe the video you want in the box.'); q('.rmk-fchange').focus({ preventScroll: true }); bring(st); return Promise.resolve(); }
       var o = { change: change, seconds: +q('.rmk-flen').value, aspect: q('.rmk-fshape').value, look: q('.rmk-flook').value, language: q('.rmk-flang').value };
-      lock(true); writing = true; say(link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026');
+      lock(true); writing = true; say(link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026'); bring(st);
       return askFree(deps.api).then(function () { return link && deps.reader ? deps.reader.readYouTube(link, deps.api) : { ok: false }; }).then(function (r) {
         var plan = link && deps.reader ? deps.reader.readPlan(link, {}) : null;
         if (link && !r.ok) {
@@ -224,11 +227,24 @@
       }).filter(Boolean);
     }
 
+    /** A phone turns its screen off after half a minute, which stops the work: keep it on until the video is ready. */
+    function stayAwake() {
+      var d = host.ownerDocument, nav = d.defaultView && d.defaultView.navigator, held = null, over = false, left = false;
+      function ask() {
+        if (over || d.hidden || !nav || !nav.wakeLock) return;
+        nav.wakeLock.request('screen').then(function (l) { if (over) l.release().catch(function () {}); else held = l; }, function () { /* not allowed (battery saver): the note on the page still says to stay here */ });
+      }
+      function seen() { if (d.hidden) left = true; else ask(); } // the browser takes the lock back when the page is left
+      d.addEventListener('visibilitychange', seen); ask();
+      return { left: function () { return left; }, end: function () { over = true; d.removeEventListener('visibilitychange', seen); if (held) held.release().catch(function () {}); } };
+    }
+
     function make() {
       if (busy || !film) return Promise.resolve();
       if (VO && q('.rmk-fvoice').value === 'file' && !(q('.rmk-fsound').files || [])[0]) { step(2); say('Choose your sound file first, or pick another voice.'); q('.rmk-fsound').focus(); return Promise.resolve(); }
       var ctl = new AbortController(), t0 = Date.now(); busy = ctl;
-      lock(true); q('.rmk-fprog').hidden = false; q('progress').value = 0;
+      lock(true); q('.rmk-fprog').hidden = false; q('progress').value = 0; bring(st);
+      var awake = stayAwake();
       var size = K.SIZES[film.aspect], got, vo;
       return K.canMake(size[0], size[1]).then(function (able) {
         if (!able) throw new Error(K.NOT_ABLE);
@@ -236,30 +252,33 @@
       }).then(function (g) {
         got = g; return ctl.signal.aborted ? { film: film, parts: [], note: '', paid: false } : getVoice();
       }).then(function (x) {
-        vo = x; if (ctl.signal.aborted) { var ab = new Error('Stopped.'); ab.name = 'AbortError'; throw ab; } say('Making the video in this browser\u2026 keep this tab open.');
+        vo = x; if (ctl.signal.aborted) { var ab = new Error('Stopped.'); ab.name = 'AbortError'; throw ab; } say('Making the video in this browser\u2026 keep this page open.');
         return K.makeVideo(vo.film, got.list, { film: F, muxer: deps.muxer, voice: vo.parts }, function (x) { q('progress').value = x; }, ctl.signal);
       }).then(function (v) {
         if (url) URL.revokeObjectURL(url);
-        url = URL.createObjectURL(v.blob); unsaved = true; show(url, v.hasSound, vo); q('.rmk-fprog').hidden = true; // the video exists: there is nothing left to stop
+        url = URL.createObjectURL(v.blob); unsaved = true; show(url, v.hasSound, vo, v.poster); q('.rmk-fprog').hidden = true; // the video exists: there is nothing left to stop
         var missed = got.missed ? ' ' + got.missed + ' of ' + got.total + ' pictures could not be made for free' + (got.plan ? ' because picture making is not part of your Syok plan' : ' just now') + ', so those scenes use words only.' + (got.plan ? '' : ' Press Make it to try again.') : '';
         var done = 'Your video is ready (' + Math.round((Date.now() - t0) / 1000) + ' s to make).' + (vo.paid ? ' The voice used your paid plan; the rest was free.' : ' Only free plans were used.') + vo.note + missed;
         say(done);
         if (!deps.saveVideo || !deps.orders) return;
         return store({ frames: keepPictures(got.list) }).then(function (o) {
-          if (!o) { say(done + ' It could not be saved to your storage, so please download it.'); return; }
+          if (!o) { say(done + ' It could not be saved to your storage, so please download it.'); bring(st); return; }
           say(done + ' Saving it to your Syok storage\u2026');
           var old = order.video;
           return deps.saveVideo(order.id, v.blob).then(function (vid) {
             return store({ video: vid }).then(function (ok) {
-              if (!ok) { if (deps.dropVideo) Promise.resolve(deps.dropVideo(vid.fid)).catch(function () {}); say(done + ' It could not be saved to your storage, so please download it.'); return; }
+              if (!ok) { if (deps.dropVideo) Promise.resolve(deps.dropVideo(vid.fid)).catch(function () {}); say(done + ' It could not be saved to your storage, so please download it.'); bring(st); return; }
               if (old && old.fid !== vid.fid && deps.dropVideo) Promise.resolve(deps.dropVideo(old.fid)).catch(function () { /* the old copy stays; the new one is safe */ });
               unsaved = false; say(done + ' Saved under All tasks.');
             });
-          }, function (e) { say(done + ' It could not be saved to your storage (' + msg(e) + '), so please download it.'); });
+          }, function (e) { say(done + ' It could not be saved to your storage (' + msg(e) + '), so please download it.'); bring(st); });
         });
-      }).catch(function (e) { say(e && e.name === 'AbortError' ? 'Stopped. Your words are still here.' : msg(e)); }).then(function () { busy = null; lock(false); q('.rmk-fprog').hidden = true; });
+      }).catch(function (e) {
+        say(e && e.name === 'AbortError' ? 'Stopped. Your words are still here.' : awake.left() ? 'The video stopped because this page was left while it was being made. Your words are still here: press Make the video again and stay on this page. (' + msg(e) + ')' : msg(e));
+      }).then(function () { awake.end(); busy = null; lock(false); q('.rmk-fprog').hidden = true; });
     }
-    function show(from, sound, vo) {
+    function show(from, sound, vo, poster) {
+      if (poster) q('.rmk-fvideo').poster = poster; else q('.rmk-fvideo').removeAttribute('poster'); // an iPhone shows an empty box until play is pressed
       q('.rmk-fvideo').src = from; q('.rmk-ftitle').textContent = film.title;
       q('.rmk-finfo').textContent = Math.round(vo.film.seconds) + ' s, ' + film.aspect + ', MP4' + (sound === false ? ', no sound (this browser cannot add music)' : sound ? (vo.parts.length ? ', with voice and music' : ', with music') : '');
       var a = q('.rmk-fdown'); a.href = from; a.setAttribute('download', fileName(film.title)); q('.rmk-flook2').value = film.look; step(3);

@@ -738,3 +738,29 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 @media (min-width: 1200px) { .rmk-app.rmk-hdr .rmk-hm .rmk-trend { max-height: calc(100vh - 116px); } }
 @media (max-width: 699px) { .rmk-app.rmk-hdr .rmk-side { width: min(300px, 86vw); box-shadow: 0 0 40px rgba(0, 0, 0, .35); border-right: 1px solid var(--rmk-line); } }
 .rmk-app.rmk-hdr .rmk-panel:not(.rmk-home) { padding-top: 24px; }
+
+/* ---------- phones ---------- */
+/* the browser's own menus and buttons follow the page's colours (white words on a white menu in the dark theme before) */
+.rmk-app, .rmk-app.rmk-ws { color-scheme: dark; }
+.rmk-app.rmk-light, .rmk-app.rmk-ws.rmk-light, .rmk-app iframe { color-scheme: light; }
+/* the page moves by its own code when a step changes, never by the browser holding on to the trending list below */
+.rmk-app .rmk-hm { overflow-anchor: none; }
+.rmk-fsteps { scroll-margin-top: 12px; }
+.rmk-film .rmk-status { scroll-margin-bottom: 16px; }
+/* an iPhone zooms the whole page in when a box with words under 16px is tapped */
+@media (hover: none) and (pointer: coarse) {
+  .rmk-app input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), .rmk-app textarea, .rmk-app select { font-size: 16px !important; }
+  .rmk-app .rmk-fchange { min-height: 112px; }
+  .rmk-app input[type=checkbox], .rmk-app input[type=radio] { width: 20px; height: 20px; flex: none; }
+  .rmk-app .rmk-tr-h, .rmk-app .rmk-task-link { min-height: 40px; }
+  .rmk-app .rmk-wsuse, .rmk-app .rmk-wsprev { min-height: 34px; box-sizing: border-box; display: inline-flex; align-items: center; }
+  .rmk-app .rmk-tr-legal a { display: inline-block; padding: 6px 0; }
+}
+/* a phone held sideways: the whole left pane scrolls, so Account and Log out can be reached */
+@media (max-height: 520px) {
+  .rmk-app .rmk-side { overflow-y: auto; }
+  .rmk-app .rmk-side .rmk-tasks { flex: none; overflow: visible; }
+}
+/* long style names no longer push the card wider than the screen */
+.rmk-render, .rmk-rn-l { grid-template-columns: minmax(0, 1fr); }
+.rmk-render select { min-width: 0; }

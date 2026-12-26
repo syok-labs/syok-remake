@@ -116,7 +116,8 @@ function findChromium() {
     const href = await page.locator('.rmk-task-link').first().getAttribute('href');
     await page.evaluate((h) => { location.hash = h; }, href);
     await page.locator('.rmk-order-video').waitFor({ timeout: 3000 });
-    assert.strictEqual(await page.locator('.rmk-order-video').getAttribute('src'), 'https://w.example/m/vid1.webm');
+    assert.strictEqual(await page.locator('.rmk-order-video').getAttribute('src'), 'https://w.example/m/vid1.webm#t=0.001', 'the small time makes an iPhone show the first picture');
+    assert.notStrictEqual(await page.locator('.rmk-order-video').getAttribute('playsinline'), null, 'plays in the page on an iPhone');
     assert.strictEqual(await page.locator('.rmk-order-reopen').count(), 0);
     assert.match(await page.locator('.rmk-order-info').innerText(), /Your video file[\s\S]*web address/);
     assert.match(await page.locator('.rmk-order-info').innerText(), /scenes planned from 4 reference frames/);
