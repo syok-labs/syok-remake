@@ -12,21 +12,50 @@
 
   /** Makes the near-white area joined to the edges see-through. White INSIDE the object (like fruit flesh) is kept. */
   function cutOut(px, w, h) {
-    var d = px.data, seen = new Uint8Array(w * h), q = new Int32Array(w * h), head = 0, tail = 0, i, kept = 0;
-    function light(p) { p *= 4; return Math.min(d[p], d[p + 1], d[p + 2]) > 224 && Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2]) < 18; }
-    function add(p) { if (!seen[p] && light(p)) { seen[p] = 1; q[tail++] = p; } }
-    for (i = 0; i < w; i++) { add(i); add((h - 1) * w + i); }
-    for (i = 0; i < h; i++) { add(i * w); add(i * w + w - 1); }
-    while (head < tail) { var p = q[head++], x = p % w; if (x > 0) add(p - 1); if (x < w - 1) add(p + 1); if (p >= w) add(p - w); if (p < w * (h - 1)) add(p + w); }
-    var box = [w, h, -1, -1];
-    for (i = 0; i < w * h; i++) {
-      if (seen[i]) { d[i * 4 + 3] = 0; continue; }
-      kept++; var cx = i % w, cy = (i / w) | 0;
-      if (cx < box[0]) box[0] = cx; if (cx > box[2]) box[2] = cx; if (cy < box[1]) box[1] = cy; if (cy > box[3]) box[3] = cy;
+    var d = px.data, n = w * h, edge = 2 * (w + h);
+    function lum(p) { p *= 4; return (d[p] + d[p + 1] + d[p + 2]) / 3; }
+    function spread(p) { p *= 4; return Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2]); }
+    function light(p) { var q = p * 4; return Math.min(d[q], d[q + 1], d[q + 2]) > 224 && spread(p) < 18; }
+    function grey(p) { return lum(p) > 80 && spread(p) < 24; }
+    /** Walks in from the edges. Plain: near-white only. Smooth: also grey that changes gradually (a studio backdrop, a soft shadow). */
+    function walk(smooth) {
+      var seen = new Uint8Array(n), q = new Int32Array(n), head = 0, tail = 0, i;
+      function add(p, from) {
+        if (seen[p]) return;
+        if (light(p) || (smooth && grey(p) && (from < 0 || Math.abs(lum(p) - lum(from)) <= 7))) { seen[p] = 1; q[tail++] = p; }
+      }
+      for (i = 0; i < w; i++) { add(i, -1); add((h - 1) * w + i, -1); }
+      for (i = 0; i < h; i++) { add(i * w, -1); add(i * w + w - 1, -1); }
+      while (head < tail) { var p = q[head++], x = p % w; if (x > 0) add(p - 1, p); if (x < w - 1) add(p + 1, p); if (p >= w) add(p - w, p); if (p < n - w) add(p + w, p); }
+      // Keep the object itself: the biggest piece, and others at least a fiftieth of its size. Specks (a corner signature) go.
+      var id = new Int32Array(n), sizes = [0], s, best = 0;
+      for (s = 0; s < n; s++) {
+        if (seen[s] || id[s]) continue;
+        var k = sizes.length, c = 0; head = 0; tail = 0; q[tail++] = s; id[s] = k;
+        while (head < tail) {
+          var a = q[head++], ax = a % w; c++;
+          if (ax > 0 && !seen[a - 1] && !id[a - 1]) { id[a - 1] = k; q[tail++] = a - 1; }
+          if (ax < w - 1 && !seen[a + 1] && !id[a + 1]) { id[a + 1] = k; q[tail++] = a + 1; }
+          if (a >= w && !seen[a - w] && !id[a - w]) { id[a - w] = k; q[tail++] = a - w; }
+          if (a < n - w && !seen[a + w] && !id[a + w]) { id[a + w] = k; q[tail++] = a + w; }
+        }
+        sizes.push(c); if (c > best) best = c;
+      }
+      var keep = new Uint8Array(n), kept = 0, touch = 0, box = [w, h, -1, -1];
+      for (s = 0; s < n; s++) {
+        if (!id[s] || sizes[id[s]] * 50 < best) continue;
+        keep[s] = 1; kept++; var cx = s % w, cy = (s / w) | 0;
+        if (cx === 0 || cy === 0 || cx === w - 1 || cy === h - 1) touch++;
+        if (cx < box[0]) box[0] = cx; if (cx > box[2]) box[2] = cx; if (cy < box[1]) box[1] = cy; if (cy > box[3]) box[3] = cy;
+      }
+      return { keep: keep, box: box, share: kept / n, touch: touch / edge };
     }
-    var share = kept / (w * h);
-    // Nothing removed, or almost everything: the picture has no plain background, so it cannot be shown as a shape.
-    return { ok: share > 0.03 && share < 0.92, box: box, share: share };
+    var plain = walk(false), smooth = walk(true);
+    // The smooth cut is for a backdrop that is not white, or for taking off a shadow. If it eats the object (a grey one), stay with the plain cut.
+    var r = plain.touch > 0.01 || smooth.share > plain.share * 0.75 ? smooth : plain;
+    for (var i = 0; i < n; i++) if (!r.keep[i]) d[i * 4 + 3] = 0;
+    // Nothing left, almost everything left, or still running off the edge: no plain background, so it cannot be shown as a shape.
+    return { ok: r.share > 0.03 && r.share < 0.92 && r.touch <= 0.01, box: r.box, share: r.share };
   }
 
   /** Loads one picture (data: or blob: address) and prepares the colour version and the dark-shape version. */
