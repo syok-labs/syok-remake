@@ -338,7 +338,7 @@
         if (r.unreadable) say('.rmk-sl-msg', r.unreadable + ' saved ' + (r.unreadable === 1 ? 'list' : 'lists') + ' could not be opened just now. Reload the page to try again.');
       }, function (e) { say('.rmk-sl-msg', e.message); });
     }
-    return { getList: function () { return list; }, destroy: function () { dead = true; clearTimeout(timer); window.removeEventListener('beforeunload', guard); host.innerHTML = ''; } };
+    return { getList: function () { return list; }, busy: function () { return !!(busy || timer); }, destroy: function () { dead = true; clearTimeout(timer); window.removeEventListener('beforeunload', guard); host.innerHTML = ''; } };
   }
   return { mount: mount, TEMPLATE: TEMPLATE, EXAMPLE: EXAMPLE };
 });

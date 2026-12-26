@@ -63,6 +63,7 @@ function findChromium() {
     const t = await page.locator('.rmk-side .rmk-nav-btn').allInnerTexts();
     assert.deepStrictEqual(t, ['Home', 'My shot list', 'Templates', 'My assets', 'My inspiration']);
     assert.strictEqual(await page.locator('.rmk-side .rmk-tasks li').count(), 5);
+    assert.strictEqual(await page.locator('.rmk-side .rmk-logo, .rmk-side img').count(), 0, 'no logo in the left pane');
   });
 
   await step('mode line: true preview (no deps) shows the preview text', async () => {
@@ -196,7 +197,7 @@ function findChromium() {
       for (const theme of ['dark', 'light']) {
         const app = document.querySelector('.rmk-app');
         app.classList.toggle('rmk-light', theme === 'light');
-        const sels = ['.rmk-logo', '.rmk-nav-btn', '.rmk-nav-btn[aria-current]', '.rmk-tasks-h', '.rmk-task-name', '.rmk-acct-btn', '.rmk-h1', '.rmk-label', '.rmk-chip', '.rmk-chip[aria-pressed="true"]', '.rmk-btn.rmk-primary:not(:disabled)', '.rmk-btn:disabled', '.rmk-pill.rmk-pass', '.rmk-pill.rmk-fail', '.rmk-note', '.rmk-desc', '.rmk-author', '.rmk-count', '.rmk-input'];
+        const sels = ['.rmk-nav-btn', '.rmk-nav-btn[aria-current]', '.rmk-tasks-h', '.rmk-task-name', '.rmk-acct-btn', '.rmk-h1', '.rmk-label', '.rmk-chip', '.rmk-chip[aria-pressed="true"]', '.rmk-btn.rmk-primary:not(:disabled)', '.rmk-btn:disabled', '.rmk-pill.rmk-pass', '.rmk-pill.rmk-fail', '.rmk-note', '.rmk-desc', '.rmk-author', '.rmk-count', '.rmk-input'];
         for (const hash of ['#/remake', '#/starters', '#/assets', '#/task/1']) {
           location.hash = hash;
           document.dispatchEvent(new Event('x'));
@@ -760,19 +761,26 @@ function findChromium() {
     assert.ok(worst.ratio >= 4.5, 'lowest contrast ' + worst.ratio.toFixed(2) + ' on ' + worst.s + ' (' + worst.theme + ')');
   });
 
-  await step('app hero: hiding the sidebar leaves a narrow icon strip; the same button and Ctrl+B bring it back', async () => {
-    const side = page4.locator('.rmk-side'), btn = page4.locator('.rmk-collapse');
+  await step('app hero: hiding the sidebar removes it completely; the bar button and Ctrl+B bring it back, and the choice is remembered', async () => {
+    const side = page4.locator('.rmk-side'), btn = page4.locator('.rmk-collapse'), burger = page4.locator('.rmk-bar .rmk-burger');
     const width = async () => (await side.boundingBox()).width;
-    assert.ok(await page4.locator('.rmk-bar .rmk-burger').isHidden());
+    const gone = async () => {
+      assert.ok(await side.isHidden(), 'no strip, no icons, nothing left of the pane');
+      const col = await page4.locator('.rmk-col').boundingBox();
+      assert.strictEqual(Math.round(col.x), 0, 'no empty space on the left'); assert.strictEqual(Math.round(col.width), 1280, 'full width');
+      assert.ok(await burger.isVisible(), 'a button stays to bring it back');
+    };
+    assert.ok(await burger.isHidden());
     assert.ok(await width() >= 248);
     await btn.click();
-    assert.ok(await width() <= 56, 'strip');
-    assert.strictEqual(await btn.getAttribute('aria-label'), 'Show sidebar');
-    assert.ok(await page4.locator('.rmk-nav-btn').first().isVisible() && await page4.locator('.rmk-nav-label').first().isHidden(), 'icons only');
-    assert.ok(await page4.locator('.rmk-bar .rmk-burger').isHidden());
-    await btn.click();
+    await gone();
+    assert.strictEqual(await burger.getAttribute('aria-label'), 'Show sidebar');
+    assert.strictEqual(await burger.getAttribute('aria-expanded'), 'false');
+    assert.strictEqual(await page4.evaluate(() => localStorage.getItem('syok_remake_side_hidden')), '1');
+    await burger.click();
     assert.ok(await width() >= 248);
-    await page4.keyboard.press('Control+b'); assert.ok(await width() <= 56);
+    assert.strictEqual(await page4.evaluate(() => localStorage.getItem('syok_remake_side_hidden')), '');
+    await page4.keyboard.press('Control+b'); await gone();
     await page4.keyboard.press('Control+b'); assert.ok(await width() >= 248);
     const kept = await page4.evaluate(() => {
       const a = document.querySelector('.rmk-app'), box = a.parentElement, out = [];
@@ -806,6 +814,95 @@ function findChromium() {
 
   await step('app hero: no console errors', async () => {
     assert.deepStrictEqual(errors4, []);
+  });
+
+  /* ---- workspace without the shared header (a self-hosted copy), and with it (deps.header) ---- */
+  const page6 = await ctx.newPage();
+  const errors6 = [];
+  page6.on('pageerror', (e) => errors6.push('pageerror: ' + e.message));
+  await page6.setViewportSize({ width: 1280, height: 800 });
+  await page6.goto(url);
+  await page6.waitForSelector('.rmk-app');
+  const remount = (extra) => page6.evaluate((x) => {
+    window.rmkHandle.destroy(); localStorage.removeItem('syok_remake_side_hidden'); history.replaceState(null, '', '#/remake');
+    window.__moved = 0; window.__help = 0;
+    const deps = { layout: 'workspace', sample: window.SyokRemakeUI.sample };
+    if (x.header) Object.assign(deps, { header: true, onPlace: () => { window.__moved++; }, onHelp: () => { window.__help++; } });
+    window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), deps);
+  }, extra);
+
+  await step('workspace without the shared header: hiding the pane removes it completely and a slim bar with only the button brings it back', async () => {
+    await remount({});
+    assert.ok(await page6.locator('.rmk-bar').isHidden());
+    await page6.locator('.rmk-collapse').click();
+    assert.ok(await page6.locator('.rmk-side').isHidden());
+    assert.strictEqual(Math.round((await page6.locator('.rmk-col').boundingBox()).width), 1280);
+    assert.ok(await page6.locator('.rmk-bar .rmk-burger').isVisible());
+    assert.ok(await page6.locator('.rmk-bar .rmk-brand').isHidden(), 'no logo');
+    await page6.locator('.rmk-bar .rmk-burger').click();
+    assert.ok(await page6.locator('.rmk-side').isVisible());
+    assert.ok(await page6.locator('.rmk-bar').isHidden());
+  });
+
+  await step('with deps.header: no bar or button of its own, the tool fills the room under 52px, the pane hides and returns, and the host is told', async () => {
+    await remount({ header: true });
+    assert.ok(await page6.locator('.rmk-bar').isHidden() && await page6.locator('.rmk-collapse').isHidden());
+    const box = await page6.locator('.rmk-app').boundingBox();
+    assert.deepStrictEqual([box.y, box.height], [52, 748]);
+    assert.strictEqual(await page6.evaluate(() => window.rmkHandle.pane.width()), 240);
+    const before = await page6.evaluate(() => window.__moved);
+    await page6.evaluate(() => window.rmkHandle.pane.toggle());
+    assert.strictEqual(await page6.evaluate(() => window.rmkHandle.pane.open()), false);
+    assert.ok(await page6.locator('.rmk-side').isHidden() && await page6.locator('.rmk-bar').isHidden());
+    assert.strictEqual(Math.round((await page6.locator('.rmk-col').boundingBox()).x), 0);
+    await page6.keyboard.press('Control+b');
+    assert.ok(await page6.locator('.rmk-side').isVisible());
+    assert.strictEqual(await page6.evaluate(() => window.__moved), before + 2);
+  });
+
+  await step('with deps.header: place() follows Back and Forward, search() reaches pages, tasks and actions, Theme and Help tell the host', async () => {
+    await remount({ header: true });
+    const place = () => page6.evaluate(() => window.rmkHandle.place().map((x) => x.t));
+    assert.deepStrictEqual(await place(), ['Home']);
+    await page6.locator('.rmk-nav-btn[data-route="starters"]').click();
+    await page6.waitForFunction(() => window.rmkHandle.place()[0].t === 'Templates');
+    await page6.evaluate(() => { location.hash = '#/task/2'; });
+    await page6.waitForFunction(() => window.rmkHandle.place().length === 2);
+    assert.deepStrictEqual(await place(), ['All tasks', 'Sneaker unboxing']);
+    await page6.evaluate(() => window.rmkHandle.place()[0].run());
+    assert.strictEqual(await page6.locator('.rmk-sheet h2').innerText(), 'My orders');
+    await page6.goBack();
+    await page6.waitForFunction(() => window.rmkHandle.place()[0].t === 'Templates');
+    assert.strictEqual(await page6.locator('.rmk-sheet').count(), 0, 'Back leaves no pop-up over another page');
+    await page6.goForward();
+    await page6.waitForFunction(() => window.rmkHandle.place().length === 2);
+    const names = await page6.evaluate(() => window.rmkHandle.search().map((x) => x.t));
+    for (const n of ['Home', 'Templates', 'My assets', 'Sneaker unboxing', 'Product spotlight', 'My orders', 'Language']) assert.ok(names.includes(n), 'search has ' + n);
+    await page6.evaluate(() => window.rmkHandle.search().filter((x) => x.t === 'My inspiration')[0].run());
+    await page6.waitForFunction(() => location.hash === '#/inspiration');
+    assert.strictEqual(await page6.evaluate(() => window.rmkHandle.dark()), false);
+    const moved = await page6.evaluate(() => window.__moved);
+    await page6.locator('.rmk-acct-btn').click(); await page6.locator('.rmk-menu [data-menu="Theme"]').click();
+    assert.strictEqual(await page6.evaluate(() => window.rmkHandle.dark()), true);
+    assert.ok(await page6.evaluate(() => window.__moved) > moved);
+    await page6.locator('.rmk-acct-btn').click(); await page6.locator('.rmk-menu [data-menu="Help"]').click();
+    assert.strictEqual(await page6.evaluate(() => window.__help), 1);
+    assert.strictEqual(await page6.evaluate(() => window.rmkHandle.busy()), false, 'nothing is being made or typed');
+    assert.deepStrictEqual(errors6, []);
+  });
+
+  await step('with deps.header on a phone: the pane is a drawer under the bar, and a tap outside closes it', async () => {
+    await page6.setViewportSize({ width: 390, height: 844 });
+    await remount({ header: true });
+    assert.strictEqual(await page6.evaluate(() => window.rmkHandle.pane.open()), false);
+    await page6.evaluate(() => window.rmkHandle.pane.toggle());
+    await page6.locator('.rmk-side').waitFor({ state: 'visible', timeout: 3000 });
+    await page6.waitForTimeout(300);
+    const d = await page6.locator('.rmk-side').boundingBox();
+    assert.strictEqual(d.y, 52); assert.ok(d.width < 390, 'room is left to tap outside');
+    await page6.mouse.click(380, 400);
+    await page6.locator('.rmk-side').waitFor({ state: 'hidden', timeout: 3000 });
+    assert.strictEqual(await page6.evaluate(() => window.rmkHandle.pane.open()), false);
   });
 
   /* app mode: the hero bar drives the same api path, the bar links make no calls */
@@ -853,7 +950,7 @@ function findChromium() {
         const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
         document.querySelector('.rmk-app').classList.toggle('rmk-light', l);
         const under = lum(getComputedStyle(document.querySelector('.rmk-side')).backgroundColor);
-        return Math.min(...Array.from(document.querySelectorAll('.rmk-logo, .rmk-nav-btn:not([aria-current]), .rmk-acct-name')).map((e) => { const over = lum(getComputedStyle(e).color); return (Math.max(over, under) + 0.05) / (Math.min(over, under) + 0.05); }));
+        return Math.min(...Array.from(document.querySelectorAll('.rmk-tasks-h, .rmk-nav-btn:not([aria-current]), .rmk-acct-name')).map((e) => { const over = lum(getComputedStyle(e).color); return (Math.max(over, under) + 0.05) / (Math.min(over, under) + 0.05); }));
       }, light);
       assert.ok(low >= 4.5, 'workspace sidebar text contrast ' + low.toFixed(2) + (light ? ' light' : ' dark'));
     }
@@ -865,7 +962,7 @@ function findChromium() {
     const vw = page5.viewportSize().width;
     if (vw >= 700) {
       assert.ok(await page5.locator('.rmk-side').isVisible(), 'sidebar is open on a wide screen');
-      assert.strictEqual(Math.round((await page5.locator('.rmk-side').boundingBox()).width), 208);
+      assert.strictEqual(Math.round((await page5.locator('.rmk-side').boundingBox()).width), 240);
     }
     // Home has no style cards: only a link to the Templates screen, which holds them all
     assert.strictEqual(await page5.locator('[data-panel="remake"] .rmk-wscard').count(), 0, 'no cards on Home');

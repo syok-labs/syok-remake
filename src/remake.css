@@ -77,7 +77,6 @@
   min-height: 0;
 }
 .rmk-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rmk-logo { font: 700 22px/1.1 var(--rmk-serif); margin: 0; letter-spacing: .01em; }
 .rmk-icon-btn {
   width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--rmk-line);
   background: transparent; display: inline-flex; align-items: center; justify-content: center;
@@ -396,7 +395,6 @@
   .rmk-ws .rmk-herobar .rmk-check { background: #f97316; color: #fff; }
   .rmk-ws .rmk-herobar .rmk-check:disabled { background: #fbd5b5; color: #fff; }
 }
-.rmk-ws .rmk-side .rmk-logo { color: #14102b; }
 .rmk-ws .rmk-nav a, .rmk-ws .rmk-nav button { color: #14102b; border-radius: 8px; }
 .rmk-ws .rmk-nav [aria-current="page"], .rmk-ws .rmk-nav .rmk-active { background: rgba(43, 43, 43, .07); }
 .rmk-ws .rmk-tasks-h { color: #8a8a8a; font-size: 12px; font-weight: 600; }
@@ -533,7 +531,7 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app .rmk-bar { background: var(--rmk-bg); color: var(--rmk-text); border-bottom: 1px solid var(--rmk-line); }
 .rmk-app .rmk-bar .rmk-burger, .rmk-app .rmk-bar .rmk-burger:hover { color: var(--rmk-text); border-color: transparent; }
 .rmk-app .rmk-bar .rmk-burger:hover { background: var(--rmk-panel-hi); }
-.rmk-app .rmk-brand, .rmk-app .rmk-logo { display: inline-flex; align-items: center; gap: 8px; font: 500 20px/1.1 var(--rmk-serif); color: var(--rmk-text); margin: 0; white-space: nowrap; }
+.rmk-app .rmk-brand { display: inline-flex; align-items: center; gap: 8px; font: 500 20px/1.1 var(--rmk-serif); color: var(--rmk-text); margin: 0; white-space: nowrap; }
 .rmk-app .rmk-mark { width: 28px; height: 28px; flex: none; object-fit: contain; }
 .rmk-app .rmk-bar-nav a { color: var(--rmk-muted); font-size: 14px; font-weight: 400; }
 .rmk-app .rmk-bar-nav a:hover { color: var(--rmk-text); }
@@ -559,15 +557,11 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app .rmk-menu button:hover { background: var(--rmk-panel-hi); color: var(--rmk-text); }
 @media (min-width: 700px) {
   .rmk-app .rmk-side { flex: 0 0 288px; width: 288px; }
-  .rmk-app.rmk-ws .rmk-side { flex: 0 0 208px; width: 208px; }
-  /* hidden sidebar: a thin strip with the same button and icons */
-  .rmk-app.rmk-collapsed .rmk-side, .rmk-app.rmk-ws.rmk-collapsed .rmk-side { display: flex; flex-basis: 49px; width: 49px; align-items: center; background: var(--rmk-bg); }
-  .rmk-app.rmk-collapsed .rmk-logo, .rmk-app.rmk-collapsed .rmk-nav-label, .rmk-app.rmk-collapsed .rmk-tasks-h, .rmk-app.rmk-collapsed .rmk-tasks,
-  .rmk-app.rmk-collapsed .rmk-tasks-empty, .rmk-app.rmk-collapsed .rmk-acct-name { display: none; }
-  .rmk-app.rmk-collapsed .rmk-nav-btn { width: 32px; padding: 0; justify-content: center; }
-  .rmk-app.rmk-collapsed .rmk-acct-btn { width: auto; padding: 4px; }
-  .rmk-app.rmk-collapsed .rmk-menu { left: 0; right: auto; width: 240px; }
-  .rmk-app.rmk-collapsed .rmk-bar .rmk-burger { display: none; }
+  .rmk-app.rmk-ws .rmk-side { flex: 0 0 240px; width: 240px; }
+  /* hidden sidebar: gone completely. Without the shared header a slim bar with the button stays, so it can come back */
+  .rmk-app.rmk-collapsed .rmk-side, .rmk-app.rmk-ws.rmk-collapsed .rmk-side { display: none; }
+  .rmk-app.rmk-ws.rmk-collapsed:not(.rmk-hdr) .rmk-bar { display: flex; padding: 8px 12px; }
+  .rmk-app.rmk-ws.rmk-collapsed .rmk-bar .rmk-brand { display: none; }
   .rmk-app.rmk-ws .rmk-col { padding: 0; }
   .rmk-app.rmk-ws .rmk-main { border: 0; border-radius: 0; background: var(--rmk-bg); }
 }
@@ -611,7 +605,7 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app .rmk-sheet-list, .rmk-app .rmk-sheet-list li { border-color: var(--rmk-line); }
 .rmk-app .rmk-sheet-body .rmk-btn, .rmk-app .rmk-sheet-body .rmk-langsel { background: var(--rmk-panel); color: var(--rmk-text); border-color: var(--rmk-line); }
 .rmk-app .rmk-exchip.rmk-flash { background: var(--rmk-panel-hi); border-color: var(--rmk-accent); }
-.rmk-app.rmk-ws .rmk-nav button.rmk-nav-btn, .rmk-app.rmk-ws .rmk-side .rmk-logo, .rmk-app.rmk-ws .rmk-wscard h3 { color: var(--rmk-text); }
+.rmk-app.rmk-ws .rmk-nav button.rmk-nav-btn, .rmk-app.rmk-ws .rmk-wscard h3 { color: var(--rmk-text); }
 
 /* Home on the workspace page: link box with its toolbar on the left, "Whats Trending Now" on the right */
 .rmk-app.rmk-ws .rmk-hm .rmk-h1 { text-align: left; }
@@ -669,7 +663,6 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app.rmk-ws .rmk-hm .rmk-ws-opts .rmk-card-box { border: 0; box-shadow: none; padding: 12px 0 0; margin: 0; background: transparent; }
 .rmk-app.rmk-ws .rmk-hm .rmk-modeline { margin: 14px 0 0; font-size: 13px; }
 @media (min-width: 1000px) { .rmk-app.rmk-ws .rmk-main { padding-left: 32px; padding-right: 32px; } .rmk-app.rmk-ws .rmk-hm:not([hidden]) { gap: 32px; } }
-.rmk-app.rmk-ws .rmk-side .rmk-logo { font-size: 17px; white-space: nowrap; }
 .rmk-app.rmk-ws .rmk-hm .rmk-tb { gap: 0; }
 .rmk-app.rmk-ws .rmk-hm .rmk-tb-btn { font-size: 12px; padding-left: 5px; padding-right: 5px; gap: 4px; }
 .rmk-app.rmk-ws .rmk-hm .rmk-tb-plus { font-size: 22px; min-width: 30px; }
@@ -708,7 +701,7 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-film, .rmk-film .rmk-note, .rmk-film .rmk-flabel, .rmk-film .rmk-status { text-align: left; }
 .rmk-film .rmk-note { margin: 12px 0 0; }
 .rmk-film a.rmk-btn { text-decoration: none; }
-.rmk-fcard { border: 1px solid var(--rmk-line, #e5e2da); border-radius: 16px; padding: 18px; background: var(--rmk-card, #fff); }
+.rmk-fcard { border: 1px solid var(--rmk-line, #e5e2da); border-radius: 16px; padding: 18px; background: var(--rmk-panel, #fff); }
 .rmk-flabel { display: block; margin: 14px 0 6px; font-size: 14px; font-weight: 500; }
 .rmk-flink .rmk-flabel { margin-top: 0; }
 .rmk-ws .rmk-flink .rmk-input, .rmk-fchange, .rmk-fline .rmk-input, .rmk-fvoicebox select, .rmk-frow select { box-sizing: border-box; border: 1px solid var(--rmk-line, #d9d5cb); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
@@ -735,3 +728,13 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-film .rmk-status { margin: 14px 0 0; }
 @media (max-width: 700px) { .rmk-app.rmk-ws .rmk-main { padding-top: 16px; } .rmk-film-wrap { padding-top: 4px; } .rmk-fvideo { max-width: 260px; } }
 @media (max-width: 560px) { .rmk-fline { grid-template-columns: minmax(0, 1fr); } .rmk-fline .rmk-fitem { grid-column: 1; } .rmk-fout { grid-template-columns: minmax(0, 1fr); } .rmk-frow .rmk-fwrite, .rmk-frow .rmk-fmake { margin-left: 0; width: 100%; } }
+
+/* ---------- under the shared Syok header (deps.header): the tool fills what is left below the 52px bar ---------- */
+.rmk-app.rmk-hdr, .rmk-app.rmk-hdr.rmk-ws { position: fixed; top: 52px; right: 0; bottom: 0; left: 0; width: auto; height: auto; min-height: 0; }
+.rmk-app.rmk-hdr .rmk-bar, .rmk-app.rmk-hdr .rmk-side-head { display: none; }
+.rmk-app.rmk-hdr .rmk-col { height: 100%; }
+.rmk-app.rmk-hdr .rmk-sheet { top: 52px; }
+.rmk-app.rmk-hdr .rmk-sheet-box { max-height: 100%; }
+@media (min-width: 1200px) { .rmk-app.rmk-hdr .rmk-hm .rmk-trend { max-height: calc(100vh - 116px); } }
+@media (max-width: 699px) { .rmk-app.rmk-hdr .rmk-side { width: min(300px, 86vw); box-shadow: 0 0 40px rgba(0, 0, 0, .35); border-right: 1px solid var(--rmk-line); } }
+.rmk-app.rmk-hdr .rmk-panel:not(.rmk-home) { padding-top: 24px; }

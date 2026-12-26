@@ -23,6 +23,7 @@ test('nothing runs on opening; every AI call is free-only and every picture call
   assert.strictEqual(t.calls[0].p, '/v1/keys/free-only'); for (const c of t.calls.filter((x) => x.p === '/v1/media' && x.b.prompt)) { assert.strictEqual(c.b.freeOnly, true); assert.strictEqual(c.b.kind, 'image'); }
   assert.deepStrictEqual([...new Set(t.calls.map((x) => x.p))].sort(), ['/v1/chat', '/v1/effects/remake/read', '/v1/keys/free-only', '/v1/media']);
   assert.strictEqual(t.q('#s').hidden, false); assert.match(t.status(), /Only free plans were used/); assert.match(t.status(), /Saved under All tasks/); assert.strictEqual(t.saved.at(-1).status, 'made'); assert.strictEqual(t.saved.at(-1).video.fid, 'v1'); assert.strictEqual(new Set(t.saved.map((x) => x.id)).size, 1);
+  assert.strictEqual(t.ui.unsaved(), false, 'the video is in storage: leaving loses nothing');
 });
 test('edited words are what the video uses, and AI text is never treated as markup', async () => {
   const t = rig(); t.q('.rmk-fchange').value = 'a fruit quiz please'; t.q('.rmk-fwrite').click(); await wait();
@@ -46,7 +47,7 @@ test('a browser that cannot make videos is told before any picture is asked for'
 });
 test('missing pictures are admitted, and a failed save says to download', async () => {
   const t = rig({ badPic: true, saveVideo: async () => { throw new Error('Storage full.'); } }); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait();
-  assert.strictEqual(t.step(), '3'); assert.match(t.status(), /1 of 1 pictures could not be made/); assert.match(t.status(), /Storage full.*download it/); assert.strictEqual(new Set(t.calls.filter((c) => c.p === '/v1/media').map((c) => c.b.prompt)).size, 3, 'three different requests: the same one would bring the same picture'); assert.ok(t.calls.filter((c) => c.p === '/v1/media').every((c) => c.b.freeOnly === true && /no people/.test(c.b.prompt)));
+  assert.strictEqual(t.step(), '3'); assert.match(t.status(), /1 of 1 pictures could not be made/); assert.match(t.status(), /Storage full.*download it/); assert.strictEqual(t.ui.unsaved(), true, 'leaving now would lose the video'); t.q('.rmk-fdown').click(); assert.strictEqual(t.ui.unsaved(), false); assert.strictEqual(new Set(t.calls.filter((c) => c.p === '/v1/media').map((c) => c.b.prompt)).size, 3, 'three different requests: the same one would bring the same picture'); assert.ok(t.calls.filter((c) => c.p === '/v1/media').every((c) => c.b.freeOnly === true && /no people/.test(c.b.prompt)));
 });
 test('a saved film opens again with its words and pictures, without a new picture call', async () => {
   const t = rig(); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait();

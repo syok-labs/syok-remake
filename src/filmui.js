@@ -46,7 +46,7 @@
   /** deps: api, link (the page's link input), status (its status line), reader, film, make, muxer, orders, saveOrder, saveVideo, lang(), fetch */
   function mount(host, deps) {
     var F = deps.film, K = deps.make, uid = 'rf' + Math.random().toString(36).slice(2, 7);
-    var film = null, order = null, pics = {}, busy = null, writing = false, seq = 0, url = '', last = null, lang = (deps.lang && deps.lang()) || 'English';
+    var film = null, order = null, pics = {}, busy = null, writing = false, seq = 0, url = '', unsaved = false, last = null, lang = (deps.lang && deps.lang()) || 'English';
     var LANGS = deps.langs || ['English'];
     function opts(a, sel) { return a.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === sel ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
     host.className = 'rmk-film';
@@ -240,7 +240,7 @@
         return K.makeVideo(vo.film, got.list, { film: F, muxer: deps.muxer, voice: vo.parts }, function (x) { q('progress').value = x; }, ctl.signal);
       }).then(function (v) {
         if (url) URL.revokeObjectURL(url);
-        url = URL.createObjectURL(v.blob); show(url, v.hasSound, vo); q('.rmk-fprog').hidden = true; // the video exists: there is nothing left to stop
+        url = URL.createObjectURL(v.blob); unsaved = true; show(url, v.hasSound, vo); q('.rmk-fprog').hidden = true; // the video exists: there is nothing left to stop
         var missed = got.missed ? ' ' + got.missed + ' of ' + got.total + ' pictures could not be made for free' + (got.plan ? ' because picture making is not part of your Syok plan' : ' just now') + ', so those scenes use words only.' + (got.plan ? '' : ' Press Make it to try again.') : '';
         var done = 'Your video is ready (' + Math.round((Date.now() - t0) / 1000) + ' s to make).' + (vo.paid ? ' The voice used your paid plan; the rest was free.' : ' Only free plans were used.') + vo.note + missed;
         say(done);
@@ -253,7 +253,7 @@
             return store({ video: vid }).then(function (ok) {
               if (!ok) { if (deps.dropVideo) Promise.resolve(deps.dropVideo(vid.fid)).catch(function () {}); say(done + ' It could not be saved to your storage, so please download it.'); return; }
               if (old && old.fid !== vid.fid && deps.dropVideo) Promise.resolve(deps.dropVideo(old.fid)).catch(function () { /* the old copy stays; the new one is safe */ });
-              say(done + ' Saved under All tasks.');
+              unsaved = false; say(done + ' Saved under All tasks.');
             });
           }, function (e) { say(done + ' It could not be saved to your storage (' + msg(e) + '), so please download it.'); });
         });
@@ -271,7 +271,8 @@
     wire('.rmk-fstop', 'click', function () { if (busy) busy.abort(); });
     wire('.rmk-fwords', 'click', function () { rows(); step(2); say('Change the words, then press Make the video.'); });
     wire('.rmk-fredo', 'click', function () { film.look = q('.rmk-flook2').value; make(); });
-    wire('.rmk-fnew', 'click', function () { film = null; order = null; last = null; deps.link.value = ''; q('.rmk-fchange').value = ''; step(1); say(''); deps.link.focus(); });
+    wire('.rmk-fdown', 'click', function () { unsaved = false; });
+    wire('.rmk-fnew', 'click', function () { unsaved = false; film = null; order = null; last = null; deps.link.value = ''; q('.rmk-fchange').value = ''; step(1); say(''); deps.link.focus(); });
     deps.link.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); q('.rmk-fchange').focus(); } });
 
     return {
@@ -284,7 +285,9 @@
         rows(); loadVoices(); step(2); say('Opened. Change the words, then press Make the video.'); return true;
       },
       linkArrived: function () { if (!busy && !writing) { step(1); say('Your link is in the box. Say what should be different, then press Write my version.'); q('.rmk-fchange').focus(); } },
-      busy: function () { return !!busy; }
+      busy: function () { return !!busy; },
+      /** A finished video that is neither in the user's storage nor downloaded yet: it goes when the page goes. */
+      unsaved: function () { return unsaved; }
     };
   }
   return { mount: mount, writePlan: writePlan, askFree: askFree, fileName: fileName };
