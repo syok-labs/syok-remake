@@ -16,7 +16,7 @@
   function writePlan(api, film, o) {
     var p = film.planPrompt(o);
     function ask(extra) {
-      return api('/v1/chat', { method: 'POST', headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, temperature: 0.5, messages: [{ role: 'system', content: p.system + (extra || '') }, { role: 'user', content: p.user }] }) })
+      return api('/v1/chat', { method: 'POST', headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', temperature: 0.5, messages: [{ role: 'system', content: p.system + (extra || '') }, { role: 'user', content: p.user }] }) })
         .then(function (r) { return film.readPlan(String((r && r.text) || ''), o); });
     }
     return ask().catch(function (e) {
