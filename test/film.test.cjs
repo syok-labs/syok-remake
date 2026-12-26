@@ -41,6 +41,16 @@ test('cut-out removes only the white joined to the edge, keeps white inside, and
 test('a picture with no plain background is refused (it could not be shown as a dark shape)', () => {
   assert.strictEqual(cutOut(img(10, 10, () => [90, 120, 40]), 10, 10).ok, false); assert.strictEqual(cutOut(img(10, 10, () => [255, 255, 255]), 10, 10).ok, false);
 });
+test('a grey studio backdrop, its shadow and a corner signature all go; a grey object on white stays', () => {
+  const N = 60, img2 = (f) => { const d = new Uint8ClampedArray(N * N * 4); for (let i = 0; i < N * N; i++) { const c = f(i % N, (i / N) | 0); d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; } return { data: d }; };
+  const fruit = (x, y) => Math.hypot(x - 30, y - 28) < 14;
+  let p = img2((x, y) => fruit(x, y) ? [200, 160, 40] : (y > 55 && x > 50 && x % 2) ? [20, 20, 20] : [150 + x, 150 + x, 154 + x]);
+  let c = cutOut(p, N, N); assert.ok(c.ok); assert.ok(c.box[0] >= 16 && c.box[2] <= 44 && c.box[3] <= 42, 'only the fruit: ' + c.box);
+  p = img2((x, y) => fruit(x, y) ? [150, 150, 152] : [255, 255, 255]);
+  c = cutOut(p, N, N); assert.ok(c.ok); assert.ok(c.share > 0.15, 'the grey object is kept');
+  p = img2((x, y) => (y > 30 ? [60, 140, 60] : [255, 255, 255]));
+  assert.strictEqual(cutOut(p, N, N).ok, false, 'a scene running off the edge is refused');
+});
 test('a browser that cannot make the video is told so before any work', async () => {
   assert.strictEqual(await canMake(1080, 1920), null);
   await assert.rejects(makeVideo(F.readPlan(base(), {}), [], { film: F, muxer: {} }), /cannot make the video/);
