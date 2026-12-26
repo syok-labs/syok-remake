@@ -19,10 +19,9 @@ jobs:
       - name: Browser layout tests
         run: |
           npm init -y >/dev/null
-          npm i --no-save playwright-core@1.49.1
+          npm i --no-save playwright-core@1.49.1 jsdom@24
           npx playwright-core install --with-deps chromium
           node test/ui.test.cjs
-          npm i --no-save jsdom@24
           node --test test/filmui.test.cjs
           node test/face-ui.test.cjs
           node test/shotlist-ui.test.cjs
