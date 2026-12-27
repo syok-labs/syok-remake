@@ -69,19 +69,23 @@
     for (i = 0; i < 60; i++) { by = (low + high) / 2; if (flat.reduce(function (n, x) { return n + length(x, by); }, 0) < sec) low = by; else high = by; }
     return flat.map(function (x, k) {
       var kind = x.role === 'question' ? 'question' : x.role === 'answer' && kinds[k - 1] === 'question' ? 'reveal' : k === 0 ? 'title' : k === last ? 'end' : x.role === 'list' ? 'list' : 'fact';
-      kinds.push(kind); return { kind: kind, seconds: Math.round(length(x, by) * 10) / 10, does: x.does };
+      kinds.push(kind); return { kind: kind, seconds: Math.round(length(x, by) * 10) / 10, does: x.does, role: x.role };
     });
   }
 
   // ---------- the request to the AI ----------
+  var JOBS = { hook: 'the opening that makes people stay', setup: 'shows where we are and who it is about', problem: 'something goes wrong or gets harder', step: 'the next step', twist: 'a surprise nobody expected', payoff: 'the result everybody waited for', call: 'asks the viewer to do something', list: 'a short list', example: 'an example', fact: 'the next point' };
   function sceneCount(sec) { return sec <= 15 ? '5 or 6' : sec <= 30 ? '7 to 9' : sec <= 45 ? '10 to 12' : '13 to 16'; }
   function planPrompt(o) {
     var sec = LENGTHS.indexOf(o.seconds) >= 0 ? o.seconds : 30;
     var data = { original_title: clean(o.title, 200), original_seconds: Number(o.originalSeconds) || null, what_should_be_different: clean(o.change, 600), language: clean(o.language, 60) || 'English' };
     var build = o.build && o.build.length ? o.build : null, n = o.notes || {};
     if (build) {
-      data.original = { format: clean(n.format, 80), opening: clean(n.hook, 220), what_repeats: clean(n.pattern, 180), pace: clean(n.pace, 10), tone: clean(n.tone, 50), ending: clean(n.ending, 180) };
-      data.build = build.map(function (b, i) { return { scene: i + 1, kind: b.kind, seconds: b.seconds, job_in_the_original: b.does }; });
+      // Without an idea of the user's own, the AI would tell the original's story again. So it then gets only the job of each scene, not what
+      // happened in it. A guessing game is different: its rounds are the format, and the examples are new anyway.
+      var own = !!data.what_should_be_different || build.some(function (b) { return b.kind === 'question'; });
+      data.original = own ? { format: clean(n.format, 80), opening: clean(n.hook, 220), what_repeats: clean(n.pattern, 180), pace: clean(n.pace, 10), tone: clean(n.tone, 50), ending: clean(n.ending, 180) } : { format: clean(n.format, 80), pace: clean(n.pace, 10), tone: clean(n.tone, 50) };
+      data.build = build.map(function (b, i) { return { scene: i + 1, kind: b.kind, seconds: b.seconds, job_in_the_original: own ? b.does : JOBS[b.role] || JOBS.fact }; });
     }
     return {
       system: 'You plan short social videos made of flat drawn graphics. There are never real people in them. ' +
