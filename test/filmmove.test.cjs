@@ -125,10 +125,11 @@ test('rounds of a game and lists never get a move', () => {
     assert.ok(got[3].move);
   }
 });
-test('the same move never comes twice in a row, only standing may', () => {
+test('the same move never comes twice in a row, and at most one scene in four stands still', () => {
   for (const move of [...F.MOVES, undefined]) for (const w of [undefined, 1]) {
     const got = read(Array.from({ length: 16 }, () => scene({ move, with: w }))).map((s) => s.move);
-    got.forEach((m, i) => { assert.ok(m, String(move)); if (i && m !== 'stand') assert.notStrictEqual(m, got[i - 1], move + ': ' + got.join(' ')); });
+    got.forEach((m, i) => { assert.ok(m, String(move)); if (i) assert.notStrictEqual(m, got[i - 1], move + ': ' + got.join(' ')); });
+    assert.ok(got.filter((m) => m === 'stand').length <= 4, got.join(' '));
   }
 });
 test('a reply without any move still moves; a saved film without moves opens as it was', () => {

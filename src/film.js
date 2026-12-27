@@ -148,9 +148,9 @@
   var FOREIGN = /[^\u0000-\u024f\u1e00-\u1eff\u2000-\u206f\u20a0-\u22ff]/;
   /** Chinese and Japanese are written without spaces between the words; the free AI puts them there because of "at most 5 words". */
   function joined(v, n) { return clean(v, n * 2).replace(/([\u3040-\u30ff\u3400-\u9fff]) +(?=[\u3040-\u30ff\u3400-\u9fff])/g, '$1').slice(0, n); }
-  /** The free AI sometimes leaves the movement out, or repeats it: a scene with a picture always moves, and never the same way twice in a row. */
+  /** The free AI sometimes leaves the movement out, or repeats it: a scene with a picture moves, never the same way twice in a row, and seldom just stands there. */
   function stage(scenes) {
-    var seen = {}, before = '', spare = ['jump', 'enter', 'spin', 'shake', 'fall'], n = 0, last = scenes.length - 1;
+    var seen = {}, before = '', spare = ['jump', 'enter', 'spin', 'shake', 'fall'], n = 0, last = scenes.length - 1, acts = 0, still = 0;
     // The opening and the ending show the hero too, unless it is a game: there a picture could give an answer away.
     var game = scenes.some(function (s) { return s.kind === 'question'; }), hero = scenes.map(function (s) { return s.picture; }).filter(function (p) { return p >= 0; });
     if (!game && hero.length) [[0, hero[0], 'enter'], [last, hero[hero.length - 1], 'jump']].forEach(function (x) { var s = scenes[x[0]]; if (s && s.picture < 0 && s['with'] < 0 && s.kind !== 'list' && s.kind !== 'number') { s.picture = x[1]; s.move = x[2]; } });
@@ -159,8 +159,9 @@
       if (['question', 'reveal', 'list'].indexOf(s.kind) >= 0) { s.move = ''; s['with'] = -1; before = ''; if (s.picture >= 0) seen[s.picture] = 1; return; }
       if (s.picture < 0) { s.move = ''; before = ''; return; }
       if (s['with'] < 0 && INSTEAD[s.move]) s.move = INSTEAD[s.move];
-      if (!s.move || (s.move === before && s.move !== 'stand')) { s.move = !seen[s.picture] && before !== 'enter' ? 'enter' : spare[n++ % spare.length]; if (s.move === before) s.move = spare[n++ % spare.length]; }
-      seen[s.picture] = 1; before = s.move;
+      acts++; // standing still is for a rare quiet moment: at most one scene in four
+      if (!s.move || s.move === before || (s.move === 'stand' && (still + 1) * 4 > acts + 3)) { s.move = !seen[s.picture] && before !== 'enter' ? 'enter' : spare[n++ % spare.length]; if (s.move === before) s.move = spare[n++ % spare.length]; }
+      seen[s.picture] = 1; before = s.move; if (s.move === 'stand') still++;
     });
   }
   /** Turns the AI's reply (or a saved plan) into a safe film, or throws a plain sentence. */
