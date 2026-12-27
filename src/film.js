@@ -244,8 +244,8 @@
   var ALONE = ['enter', 'leave', 'jump', 'fall', 'roll', 'fly', 'shake', 'grow', 'shrink', 'spin', 'tip', 'stand'], TOGETHER = ['bump', 'chase', 'push', 'meet', 'land'];
   var MOVES = ALONE.concat(TOGETHER), INSTEAD = { bump: 'shake', chase: 'enter', push: 'enter', meet: 'enter', land: 'fall' }; // when the second thing has no picture
   /**
-   * A movement as a pure function of time, so the same film always moves the same way. Lengths are parts of the stage: x from -0.5 (left) to
-   * 0.5 (right), y is the height above the ground. a, b = {w, h, r}: the size of the things (b is null when there is one); r is the height as a part of the WIDTH.
+   * A movement as a pure function of time, so the same film always moves the same way. x and widths are parts of the stage's width, from -0.5
+   * (left) to 0.5 (right); y and heights are parts of the height above the ground, so 1 is the top edge. a, b = {w, h, r}: the size of the things (b is null when there is one); r is the height as a part of the WIDTH.
    * Gives { at(t) -> { a: pose, b: pose or null, burst, lines }, sounds: [{ t, kind }], dust: [{ t, x }] }.
    */
   function perform(move, dur, a, b) {
@@ -273,7 +273,7 @@
     }
     var off = 0.52 + a.w / 2, offB = b ? 0.52 + b.w / 2 : 0, near = b ? (a.w + b.w) / 2 : 0, xa = b ? -near * 0.56 : 0, xb = b ? near * 0.56 : 0, T, i, n, f;
     function other(t) { return b ? rest(xb, t, 1.1) : null; }
-    var high = clamp(0.93 - a.h, 0.08, 0.3);
+    var high = clamp(0.95 - a.h, 0.04, 0.32);
 
     if (move === 'enter') {
       T = Math.min(1.5, dur * 0.55); for (i = 1; i <= Math.round(T * 3.2); i++) snd(i / 3.2, 'step');
@@ -298,21 +298,22 @@
       T = Math.min(1.8, dur * 0.6); snd(0.1, 'roll'); var turn = (off + xa) / Math.max(0.1, a.w) * 2;
       f = function (t) { var p = clamp(t / T), e = 1 - Math.pow(1 - p, 1.8), w = Math.max(0, t - T); return { a: pose(-off + (xa + off) * e, 0, turn * (e - 1) + Math.sin(w * 6) * 0.16 * Math.exp(-w * 1.6), 1, 1, true), b: other(t) }; };
     } else if (move === 'fly') {
-      snd(0.1, 'whoosh'); var top = Math.max(0.05, 0.94 - a.h);
+      snd(0.1, 'whoosh'); var top = Math.max(0.03, 0.97 - a.h);
       f = function (t) { var inn = easeOut(t / 1.3), w = Math.max(0, t - 0.6), x0 = b ? xa : Math.sin(w * 0.9) * Math.max(0, 0.46 - a.w / 2) * 0.7; return { a: pose(-off + (x0 + off) * inn, top * (0.62 + 0.3 * Math.sin(t * 2.6)), Math.cos(t * 2.6) * 0.07 + (1 - inn) * 0.12), b: other(t), lines: t < 1 ? 1 - t : 0 }; };
     } else if (move === 'shake') {
       for (i = 0.3; i < dur - 0.5; i += 1.7) snd(i, 'shake');
       f = function (t) { var c = (t + 1.4) % 1.7, on2 = c < 1.05 ? Math.sin(c / 1.05 * PI) : 0; return { a: pose(xa + Math.sin(t * 46) * 0.012 * on2, 0, Math.sin(t * 39) * 0.045 * on2, 1 + on2 * 0.02, 1 - on2 * 0.03), b: other(t) }; };
     } else if (move === 'grow' || move === 'shrink') {
-      var from = move === 'grow' ? 0.32 : 1.05, to = move === 'grow' ? 1.05 : 0.36; T = Math.min(1.3, dur * 0.5); snd(0.35, move);
+      var from = move === 'grow' ? 0.32 : 1.05, to = move === 'grow' ? 1.05 : 0.36; if (from < 1) to = Math.min(to, 0.97 / a.h); else from = Math.min(from, 0.97 / a.h); T = Math.min(1.3, dur * 0.5); snd(0.35, move);
       f = function (t) { var k = clamp((t - 0.35) / T), z = from + (to - from) * (move === 'grow' ? pop(k) : easeIO(k)), r = rest(xa, t); r.sx *= z; r.sy *= z; if (k < 1) r.y = 0; return { a: r, b: other(t) }; };
     } else if (move === 'spin') {
       n = []; for (i = 0.25; i + 1.5 < dur; i += 3) { n.push(i); snd(i, 'whoosh'); }
       f = function (t) { var c = 0; n.forEach(function (s) { if (t >= s && t < s + 1.5) c = easeIO((t - s) / 1.5); }); var r = rest(xa, c ? 0 : t), z = Math.cos(c * PI * 4); r.sx *= Math.abs(z) < 0.06 ? 0.06 : z; r.y += Math.sin(c * PI) * high * 0.4; return { a: r, b: other(t) }; };
     } else if (move === 'tip') {
-      var go2 = Math.min(0.9, dur * 0.25), TT = 0.5; var back = Math.min((a.r || a.h) * 0.42, b ? 0.12 : 1); puff(go2 + TT, xa); snd(go2 * 0.4, 'shake'); // it slides back a little, so that it lies in the middle
-      f = function (t) { var k = t - go2, r = k < 0 ? Math.sin(t * 13) * 0.07 * (t / go2) : k < TT ? 1.5 * k * k / (TT * TT) : 1.5 - Math.abs(Math.sin((k - TT) * 9)) * 0.2 * Math.exp(-(k - TT) * 4); return { a: Object.assign(pose(xa, 0, r), { edge: r > 0 ? 1 : 0 }), b: other(t) }; };
-      var upright = f; f = function (t) { var q = upright(t); q.a.x -= back * easeIO((t - go2) / TT); return q; };
+      var go2 = Math.min(0.9, dur * 0.25), TT = 0.5; var side = b ? -1 : 1, long = a.r || a.h, back = Math.max(b ? 0 : long * 0.42, side * xa + a.w * 0.4 + long - 0.48); // away from the other one; it slides back, so that it lies on the stage
+      puff(go2 + TT, xa); snd(go2 * 0.4, 'shake');
+      f = function (t) { var k = t - go2, r = k < 0 ? Math.sin(t * 13) * 0.07 * (t / go2) : k < TT ? 1.5 * k * k / (TT * TT) : 1.5 - Math.abs(Math.sin((k - TT) * 9)) * 0.2 * Math.exp(-(k - TT) * 4); return { a: Object.assign(pose(xa, 0, r), { edge: k > 0 ? side : 0 }), b: other(t) }; };
+      var upright = f; f = function (t) { var q = upright(t); q.a.x -= side * back * easeIO((t - go2) / TT); if (q.a.edge < 0) q.a.rot = -q.a.rot; return q; };
     } else if (move === 'bump') {
       n = Math.max(1, Math.round(dur / 3.6)); var P = dur / n, run = Math.min(0.9, P * 0.32), wait = Math.min(0.3, P * 0.1), touch = near * 0.47; T = [];
       for (i = 0; i < n; i++) { T.push(i * P + wait + run); puff(T[i], 0, 'hit'); }
@@ -326,7 +327,7 @@
       n = Math.max(1, Math.round(dur / 2.7)); var L2 = dur / n, gap = near + 0.06, way = off + offB + gap; for (i = 0; i < n; i++) snd(i * L2 + 0.1, 'whoosh'); for (i = 0.2; i < dur; i += 0.24) snd(i, 'step');
       f = function (t) { var p = (t % L2) / L2, x = -off - gap + (way) * p, A = walk(0, 1, t, dur, 4.2), B = walk(0, 1, t + 0.11, dur, 4.2); A.x = x; B.x = x + gap; A.rot += 0.08; B.rot += 0.1; return { a: A, b: B, lines: 0.8 }; };
     } else if (move === 'push') {
-      T = Math.min(0.7, dur * 0.25); var way2 = clamp(0.94 - near * 1.9, 0.12, 0.4), s0 = -way2 / 2; n = Math.max(2, Math.round((dur - T) / 0.8)); for (i = 0; i < n; i++) puff(T + (i + 0.3) * (dur - T) / n, s0 - near * 0.5 + way2 * i / n, 'push');
+      T = Math.min(0.7, dur * 0.25); var way2 = clamp(0.9 - near * 1.96, 0.05, 0.4), s0 = -way2 / 2; n = Math.max(2, Math.round((dur - T) / 0.8)); for (i = 0; i < n; i++) puff(T + (i + 0.3) * (dur - T) / n, s0 - near * 0.5 + way2 * i / n, 'push');
       f = function (t) { var k = clamp((t - T) / (dur - T)) * n, st = Math.floor(k), x = s0 + way2 * Math.min(1, (st + easeIO((k - st) / 0.6)) / n), mv = clamp(Math.sin(clamp((k - st) / 0.6) * PI)), A; if (t < T) { A = walk(-off, s0 - near * 0.48, t, T); x = s0; mv = 0; } else A = pose(x - near * 0.48, 0, 0.1 + mv * 0.07, 1 - mv * 0.04, 1); return { a: A, b: pose(x + near * 0.48, 0, mv * 0.05, 1, 1) }; };
     } else if (move === 'meet') {
       T = Math.min(1.3, dur * 0.45); for (i = 1; i <= Math.round(T * 3.2); i++) snd(i / 3.2, 'step'); n = []; for (i = T + 0.25; i + 0.95 < dur; i += 1.05) { n.push(i); snd(i + 0.18, 'jump'); }
@@ -342,12 +343,18 @@
     if (!b && INSTEAD[move]) move = INSTEAD[move];
     return { a: a, b: b, move: move };
   }
-  /** The size of a thing on a stage of w x h, as parts of it. */
-  function sizeOn(p, two, w, h) { var k = Math.min((two ? 0.41 : 0.64) * w / p.w, (two ? 0.6 : 0.72) * h / p.h); return { w: p.w * k / w, h: p.h * k / h, r: p.h * k / w }; }
+  var GROUND = 0.86; // where the ground begins, from the top of the stage
+  /** The size of a thing on a stage of w x h: the width and r as parts of its width, the height as a part of the height above the ground. */
+  function sizeOn(p, two, w, h) { var k = Math.min((two ? 0.41 : 0.64) * w / p.w, (two ? 0.6 : 0.72) * h / p.h); return { w: p.w * k / w, h: p.h * k / (h * GROUND), r: p.h * k / w }; }
+  function smaller(z, k) { return { w: z.w * k, h: z.h * k, r: z.r * k }; }
   var EARLY = 0.55; // the first frame of the film is its thumbnail: whoever comes in is already on the way
   function played(film, i, pics, w, h) {
     var s = film.scenes[i], c = cast(s, pics); if (!c) return null;
-    var A = sizeOn(c.a, !!c.b, w, h), B = c.b ? sizeOn(c.b, true, w, h) : null, early = i ? 0 : EARLY, show = perform(c.move, s.end - s.start + early, A, B);
+    var A = sizeOn(c.a, !!c.b, w, h), B = c.b ? sizeOn(c.b, true, w, h) : null, early = i ? 0 : EARLY;
+    if (B && c.move === 'land') { var fits = Math.min(1, 0.95 / (A.h + B.h * 0.9)); A = smaller(A, fits); B = smaller(B, fits); } // one on top of the other
+    if (B && (c.move === 'bump' || c.move === 'push')) { A = smaller(A, 0.86); B = smaller(B, 0.86); } // room to be knocked back
+    if (c.move === 'tip') { var room = Math.min(1, B ? 0.9 / (A.r + B.w * 1.35) : 0.9 / A.r); A = smaller(A, room); if (B) B = smaller(B, room); } // lying down it needs its height as width
+    var show = perform(c.move, s.end - s.start + early, A, B);
     return { cast: c, A: A, B: B, early: early, show: show };
   }
   /** When the things make a sound: [{ t, kind }], t from the start of the film. */
@@ -362,7 +369,7 @@
   /** The little stage: a wide window with ground, the things on it, their shadows, dust, a burst when they bump. */
   function drawStage(ctx, film, i, a, art, u, L, pics) {
     var p = played(film, i, pics, art.w, art.h); if (!p) return false;
-    var t = a + p.early, now = p.show.at(t), W = art.w, H = art.h, sky = mix(L.card, L.soft, 0.3), ground = H * 0.86, cx = art.x + W / 2, gy = art.y + ground, sh = ground;
+    var t = a + p.early, now = p.show.at(t), W = art.w, H = art.h, sky = mix(L.card, L.soft, 0.3), ground = H * GROUND, cx = art.x + W / 2, gy = art.y + ground, sh = ground;
     ctx.save(); rr(ctx, art.x, art.y, W, H, u * 0.05); ctx.fillStyle = sky; ctx.fill(); ctx.clip();
     ctx.fillStyle = mix(sky, L.card, 0.6); [[0.2, 0.24, 0.09], [0.29, 0.2, 0.12], [0.38, 0.25, 0.08], [0.76, 0.34, 0.07], [0.83, 0.3, 0.095], [0.91, 0.35, 0.06]].forEach(function (o, k) { var d = ((o[0] + t * 0.006 * (k < 3 ? 1 : 1.5)) % 1.2) - 0.1; ctx.beginPath(); ctx.ellipse(art.x + d * W, art.y + o[1] * H, o[2] * W, o[2] * W * 0.5, 0, 0, 7); ctx.fill(); });
     var earth = mix(mix(sky, L.soft, 0.55), '#1B1B2F', 0.1); ctx.fillStyle = earth; ctx.fillRect(art.x, gy, W, H - ground + 1);
@@ -370,12 +377,12 @@
     if (now.lines > 0) { ctx.strokeStyle = L.card; ctx.lineCap = 'round'; ctx.lineWidth = u * 0.007; ctx.globalAlpha = 0.75 * now.lines; for (k = 0; k < 6; k++) { var ly = art.y + (0.2 + 0.1 * k) * H, lx = art.x + W * (1.2 - ((t * 1.5 + hash(k + 7)) % 1.4)); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + W * (0.1 + 0.08 * hash(k)), ly); ctx.stroke(); } ctx.globalAlpha = 1; }
     function thing(pic, sz, q) {
       if (!q) return;
-      var w = sz.w * W, h = sz.h * H, y = q.y * sh, x = cx + q.x * W, low = clamp(1 - q.y * 1.3, 0.25, 1);
-      var lie = q.edge ? Math.sin(Math.min(q.rot, Math.PI / 2)) : 0; // lying down: the shadow is as long as the thing is high
-      ctx.save(); ctx.globalAlpha = 0.2 * low; ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.ellipse(x + lie * (w * 0.4 + h / 2), gy + u * 0.004, Math.max(1, (w * (1 - lie) + h * lie) * 0.42 * Math.abs(q.sx) * (0.6 + 0.4 * low)), u * 0.012, 0, 0, 7); ctx.fill(); ctx.restore();
+      var w = sz.w * W, h = sz.h * sh, y = q.y * sh, x = cx + q.x * W, low = clamp(1 - q.y * 1.3, 0.25, 1);
+      var lie = q.edge ? Math.sin(Math.min(Math.abs(q.rot), Math.PI / 2)) : 0; // lying down: the shadow is as long as the thing is high
+      ctx.save(); ctx.globalAlpha = 0.2 * low; ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.ellipse(x + (q.edge || 0) * lie * (w * 0.4 + h / 2), gy + u * 0.004, Math.max(1, (w * (1 - lie) + h * lie) * 0.42 * Math.abs(q.sx) * (0.6 + 0.4 * low)), u * 0.012, 0, 0, 7); ctx.fill(); ctx.restore();
       ctx.save(); ctx.translate(x, gy - y);
       if (q.mid) { ctx.translate(0, -h / 2); ctx.rotate(q.rot); ctx.scale(q.sx, q.sy); ctx.drawImage(pic.image, -w / 2, -h / 2, w, h); }
-      else if (q.edge) { ctx.translate(w * 0.4, 0); ctx.rotate(q.rot); ctx.drawImage(pic.image, -w * 0.9, -h, w, h); }
+      else if (q.edge) { ctx.translate(q.edge * w * 0.4, 0); ctx.rotate(q.rot); ctx.drawImage(pic.image, q.edge > 0 ? -w * 0.9 : -w * 0.1, -h, w, h); }
       else { ctx.rotate(q.rot); ctx.scale(q.sx, q.sy); ctx.drawImage(pic.image, -w / 2, -h, w, h); }
       ctx.restore();
     }
@@ -569,5 +576,5 @@
       : 'Flat vector illustration of ONE ' + name + ': ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline') + back +
       ' No shadow, no text, no logo, no people, no hands, no other objects.';
   }
-  return { KINDS: KINDS, LENGTHS: LENGTHS, LOOKS: LOOKS, FPS: FPS, MAX_PICS: MAX_PICS, follow: follow, lengthLike: lengthLike, planPrompt: planPrompt, readPlan: readPlan, retime: retime, sceneAt: sceneAt, MOVES: MOVES, perform: perform, moveSounds: moveSounds, drawFilm: drawFilm, picturePrompt: picturePrompt, wrap: wrap, countUp: countUp };
+  return { KINDS: KINDS, LENGTHS: LENGTHS, LOOKS: LOOKS, FPS: FPS, MAX_PICS: MAX_PICS, follow: follow, lengthLike: lengthLike, planPrompt: planPrompt, readPlan: readPlan, retime: retime, sceneAt: sceneAt, MOVES: MOVES, perform: perform, played: played, moveSounds: moveSounds, drawFilm: drawFilm, picturePrompt: picturePrompt, wrap: wrap, countUp: countUp };
 });

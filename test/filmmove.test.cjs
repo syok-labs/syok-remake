@@ -67,7 +67,7 @@ test('each move ends where its name says', () => {
     if (['enter', 'fall', 'roll', 'fly', 'meet'].includes(move)) for (const q of [end.a, end.b]) if (q) assert.ok(Math.abs(q.x) < 0.5, id + ' x ' + q.x);
     if (move === 'leave') assert.ok(end.a.x > 0.5, id + ' x ' + end.a.x);
     if (move === 'land') assert.ok(end.a.y > end.b.y, id + ' a ' + end.a.y + ' b ' + end.b.y);
-    if (move === 'tip') assert.ok(Math.abs(end.a.rot - 1.5) < 0.1, id + ' rot ' + end.a.rot);
+    if (move === 'tip') assert.ok(Math.abs(end.a.rot * (b ? -1 : 1) - 1.5) < 0.1, id + ' rot ' + end.a.rot);
   });
 });
 
@@ -197,4 +197,29 @@ test('the first frame already shows a part of the thing that comes in', () => {
       assert.ok(seen > 0, move + ' ' + W + 'x' + H + ' ' + a.w + 'x' + a.h + ' picture ' + hit.box.map(Math.round) + ' window ' + hit.window.map(Math.round));
     }
   }
+});
+
+/** The outline of a thing as drawStage puts it on the stage: [left, right, top] in parts of the stage. */
+function outline(q, z, W, H) {
+  const w = z.w * W, h = z.r * W, sh = H * 0.86, x = q.x * W, pts = [];
+  const at = (px, py) => { const c = Math.cos(q.rot), n = Math.sin(q.rot); return [px * c - py * n, px * n + py * c]; };
+  for (const [px, py] of [[-0.5, 0], [0.5, 0], [-0.5, -1], [0.5, -1]]) {
+    if (q.mid) { const r = Math.min(w, h) / 2; pts.push([x + Math.sign(px) * r, -h / 2 + (py ? -r : r)]); } // round things: they roll
+    else if (q.edge) { const p = at((px - q.edge * 0.4) * w, py * h); pts.push([x + q.edge * 0.4 * w + p[0], p[1]]); }
+    else { const p = at(px * w * Math.abs(q.sx), py * h * q.sy); pts.push([x + p[0], p[1]]); }
+  }
+  return { left: Math.min(...pts.map((p) => p[0])) / W, right: Math.max(...pts.map((p) => p[0])) / W, top: -Math.min(...pts.map((p) => p[1])) / sh + q.y };
+}
+test('nothing is cut off by the edge once it is on stage: tall, wide and square things, alone and together, tall and wide films', () => {
+  const shapes = [[300, 420], [340, 300], [700, 200], [120, 640], [500, 500]], worst = {};
+  for (const [W, H] of [[918, 816], [806, 767], [400, 380]]) for (const move of F.MOVES) for (const A of shapes) for (const B of [null, ...shapes]) for (const dur of [2.4, 4, 8]) {
+    if (!B && ['bump', 'chase', 'push', 'meet', 'land'].includes(move)) continue;
+    const pics = [{ w: A[0], h: A[1] }, B && { w: B[0], h: B[1] }], film = { scenes: [{ kind: 'title', start: 0, end: 1, picture: -1, with: -1, move: '' }, { kind: 'fact', move, picture: 0, with: B ? 1 : -1, start: 1, end: 1 + dur }] };
+    const p = F.played(film, 1, pics, W, H), from = move === 'leave' ? 0 : dur * 0.62, to = move === 'leave' ? dur * 0.4 : dur;
+    for (let t = from; t <= to; t += 1 / 15) {
+      const now = p.show.at(t); if (move === 'chase') continue; // they run in and out on purpose
+      for (const [q, z] of [[now.a, p.A], [now.b, p.B]]) { if (!q || !z) continue; const o = outline(q, z, W, H); const by = Math.max(-0.5 - o.left, o.right - 0.5, o.top - 1); if (!worst[move] || by > worst[move][0]) worst[move] = [by, [move, W, A, B, dur, t.toFixed(2)].join(' ')]; }
+    }
+  }
+  const bad = Object.values(worst).filter((x) => x[0] >= 0.03); assert.deepStrictEqual(bad.map((x) => x[0].toFixed(3) + ' ' + x[1]), []);
 });
