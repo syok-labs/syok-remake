@@ -60,8 +60,9 @@
       }
       for (i = 0; i < w; i++) { add(i, -1); add((h - 1) * w + i, -1); }
       for (i = 0; i < h; i++) { add(i * w, -1); add(i * w + w - 1, -1); }
-      while (head < tail) { var p = q[head++], x = p % w; if (x > 0) add(p - 1, p); if (x < w - 1) add(p + 1, p); if (p >= w) add(p - w, p); if (p < n - w) add(p + w, p); }
-      if (key) for (i = 0; i < n; i++) if (!seen[i] && like(i, key, 0.7, 30)) seen[i] = 1; // also inside a ring or a handle
+      function go() { while (head < tail) { var p = q[head++], x = p % w; if (x > 0) add(p - 1, p); if (x < w - 1) add(p + 1, p); if (p >= w) add(p - w, p); if (p < n - w) add(p + w, p); } }
+      go();
+      if (key) { for (i = 0; i < n; i++) if (!seen[i] && like(i, key, 0.7, 30)) { seen[i] = 1; q[tail++] = i; } go(); } // also inside a ring or a handle, with the shadow there
       // Keep the object itself: the biggest piece, and others at least a fiftieth of its size. Specks (a corner signature) go.
       var id = new Int32Array(n), sizes = [0], s, best = 0;
       for (s = 0; s < n; s++) {
