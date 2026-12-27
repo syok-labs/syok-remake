@@ -139,3 +139,14 @@ test('without an idea of the user\'s own the AI does not get what happened in th
   assert.doesNotMatch(ask(''), /Santa|gift|dog|toy|open it|they run/); const d = JSON.parse(ask('')); assert.deepStrictEqual(d.original, { format: 'family skit', pace: 'fast', tone: 'warm' }); assert.match(d.build[1].job_in_the_original, /goes wrong/); assert.match(d.build.find((b) => /surprise/.test(b.job_in_the_original)).kind, /fact/);
   assert.match(ask('with robots'), /the gift falls/); assert.match(F.planPrompt({ change: '', seconds: 30, notes: ROUNDS, build: F.follow(ROUNDS, 30) }).user, /"q1"/);
 });
+test('pictures are asked for in English in every language; a reply in another script is asked again, then goes on without that picture', () => {
+  const p = F.planPrompt({ change: 'fruits', seconds: 15, language: '中文 (Chinese)' }).system; assert.match(p, /"english" and "draw" ALWAYS in English/);
+  const plan = (pic) => ({ title: 't', pictures: [pic], scenes: [{ kind: 'title', seconds: 3, say: 'a', big: 'b', picture: 0 }, { kind: 'fact', seconds: 3, say: 'a', big: 'b', picture: 0 }, { kind: 'end', seconds: 3, say: 'a', big: 'b', picture: -1 }] });
+  const good = F.readPlan(plan({ name: '雪人', english: 'snowman', draw: 'white, two balls, black hat' }), { seconds: 15 }); assert.match(F.picturePrompt(good.pictures[0]), /ONE snowman: white/); assert.doesNotMatch(F.picturePrompt(good.pictures[0]), /雪/);
+  assert.match(F.picturePrompt(F.readPlan(plan({ name: 'payung', english: 'umbrella', draw: 'red, curved handle' }), { seconds: 15 }).pictures[0], 1), /whole umbrella/);
+  for (const bad of [{ name: '雪人', draw: '白色圆球' }, { name: '雪人', draw: 'white balls' }, { name: '雪人', english: '雪人', draw: 'white balls' }]) {
+    assert.throws(() => F.readPlan(plan(bad), { seconds: 15 }), /not described in English/); const f = F.readPlan(plan(bad), { seconds: 15, last: true }); assert.strictEqual(f.scenes[0].picture, -1); assert.doesNotMatch(JSON.stringify(f.pictures.map((x) => x.draw)), /[\u4e00-\u9fff]/);
+  }
+  const half = F.readPlan(plan({ name: '雪人', english: 'snowman', draw: '白色圆球' }), { seconds: 15, last: true }); assert.strictEqual(half.scenes[0].picture, 0); assert.doesNotMatch(F.picturePrompt(half.pictures[0]), /[\u4e00-\u9fff]/);
+  assert.strictEqual(F.readPlan(plan({ name: '雪人', draw: '白色圆球' }), { saved: true }).scenes[0].picture, 0, 'a film saved earlier opens as it was');
+});

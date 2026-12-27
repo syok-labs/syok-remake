@@ -23,15 +23,15 @@
       requests by the minute, so when the first one was full, the second try is usually answered in seconds. */
   function writePlan(api, film, o, slow) {
     var p = film.planPrompt(o), wait = o.wait || [45000, 100000];
-    function ask(extra, ms) {
+    function ask(extra, ms, last) {
       return inTime(function (signal) {
         return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', temperature: 0.5, messages: [{ role: 'system', content: p.system + extra }, { role: 'user', content: p.user }] }) });
-      }, ms).then(function (r) { return film.readPlan(String((r && r.text) || ''), o); });
+      }, ms).then(function (r) { return film.readPlan(String((r && r.text) || ''), Object.assign({}, o, { last: last })); });
     }
     return ask('', wait[0]).catch(function (e) {
       if (e && e.status && e.status !== 408) throw e; // the service said no: asking again would not help
-      if (e && e.status) { if (slow) slow(); return ask('', wait[1]); }
-      return ask('\nYour last reply could not be used. Do not ask anything. Send only the complete JSON object.', wait[1]);
+      if (e && e.status) { if (slow) slow(); return ask('', wait[1], true); }
+      return ask('\nYour last reply could not be used' + (/English/.test(String(e && e.message)) ? ': "english" and "draw" were not in English' : '') + '. Do not ask anything. Send only the complete JSON object.', wait[1], true);
     });
   }
 
