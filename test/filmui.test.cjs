@@ -158,6 +158,13 @@ test('a picture on a murky background is asked for once more, still free, and ke
   n = 0; r = await go({ pic: () => ({ w: 1, h: 1, murky: true, n: ++n }) }); assert.strictEqual(r.asked.length, 2, 'only once more'); assert.strictEqual(r.got.length, 1);
   n = 0; r = await go({ pic: () => { if (++n > 1) throw new Error('x'); return { w: 1, h: 1, murky: true, n }; } }); assert.strictEqual(r.asked.length, 3); assert.strictEqual(r.got[0].n, 1, 'the first one is used after all'); assert.doesNotMatch(r.t.status(), /could not be made/);
 });
+test('refused words are not repeated: other words at once, without waiting, up to four; still free', async () => {
+  const no = () => { const e = new Error("Couldn't make the image"); e.status = 502; e.data = { attempts: [{ provider: 'pollinations', outcome: 'failed', detail: 'Pollinations answered HTTP 402' }, { provider: 'builtin', outcome: 'failed', detail: '8007: Input prompt contains NSFW content.' }] }; return e; };
+  const go = async (o) => { const t = rig({ pause: 60000, ...o }); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); for (let i = 0; i < 5; i++) await wait(); const m = t.calls.filter((c) => c.p === '/v1/media').map((c) => c.b); assert.ok(m.every((b) => b.freeOnly === true)); return { t, asked: m.map((b) => b.prompt) }; };
+  let n = 0, r = await go({ api: (p) => { if (p === '/v1/media' && ++n < 4) throw no(); } });
+  assert.strictEqual(r.asked.length, 4); assert.strictEqual(new Set(r.asked).size, 4); assert.doesNotMatch(r.t.status(), /could not be made/);
+  r = await go({ api: (p) => { if (p === '/v1/media') throw no(); } }); assert.strictEqual(r.asked.length, 5, 'it ends'); assert.match(r.t.status(), /could not be made/);
+});
 test('pictures described in Chinese: the AI is told so and asked once more, and the film goes on', async () => {
   let n = 0; const cn = (en) => ({ text: JSON.stringify({ title: 't', pictures: [{ name: '雪人', english: en ? 'snowman' : '', draw: en ? 'white balls' : '白色圆球' }], scenes: [{ kind: 'title', seconds: 3, say: '雪', big: '雪', picture: 0 }, { kind: 'fact', seconds: 3, say: '雪', big: '雪', picture: 0 }, { kind: 'end', seconds: 3, say: '雪', big: '雪', picture: -1 }] }) });
   for (const second of [true, false]) { n = 0; const t = rig({ api: (p) => (p === '/v1/chat' ? cn(++n > 1 && second) : undefined) }); t.q('.rmk-fchange').value = 'a story about snow'; t.q('.rmk-fwrite').click(); await wait();

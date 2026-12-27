@@ -602,10 +602,15 @@
     var name = pic.english || pic.name, words = name + ' ' + pic.draw, clear = /glass|transparent|see-through|bubble|\bice\b/i.test(words); // the colour shows through glass: blue looks natural there
     var on = SCREENS.filter(function (x, i) { return !x[1].test(words) && (!clear || i === 2); })[0];
     var back = on ? '. The whole background is one flat solid ' + on[0] + ' colour, like a ' + on[0].split(' ')[1] + ' screen.' : '. Completely plain pure white background.';
-    // The free picture maker answers the same request with the same picture, so a second or third try must ask differently.
-    return (again ? (again === 3 ? 'Bright colourful cartoon sticker of ONE ' + name + ', large: ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline' : again === 1 ? 'Simple clean icon of one whole ' + name + ', uncut, seen from the front' : 'Children\'s book drawing of a single whole ' + name + ', side view, friendly colours')
-      : 'Flat vector illustration of ONE ' + name + ': ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline') + back +
-      ' No shadow, no text, no logo, no people, no hands, no other objects.';
+    // The free picture maker answers the same request with the same picture, so a second or third try must ask differently. Its filter also refuses
+    // harmless things at random (a melon, a sausage; "no hands" makes it worse): each try has other words from beginning to end.
+    var ask = [
+      ['Flat vector illustration of ONE ' + name + ': ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline', ' No shadow, no text, no logo, no people, nothing else in the picture.'],
+      ['Bright colourful cartoon sticker of ONE ' + name + ', large: ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline', ' No text, no people, no logo, no shadow.'],
+      ['Simple clean icon of one whole ' + name + ', uncut, seen from the front', ' No shadow, no text, no logo, no people, no hands, no other objects.'],
+      ['Children\'s book drawing of a single whole ' + name + ', side view, friendly colours', ' No shadow, no text, no people, no other objects.']
+    ][Math.min(3, again || 0)];
+    return ask[0] + back + ask[1];
   }
   return { KINDS: KINDS, LENGTHS: LENGTHS, LOOKS: LOOKS, FPS: FPS, MAX_PICS: MAX_PICS, follow: follow, lengthLike: lengthLike, planPrompt: planPrompt, readPlan: readPlan, retime: retime, sceneAt: sceneAt, MOVES: MOVES, perform: perform, played: played, moveSounds: moveSounds, drawFilm: drawFilm, picturePrompt: picturePrompt, wrap: wrap, countUp: countUp };
 });
