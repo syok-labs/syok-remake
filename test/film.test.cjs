@@ -55,9 +55,9 @@ test('on a strong colour a white egg, a silver ring and its hole are cut out rig
   // the same egg on white cannot be told from the background: this is why a colour is asked for
   assert.strictEqual(cutOut(img(N, N, (x, y) => (Math.hypot(x - 40, y - 40) < 14 ? [252, 252, 250] : [255, 255, 255])), N, N).ok, false);
 });
-test('the background colour asked for is never one of the object\'s own colours; the last try and a thing of every colour use white', () => {
+test('the background colour asked for is never one of the object\'s own colours; only a thing of every colour uses white', () => {
   assert.match(F.picturePrompt({ name: 'egg', draw: 'white egg' }), /solid bright green colour/); assert.match(F.picturePrompt({ name: 'frog', draw: 'green frog' }), /solid bright pink/); assert.match(F.picturePrompt({ name: 'strawberry', draw: 'red fruit with green leaves' }), /solid bright blue/);
-  assert.match(F.picturePrompt({ name: 'bulb', draw: 'clear glass bulb' }), /bright blue/); assert.match(F.picturePrompt({ name: 'parrot', draw: 'red, green and blue feathers' }), /pure white/); assert.match(F.picturePrompt({ name: 'egg', draw: 'white egg' }, 1), /bright green/); assert.match(F.picturePrompt({ name: 'egg', draw: 'white egg' }, 2), /pure white/);
+  assert.match(F.picturePrompt({ name: 'bulb', draw: 'clear glass bulb' }), /bright blue/); assert.match(F.picturePrompt({ name: 'parrot', draw: 'red, green and blue feathers' }), /pure white/); assert.match(F.picturePrompt({ name: 'egg', draw: 'white egg' }, 1), /bright green/); assert.match(F.picturePrompt({ name: 'egg', draw: 'white egg' }, 2), /bright green/);
   assert.strictEqual(new Set([0, 1, 2].map((n) => F.picturePrompt({ name: 'egg', draw: 'white egg' }, n))).size, 3);
 });
 test('a picture with no plain background is refused (it could not be shown as a dark shape)', () => {
