@@ -161,3 +161,8 @@ test('one forgotten or extra bracket does not throw a good plan away; a reply cu
   for (const bad of [good.replace(/"items":\[\]\}\]\}$/, '"items":[]]}'), good.slice(0, -1), good.slice(0, -2), good.replace(/\}\]\}$/, '},]}'), good.replace(/\}\]\}$/, '}]}}'), 'Here: ' + good.slice(0, -1) + ' done']) assert.strictEqual(JSON.stringify(read(bad)), want, bad.slice(-30));
   for (const bad of [good.slice(0, 150), '{', '{"scenes":[', 'no', good.slice(0, good.indexOf('Say [3') + 4)]) assert.throws(() => read(bad), /usable plan|too few/);
 });
+test('a question that is never answered, or an answer without a question, is a normal scene; real rounds stay', () => {
+  const mk = (kinds) => F.readPlan({ title: 't', pictures: [{ name: 'dough', english: 'dough', draw: 'beige' }], scenes: kinds.map((kind) => ({ kind, seconds: 3, say: 'Knead the dough', big: 'Step', picture: 0 })) }, { seconds: 30 }).scenes;
+  const steps = mk(['title', 'question', 'question', 'reveal', 'question', 'fact', 'reveal', 'question', 'end']);
+  assert.deepStrictEqual(steps.map((s) => s.kind), ['title', 'fact', 'question', 'reveal', 'fact', 'fact', 'fact', 'fact', 'end']); assert.strictEqual(steps[1].say, 'Knead the dough'); assert.match(steps[2].say, /\?\?\?/); assert.ok(steps[1].move && steps[4].move && !steps[2].move && !steps[3].move);
+});

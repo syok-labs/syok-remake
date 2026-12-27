@@ -118,9 +118,11 @@ test('a move for two becomes a move for one when there is no second thing', () =
   }
 });
 test('rounds of a game and lists never get a move', () => {
-  for (const kind of ['question', 'reveal', 'list']) for (const move of ['jump', 'bump', undefined]) {
-    const s = read([scene({ kind, move, with: 1, items: ['one', 'two'] }), scene({}), scene({})])[0];
-    assert.strictEqual(s.kind, kind); assert.strictEqual(s.move, ''); assert.strictEqual(s.with, -1);
+  for (const move of ['jump', 'bump', undefined]) {
+    const got = read(['question', 'reveal', 'list', 'fact'].map((kind) => scene({ kind, move, with: 1, items: ['one', 'two'] })));
+    assert.deepStrictEqual(got.map((s) => s.kind), ['question', 'reveal', 'list', 'fact']);
+    for (const s of got.slice(0, 3)) { assert.strictEqual(s.move, ''); assert.strictEqual(s.with, -1); }
+    assert.ok(got[3].move);
   }
 });
 test('the same move never comes twice in a row, only standing may', () => {

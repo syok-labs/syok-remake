@@ -127,7 +127,7 @@
   }
   /** Puts in the closing brackets that were forgotten and drops commas before them. Words are never changed. */
   function mend(s) {
-    var out = '', open = [], text = false, i, c;
+    var out = '', open = [], text = false, i, c, done = 0, still = [];
     for (i = 0; i < s.length; i++) {
       c = s.charAt(i);
       if (text) { out += c; if (c === '\\') out += s.charAt(++i); else if (c === '"') text = false; continue; }
@@ -137,12 +137,12 @@
         if (open.lastIndexOf(c) < 0) continue; // one too many
         out = out.replace(/,\s*$/, '');
         while (open[open.length - 1] !== c) out += open.pop();
-        open.pop(); out += c; if (!open.length) break; continue;
+        open.pop(); out += c; done = out.length; still = open.slice(); if (!open.length) break; continue;
       }
       out += c;
     }
     if (text) return out; // cut off in the middle of a sentence: not repaired
-    return out.replace(/,\s*$/, '') + open.reverse().join('');
+    return out.slice(0, done) + still.reverse().join(''); // whatever comes after the last bracket is not part of the plan
   }
 
   var FOREIGN = /[^\u0000-\u024f\u1e00-\u1eff\u2000-\u206f\u20a0-\u22ff]/;
@@ -181,9 +181,16 @@
       return y;
     });
     var scenes = [], build = o.build && o.build.length === p.scenes.length ? o.build : null; // one scene for each of the original's: its kinds and its timing are kept
+    var kinds = p.scenes.slice(0, MAX_SCENES).map(function (x, i) {
+      if (!x || typeof x !== 'object') return '';
+      var like = build && build[i], pair = like && (like.kind === 'question' || like.kind === 'reveal');
+      return like && (like.kind === 'title' || like.kind === 'end' || (pair && Number.isInteger(x.picture) && pics[x.picture])) ? like.kind : x.kind;
+    });
+    // A round is a question AND its answer. Some free AIs call every step of a recipe a question: a dark shape that is never shown.
+    if (!o.saved) kinds = kinds.map(function (k, i) { return (k === 'question' && kinds[i + 1] !== 'reveal') || (k === 'reveal' && kinds[i - 1] !== 'question') ? 'fact' : k; });
     p.scenes.slice(0, MAX_SCENES).forEach(function (x, i) {
       if (!x || typeof x !== 'object') return;
-      var like = build && build[i], pair = like && (like.kind === 'question' || like.kind === 'reveal'), kind = like && (like.kind === 'title' || like.kind === 'end' || (pair && Number.isInteger(x.picture) && pics[x.picture])) ? like.kind : x.kind;
+      var like = build && build[i], kind = kinds[i];
       var s = {
         kind: KINDS.indexOf(kind) >= 0 ? kind : 'fact',
         seconds: like ? like.seconds : clamp(Number(x.seconds) || 3, 0.5, 20),
