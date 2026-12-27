@@ -26,22 +26,67 @@
   function easeIO(x) { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
   function pop(x) { x = clamp(x); var c = 1.70158; return x === 0 ? 0 : 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }
 
+  // ---------- following the original ----------
+  /** Fewest and most scenes that still read well in each length. */
+  var ROOM = { 15: [3, 6], 30: [5, 11], 45: [8, 14], 60: [10, 16] };
+  /** The nearest length we make. */
+  function lengthLike(sec) { return LENGTHS.reduce(function (a, b) { return Math.abs(b - sec) < Math.abs(a - sec) ? b : a; }); }
+  /** What was seen in the original (notes from linkreader.watchYouTube) -> the exact scenes of the new film: same opening, same order, same
+      share of the time, same ending. Worked out here and not by the AI, so it is always kept. null when there is too little to follow. */
+  function follow(notes, sec) {
+    var room = ROOM[sec]; if (!room || !notes || !Array.isArray(notes.scenes)) return null;
+    var beats = notes.scenes.slice(0, 24).map(function (b) { return { role: String((b && b.role) || ''), sec: clamp(Number(b && b.to) - Number(b && b.from) || 0, 0, 600), does: clean(b && b.what, 180) }; }).filter(function (b) { return b.sec > 0 && b.does; });
+    if (beats.length < 2) return null;
+    var units = [], i; // a question and its answer always stay together
+    for (i = 0; i < beats.length; i++) { if (beats[i].role === 'question' && beats[i + 1] && beats[i + 1].role === 'answer') { units.push([beats[i], beats[i + 1]]); i++; } else units.push([beats[i]]); }
+    function count() { return units.reduce(function (n, u) { return n + u.length; }, 0); }
+    while (true) { // too many: one round less (each needs its own picture), or else the two shortest neighbours become one scene
+      var pairs = units.map(function (u, k) { return u.length === 2 ? k : -1; }).filter(function (k) { return k >= 0; }), full = count() > room[1];
+      if (!full && pairs.length <= MAX_PICS) break;
+      if (pairs.length > (full ? 1 : MAX_PICS)) { units.splice(pairs[Math.floor(pairs.length / 2)], 1); continue; } // from the middle: the first and the last round stay
+      var best = -1, least = Infinity;
+      for (i = 1; i < units.length - 1; i++) if (units[i].length === 1 && units[i + 1].length === 1 && units[i][0].sec + units[i + 1][0].sec < least) { best = i; least = units[i][0].sec + units[i + 1][0].sec; }
+      if (best < 0) break;
+      var a = units[best][0], b = units[best + 1][0];
+      units.splice(best, 2, [{ role: b.role === 'call' ? 'call' : a.role, sec: a.sec + b.sec, does: clean(a.does + ' Then: ' + b.does, 240) }]);
+    }
+    var flat = units.reduce(function (o, u) { return o.concat(u); }, []);
+    while (flat.length < room[0]) { // too few: the longest beat is told in two scenes
+      var big = 0; flat.forEach(function (x, k) { if (x.role !== 'question' && (flat[big].role === 'question' || x.sec > flat[big].sec)) big = k; });
+      var one = flat[big]; flat.splice(big, 1, { role: one.role, sec: one.sec / 2, does: one.does }, { role: 'fact', sec: one.sec / 2, does: 'The next part of: ' + one.does.replace(/^(The next part of: )+/, '') });
+    }
+    var all = flat.reduce(function (n, x) { return n + x.sec; }, 0), last = flat.length - 1, kinds = [];
+    return flat.map(function (x, k) {
+      var kind = x.role === 'question' && flat[k + 1] && flat[k + 1].role === 'answer' ? 'question' : x.role === 'answer' && kinds[k - 1] === 'question' ? 'reveal' : k === 0 ? 'title' : k === last ? 'end' : x.role === 'list' ? 'list' : 'fact';
+      kinds.push(kind); return { kind: kind, seconds: Math.round(sec * x.sec / all * 10) / 10, does: x.does };
+    });
+  }
+
   // ---------- the request to the AI ----------
   function sceneCount(sec) { return sec <= 15 ? '5 or 6' : sec <= 30 ? '7 to 9' : sec <= 45 ? '10 to 12' : '13 to 16'; }
   function planPrompt(o) {
     var sec = LENGTHS.indexOf(o.seconds) >= 0 ? o.seconds : 30;
     var data = { original_title: clean(o.title, 200), original_seconds: Number(o.originalSeconds) || null, what_should_be_different: clean(o.change, 600), language: clean(o.language, 60) || 'English' };
+    var build = o.build && o.build.length ? o.build : null, n = o.notes || {};
+    if (build) {
+      data.original = { format: clean(n.format, 80), opening: clean(n.hook, 220), what_repeats: clean(n.pattern, 180), pace: clean(n.pace, 10), tone: clean(n.tone, 50), ending: clean(n.ending, 180) };
+      data.build = build.map(function (b, i) { return { scene: i + 1, kind: b.kind, seconds: b.seconds, job_in_the_original: b.does }; });
+    }
     return {
       system: 'You plan short social videos made of flat drawn graphics. There are never real people in them. ' +
         'Copy the FORMAT of the original video (for example a guessing game, a top list, a quick explainer), never its words. Reply with one JSON object and nothing else:\n' +
         '{"title":string,"look":one of ' + JSON.stringify(LOOK_IDS) + ',"pictures":[{"name":string,"draw":string}],"scenes":[{"kind":one of ' + JSON.stringify(KINDS) + ',"seconds":number,"say":string,"big":string,"small":string,"picture":number,"items":[string]}]}\n' +
-        'Rules:\n- ' + sceneCount(sec) + ' scenes, ' + sec + ' seconds in all. The first scene is "title" and must hook the viewer. The last is "end".\n' +
+        'Rules:\n' + (build
+          ? '- Somebody watched the original and wrote down how it is built. Send exactly ' + build.length + ' scenes, ' + sec + ' seconds in all: one for each entry of "build", in the same order, with the same "kind" (a "fact" may also be "number" or "list"). Each scene does the same job as in the original, but for the new subject: the same kind of opening that makes people stay, the same rounds or steps, the same surprise, the same ending.\n' +
+            '- The original was filmed; yours is drawn. Speak TO the viewer, who takes the place of the people in the original: what somebody did or found there becomes something the viewer sees, guesses or is told. Never tell about a person (not "A kid tries..."), and never mention the original.\n'
+          : '- ' + sceneCount(sec) + ' scenes, ' + sec + ' seconds in all. The first scene is "title" and must hook the viewer. The last is "end".\n') +
+        (data.what_should_be_different ? '' : '- The user did not say what should be different: keep the original\'s kind of subject, but choose new examples and write everything new.\n') +
         '- "say" is one short complete sentence shown as the caption, at most 12 words. "big" is at most 5 words and does not repeat "say". "small" is at most 6 words or "".\n' +
         '- "pictures": at most ' + MAX_PICS + ' single objects that matter most. "name" is the object. "draw" describes only how it looks, in English: true shape, true colours, true texture. No people, faces, brands, logos, characters or text.\n' +
         '- "picture" is the position in "pictures" starting at 0, or -1.\n' +
         '- "question" shows its picture only as a dark shape with a countdown, so give clues in "say" and never name the answer in "say", "big" or "small". The next scene must be a "reveal" with the same picture and the answer in "big".\n' +
         '- "number": "big" is the number. "list": 2 to 4 "items". Use [] otherwise.\n' +
-        '- For a guessing game make one round for EACH item the user names: a "question" scene, then its "reveal" scene, both with that item\'s picture. Clues must be true and different for every item. The number of scenes comes first: when not every item fits, keep the first ones that fit and leave the others out.\n' +
+        '- For a guessing game make one round for EACH item the user names: a "question" scene, then its "reveal" scene, both with that item\'s picture. Clues must be true and different for every item. The number of scenes comes first: when not every item fits, keep the first ones that fit and leave the others out; when the user names too few, add fitting ones yourself.\n' +
         '- "big" is written for the viewer, like a headline ("Fruit number 1", "It\'s a starfruit!", "How many did you get?"). Never write notes such as "hint", "countdown" or "reveal".\n' +
         '- "draw" must make the object easy to recognise from its outline: the WHOLE object seen from outside (never cut open, never its inside), its shape, main colours, surface, and one special feature.\n' +
         '- Example of one round: {"kind":"question","seconds":4,"say":"Yellow and shiny, and every slice is a star.","big":"Fruit number 1","small":"","picture":0,"items":[]},{"kind":"reveal","seconds":3,"say":"You can eat it whole, skin and all.","big":"It\'s a starfruit!","small":"","picture":0,"items":[]} with the picture {"name":"starfruit","draw":"whole glossy yellow fruit standing upright, five tall ridges along its length, thin green edges, short brown stem"}\n' +
@@ -72,12 +117,13 @@
     var pics = (Array.isArray(p.pictures) ? p.pictures : []).slice(0, MAX_PICS).map(function (x) {
       return { name: clean(x && x.name, 40), draw: clean(x && x.draw, 260) };
     });
-    var scenes = [];
-    p.scenes.slice(0, MAX_SCENES).forEach(function (x) {
+    var scenes = [], build = o.build && o.build.length === p.scenes.length ? o.build : null; // one scene for each of the original's: its kinds and its timing are kept
+    p.scenes.slice(0, MAX_SCENES).forEach(function (x, i) {
       if (!x || typeof x !== 'object') return;
+      var like = build && build[i], pair = like && (like.kind === 'question' || like.kind === 'reveal'), kind = like && (like.kind === 'title' || like.kind === 'end' || (pair && Number.isInteger(x.picture) && pics[x.picture])) ? like.kind : x.kind;
       var s = {
-        kind: KINDS.indexOf(x.kind) >= 0 ? x.kind : 'fact',
-        seconds: clamp(Number(x.seconds) || 3, 0.5, 20),
+        kind: KINDS.indexOf(kind) >= 0 ? kind : 'fact',
+        seconds: like ? like.seconds : clamp(Number(x.seconds) || 3, 0.5, 20),
         say: clean(x.say, 140), big: clean(x.big, 60), small: clean(x.small, 60),
         picture: Number.isInteger(x.picture) && x.picture >= 0 && x.picture < pics.length && pics[x.picture].draw ? x.picture : -1,
         items: (Array.isArray(x.items) ? x.items : []).map(function (i) { return clean(i, 40); }).filter(Boolean).slice(0, 4)
@@ -96,6 +142,7 @@
       v: 1, title: clean(p.title, 90) || 'My video', seconds: sec, aspect: (o.aspect || p.aspect) === '16:9' ? '16:9' : '9:16',
       look: LOOK_IDS.indexOf(o.look) >= 0 ? o.look : (LOOK_IDS.indexOf(p.look) >= 0 ? p.look : 'sunny'), pictures: pics, scenes: scenes
     };
+    if (build && scenes.length === build.length) film.follows = true;
     return retime(film);
   }
 
@@ -292,5 +339,5 @@
       ', on a completely plain pure white background. Nothing else in the picture: no shadow, no text, no logo, no people, no hands.';
     return 'Flat vector illustration of ONE ' + pic.name + ': ' + pic.draw + '. Whole object visible, centred, bold clean shapes, soft shading. Plain pure white background, no shadow, no text, no logo, no people, no hands, no other objects.';
   }
-  return { KINDS: KINDS, LENGTHS: LENGTHS, LOOKS: LOOKS, FPS: FPS, MAX_PICS: MAX_PICS, planPrompt: planPrompt, readPlan: readPlan, retime: retime, sceneAt: sceneAt, drawFilm: drawFilm, picturePrompt: picturePrompt, wrap: wrap, countUp: countUp };
+  return { KINDS: KINDS, LENGTHS: LENGTHS, LOOKS: LOOKS, FPS: FPS, MAX_PICS: MAX_PICS, follow: follow, lengthLike: lengthLike, planPrompt: planPrompt, readPlan: readPlan, retime: retime, sceneAt: sceneAt, drawFilm: drawFilm, picturePrompt: picturePrompt, wrap: wrap, countUp: countUp };
 });
