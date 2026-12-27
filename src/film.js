@@ -77,7 +77,7 @@
         '{"title":string,"look":one of ' + JSON.stringify(LOOK_IDS) + ',"pictures":[{"name":string,"draw":string}],"scenes":[{"kind":one of ' + JSON.stringify(KINDS) + ',"seconds":number,"say":string,"big":string,"small":string,"picture":number,"items":[string]}]}\n' +
         'Rules:\n' + (build
           ? '- Somebody watched the original and wrote down how it is built. Send exactly ' + build.length + ' scenes, ' + sec + ' seconds in all: one for each entry of "build", in the same order, with the same "kind" (a "fact" may also be "number" or "list"). Each scene does the same job as in the original, but for the new subject: the same kind of opening that makes people stay, the same rounds or steps, the same surprise, the same ending.\n' +
-            '- The original was filmed; yours is drawn. Turn what people did there into words for the viewer and pictures of objects. Never mention the original or the people in it.\n'
+            '- The original was filmed; yours is drawn. Speak TO the viewer, who takes the place of the people in the original: what somebody did or found there becomes something the viewer sees, guesses or is told. Never tell about a person (not "A kid tries..."), and never mention the original.\n'
           : '- ' + sceneCount(sec) + ' scenes, ' + sec + ' seconds in all. The first scene is "title" and must hook the viewer. The last is "end".\n') +
         (data.what_should_be_different ? '' : '- The user did not say what should be different: keep the original\'s kind of subject, but choose new examples and write everything new.\n') +
         '- "say" is one short complete sentence shown as the caption, at most 12 words. "big" is at most 5 words and does not repeat "say". "small" is at most 6 words or "".\n' +
