@@ -122,7 +122,27 @@
   function parseJson(text) {
     var s = String(text == null ? '' : text), a = s.indexOf('{'), b = s.lastIndexOf('}');
     if (a < 0 || b <= a) return null;
-    try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+    try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { /* a free AI often forgets one bracket */ }
+    try { return JSON.parse(mend(s.slice(a))); } catch (e) { return null; }
+  }
+  /** Puts in the closing brackets that were forgotten and drops commas before them. Words are never changed. */
+  function mend(s) {
+    var out = '', open = [], text = false, i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charAt(i);
+      if (text) { out += c; if (c === '\\') out += s.charAt(++i); else if (c === '"') text = false; continue; }
+      if (c === '"') { text = true; out += c; continue; }
+      if (c === '{' || c === '[') { open.push(c === '{' ? '}' : ']'); out += c; continue; }
+      if (c === '}' || c === ']') {
+        if (open.lastIndexOf(c) < 0) continue; // one too many
+        out = out.replace(/,\s*$/, '');
+        while (open[open.length - 1] !== c) out += open.pop();
+        open.pop(); out += c; if (!open.length) break; continue;
+      }
+      out += c;
+    }
+    if (text) return out; // cut off in the middle of a sentence: not repaired
+    return out.replace(/,\s*$/, '') + open.reverse().join('');
   }
 
   var FOREIGN = /[^\u0000-\u024f\u1e00-\u1eff\u2000-\u206f\u20a0-\u22ff]/;

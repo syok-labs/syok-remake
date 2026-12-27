@@ -154,3 +154,10 @@ test('no spaces between Chinese words; other languages keep theirs', () => {
   const f = F.readPlan({ title: 't', pictures: [], scenes: [{ kind: 'title', seconds: 3, say: '礼物 向上 弹起 AI 时代', big: '圣诞 快乐！' }, { kind: 'fact', seconds: 3, say: '선물 상자가 열려요', big: 'Merry Christmas' }, { kind: 'end', seconds: 3, say: 'a b', big: 'c' }] }, { seconds: 15 });
   assert.deepStrictEqual(f.scenes.map((s) => [s.say, s.big]), [['礼物向上弹起 AI 时代', '圣诞快乐！'], ['선물 상자가 열려요', 'Merry Christmas'], ['a b', 'C']]);
 });
+test('one forgotten or extra bracket does not throw a good plan away; a reply cut off in a sentence is not guessed', () => {
+  const good = JSON.stringify({ title: 'Cat {1} "x" ]', pictures: [{ name: 'cat', english: 'cat', draw: 'grey' }], scenes: [1, 2, 3].map((n) => ({ kind: 'fact', seconds: 3, say: 'Say [' + n + '} \\ end', big: 'B', small: '', picture: 0, with: -1, move: 'jump', items: [] })) });
+  const read = (t) => F.readPlan(t, { seconds: 15 }), want = JSON.stringify(read(good));
+  assert.ok(good.endsWith('"items":[]}]}'));
+  for (const bad of [good.replace(/"items":\[\]\}\]\}$/, '"items":[]]}'), good.slice(0, -1), good.slice(0, -2), good.replace(/\}\]\}$/, '},]}'), good.replace(/\}\]\}$/, '}]}}'), 'Here: ' + good.slice(0, -1) + ' done']) assert.strictEqual(JSON.stringify(read(bad)), want, bad.slice(-30));
+  for (const bad of [good.slice(0, 150), '{', '{"scenes":[', 'no', good.slice(0, good.indexOf('Say [3') + 4)]) assert.throws(() => read(bad), /usable plan|too few/);
+});
