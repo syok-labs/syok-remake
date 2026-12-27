@@ -340,11 +340,16 @@
   }
 
   /** What the picture maker is asked for: one object on white, so it can be cut out and shown as a dark shape. */
+  var SCREENS = [['bright green', /green|lime|olive|teal|turquoise|mint|leaf|leaves|leafy|plant|tree|grass|herb|cactus|stem/i], ['bright pink', /pink|magenta|purple|violet|lilac|rose|red\b|crimson|coral/i], ['bright blue', /blue|navy|azure|cyan|sky|water|sea\b/i]];
   function picturePrompt(pic, again) {
+    // The background is a strong colour that the object does not have, so that white, silver and glass things can be cut out whole.
+    var words = pic.name + ' ' + pic.draw, clear = /glass|transparent|see-through|bubble|\bice\b/i.test(words); // the colour shows through glass: blue looks natural there
+    var on = SCREENS.filter(function (x, i) { return !x[1].test(words) && (!clear || i === 2); })[0];
+    var back = on && again !== 2 ? '. The whole background is one flat solid ' + on[0] + ' colour, like a ' + on[0].split(' ')[1] + ' screen.' : '. Completely plain pure white background.';
     // The free picture maker answers the same request with the same picture, so a second or third try must ask differently.
-    if (again) return (again === 1 ? 'Simple clean icon of one whole ' + pic.name + ', uncut, seen from the front' : 'Children\'s book drawing of a single whole ' + pic.name + ', side view, friendly colours') +
-      ', on a completely plain pure white background. Nothing else in the picture: no shadow, no text, no logo, no people, no hands.';
-    return 'Flat vector illustration of ONE ' + pic.name + ': ' + pic.draw + '. Whole object visible, centred, bold clean shapes, soft shading. Plain pure white background, no shadow, no text, no logo, no people, no hands, no other objects.';
+    return (again ? (again === 1 ? 'Simple clean icon of one whole ' + pic.name + ', uncut, seen from the front' : 'Children\'s book drawing of a single whole ' + pic.name + ', side view, friendly colours')
+      : 'Flat vector illustration of ONE ' + pic.name + ': ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline') + back +
+      ' No shadow, no text, no logo, no people, no hands, no other objects.';
   }
   return { KINDS: KINDS, LENGTHS: LENGTHS, LOOKS: LOOKS, FPS: FPS, MAX_PICS: MAX_PICS, follow: follow, lengthLike: lengthLike, planPrompt: planPrompt, readPlan: readPlan, retime: retime, sceneAt: sceneAt, drawFilm: drawFilm, picturePrompt: picturePrompt, wrap: wrap, countUp: countUp };
 });

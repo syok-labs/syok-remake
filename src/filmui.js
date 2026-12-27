@@ -74,7 +74,7 @@
         '<p class="rmk-note">Free: with a YouTube link, your free Google Gemini connection first watches the video to learn how it is built. Then your free AI connections write new words. The new video is drawn from scratch, with no people and no words or pictures from the original.</p>' +
       '</section>' +
       '<section class="rmk-fcard" data-step="2" aria-label="Step 2 of 3: check the words" hidden>' +
-        '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><p class="rmk-note rmk-fsrc" hidden></p><div class="rmk-frows"></div>' +
+        '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><p class="rmk-fhelp rmk-fsrc" hidden></p><div class="rmk-frows"></div>' +
         '<div class="rmk-fvoicebox"><label class="rmk-flabel" for="' + uid + 'v">Voice</label><select class="rmk-fvoice" id="' + uid + 'v"></select>' +
         '<input type="file" class="rmk-fsound" accept="audio/*" aria-label="Your sound file" hidden><p class="rmk-note rmk-fvnote"></p></div>' +
         '<div class="rmk-frow"><button type="button" class="rmk-btn rmk-fback">Back</button><button type="button" class="rmk-btn rmk-fagain">Write again</button>' +
@@ -251,7 +251,7 @@
       return list.map(function (p, i) {
         if (!p) return null;
         var c = document.createElement('canvas'), k = Math.min(1, 560 / Math.max(p.w, p.h)); c.width = Math.round(p.w * k) + 40; c.height = Math.round(p.h * k) + 40;
-        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(p.image, 20, 20, c.width - 40, c.height - 40);
+        var g = c.getContext('2d'); g.fillStyle = p.back || '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(p.image, 20, 20, c.width - 40, c.height - 40);
         return { atSeconds: i, src: c.toDataURL('image/jpeg', 0.9) };
       }).filter(Boolean);
     }
