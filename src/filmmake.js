@@ -96,7 +96,7 @@
     if (byColour && fine(byColour)) {
       for (var j = 0; j < n; j++) if (!byColour.keep[j]) d[j * 4 + 3] = 0;
       clean(byColour.keep, key);
-      return { ok: true, box: byColour.box, share: byColour.share, back: key.slice() };
+      return { ok: true, box: byColour.box, share: byColour.share, back: key.slice(), murky: !key.sure };
     }
     var plain = walk(false), smooth = walk(true);
     // The smooth cut is for a backdrop that is not white, or for taking off a shadow. If it eats the object (a grey one), stay with the plain cut.
@@ -123,7 +123,7 @@
         if (tint) { x.globalCompositeOperation = 'source-in'; x.fillStyle = tint; x.fillRect(0, 0, bw, bh); }
         return o;
       }
-      return { image: part(), shape: part(inkColor), w: bw, h: bh, back: cut.back ? 'rgb(' + cut.back.join(',') + ')' : '#fff' };
+      return { image: part(), shape: part(inkColor), w: bw, h: bh, back: cut.back ? 'rgb(' + cut.back.join(',') + ')' : '#fff', murky: !!cut.murky };
     });
   }
 
