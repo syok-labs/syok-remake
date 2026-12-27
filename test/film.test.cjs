@@ -87,7 +87,7 @@ const kinds = (b) => b.map((x) => x.kind).join(' ');
 const ROUNDS = beats(['hook', 4], ['question', 5, 'q1'], ['answer', 4, 'a1'], ['question', 4, 'q2'], ['answer', 5, 'a2'], ['question', 4, 'q3'], ['answer', 3, 'a3'], ['question', 3, 'q4'], ['answer', 3, 'a4'], ['payoff', 5]);
 test('the new film has the original\'s scenes, in its order, with its share of the time', () => {
   const b = F.follow(ROUNDS, 30); assert.strictEqual(kinds(b), 'title question reveal question reveal question reveal question reveal end');
-  assert.deepStrictEqual(b.map((x) => x.seconds), [3, 3.8, 3, 3, 3.8, 3, 2.3, 2.3, 2.3, 3.8]);
+  assert.deepStrictEqual(b.map((x) => x.seconds), [2.9, 3.7, 2.9, 2.9, 3.7, 2.9, 2.4, 2.4, 2.4, 3.7]);
 });
 test('a short film keeps the opening, the first and the last round and the ending; question and answer are never parted', () => {
   const b = F.follow(ROUNDS, 15); assert.strictEqual(kinds(b), 'title question reveal question reveal end'); assert.deepStrictEqual(b.map((x) => x.does).slice(1, 5), ['q1', 'a1', 'q4', 'a4']);
@@ -100,6 +100,11 @@ test('one long beat is told in several scenes, and every length gets a film that
   for (const n of [ROUNDS, beats(['hook', 1], ['fact', 40]), Object.assign(beats(['question', 2], ['answer', 3]), { format: 'quiz' }), beats(...Array(24).fill(['question', 1])), beats(...Array(12).fill(0).flatMap(() => [['question', 1], ['answer', 1]])), beats(['answer', 5], ['question', 5]), beats(['list', 0.2], ['list', 90], ['call', 0.2])])
     for (const sec of F.LENGTHS) { const b = F.follow(n, sec); assert.ok(b.length >= 2 && b.length <= Math.floor(sec / 2.4), sec + ': ' + b.length); b.forEach((x, i) => { if (x.kind === 'question') assert.strictEqual(b[i + 1].kind, 'reveal'); if (x.kind === 'reveal') assert.strictEqual(b[i - 1].kind, 'question'); assert.ok(x.does); });
       const f = F.readPlan({ title: 't', pictures: [{ name: 'cup', draw: 'a cup' }], scenes: b.map((x) => ({ kind: x.kind, seconds: 1, say: 'words', big: 'Big', picture: 0 })) }, { seconds: sec, build: b }); assert.strictEqual(f.scenes.length, b.length); assert.strictEqual(f.follows, true); assert.ok(Math.abs(f.scenes.at(-1).end - sec) < 1e-9); }
+});
+test('a long original squeezed into a short film: no scene too short to read or too long for a drawing, long parts stay the longer ones', () => {
+  const n = beats(['hook', 15], ['problem', 7], ['step', 11], ['step', 16], ['step', 2], ['step', 5], ['step', 3], ['step', 48], ['step', 9], ['step', 4], ['step', 1], ['step', 12], ['step', 9], ['payoff', 45], ['call', 4]);
+  for (const sec of F.LENGTHS) { const b = F.follow(n, sec), t = b.map((x) => x.seconds); assert.ok(Math.min(...t) >= 2.4 && Math.max(...t) <= 8, t.join(' ')); assert.ok(Math.abs(t.reduce((a, x) => a + x, 0) - sec) <= 0.8, t.join(' ')); }
+  const t = F.follow(n, 60).map((x) => x.seconds); assert.ok(t[7] > t[3] && t[3] > t[2] && t[2] > t[4], t.join(' '));
 });
 test('never more rounds than there can be pictures, and the first and the last round stay', () => {
   const n = beats(['hook', 2], ...Array(7).fill(0).flatMap((_, i) => [['question', 4, 'q' + i], ['answer', 3, 'a' + i]]), ['call', 3]);

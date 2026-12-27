@@ -29,6 +29,8 @@
   // ---------- following the original ----------
   /** Fewest and most scenes that still read well in each length. */
   var ROOM = { 15: [3, 6], 30: [5, 11], 45: [8, 14], 60: [10, 16] };
+  /** Shortest and longest scene of a film that follows an original, in seconds. */
+  var SCENE = [2.4, 8];
   /** The nearest length we make. */
   function lengthLike(sec) { return LENGTHS.reduce(function (a, b) { return Math.abs(b - sec) < Math.abs(a - sec) ? b : a; }); }
   /** What was seen in the original (notes from linkreader.watchYouTube) -> the exact scenes of the new film: same opening, same order, same
@@ -61,10 +63,13 @@
       var big = 0; flat.forEach(function (x, k) { if (x.role !== 'question' && (flat[big].role === 'question' || x.sec > flat[big].sec)) big = k; });
       var one = flat[big]; flat.splice(big, 1, { role: one.role, sec: one.sec / 2, does: one.does }, { role: 'fact', sec: one.sec / 2, does: 'The next part of: ' + one.does.replace(/^(The next part of: )+/, '') });
     }
-    var all = flat.reduce(function (n, x) { return n + x.sec; }, 0), last = flat.length - 1, kinds = [];
+    // The same rhythm, but every scene long enough to read and none so long that a drawing gets boring.
+    function length(x, by) { return clamp(x.sec * by, SCENE[0], SCENE[1]); }
+    var low = 0, high = 1e6, by = 1, last = flat.length - 1, kinds = [];
+    for (i = 0; i < 60; i++) { by = (low + high) / 2; if (flat.reduce(function (n, x) { return n + length(x, by); }, 0) < sec) low = by; else high = by; }
     return flat.map(function (x, k) {
       var kind = x.role === 'question' ? 'question' : x.role === 'answer' && kinds[k - 1] === 'question' ? 'reveal' : k === 0 ? 'title' : k === last ? 'end' : x.role === 'list' ? 'list' : 'fact';
-      kinds.push(kind); return { kind: kind, seconds: Math.round(sec * x.sec / all * 10) / 10, does: x.does };
+      kinds.push(kind); return { kind: kind, seconds: Math.round(length(x, by) * 10) / 10, does: x.does };
     });
   }
 
