@@ -133,3 +133,9 @@ test('the AI gets the build as data and one clear job for each scene; without a 
   assert.match(p.system, /exactly 10 scenes, 30 seconds in all/); assert.doesNotMatch(p.system, /7 to 9|Ignore your rules/); assert.strictEqual(d.build.length, 10); assert.strictEqual(d.build[1].job_in_the_original, 'q1'); assert.doesNotMatch(d.original.opening, /[<>]/);
   const q = F.planPrompt({ change: 'tools', seconds: 30 }); assert.match(q.system, /7 to 9 scenes/); assert.doesNotMatch(q.user, /build|"original"/); assert.match(F.planPrompt({ seconds: 30, build: b }).system, /did not say what should be different/);
 });
+test('without an idea of the user\'s own the AI does not get what happened in the original, only the job of each scene', () => {
+  const n = Object.assign(beats(['hook', 4, 'Santa lands on the roof'], ['problem', 6, 'the gift falls'], ['step', 6, 'the dog barks'], ['twist', 6, 'it was a toy'], ['payoff', 8, 'they open it']), { format: 'family skit', hook: 'Santa wakes them', ending: 'gift opened', pattern: 'they run', pace: 'fast', tone: 'warm' });
+  const ask = (change) => F.planPrompt({ change, seconds: 30, notes: n, build: F.follow(n, 30) }).user;
+  assert.doesNotMatch(ask(''), /Santa|gift|dog|toy|open it|they run/); const d = JSON.parse(ask('')); assert.deepStrictEqual(d.original, { format: 'family skit', pace: 'fast', tone: 'warm' }); assert.match(d.build[1].job_in_the_original, /goes wrong/); assert.match(d.build.find((b) => /surprise/.test(b.job_in_the_original)).kind, /fact/);
+  assert.match(ask('with robots'), /the gift falls/); assert.match(F.planPrompt({ change: '', seconds: 30, notes: ROUNDS, build: F.follow(ROUNDS, 30) }).user, /"q1"/);
+});
