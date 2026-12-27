@@ -82,13 +82,19 @@ test('a story with many beats is joined, never cut: every beat is still told', (
   assert.ok(b.length <= 6); const all = b.map((x) => x.does).join(' '); for (const r of ['hook', 'setup', 'problem', 'step', 'twist', 'payoff', 'call']) assert.match(all, new RegExp(r)); assert.strictEqual(b.at(-1).kind, 'end');
 });
 test('one long beat is told in several scenes, and every length gets a film that can be made', () => {
-  for (const n of [ROUNDS, beats(['hook', 1], ['fact', 40]), beats(['question', 2], ['answer', 3]), beats(...Array(24).fill(['question', 1])), beats(...Array(12).fill(0).flatMap(() => [['question', 1], ['answer', 1]])), beats(['answer', 5], ['question', 5]), beats(['list', 0.2], ['list', 90], ['call', 0.2])])
+  for (const n of [ROUNDS, beats(['hook', 1], ['fact', 40]), Object.assign(beats(['question', 2], ['answer', 3]), { format: 'quiz' }), beats(...Array(24).fill(['question', 1])), beats(...Array(12).fill(0).flatMap(() => [['question', 1], ['answer', 1]])), beats(['answer', 5], ['question', 5]), beats(['list', 0.2], ['list', 90], ['call', 0.2])])
     for (const sec of F.LENGTHS) { const b = F.follow(n, sec); assert.ok(b.length >= 2 && b.length <= Math.floor(sec / 2.4), sec + ': ' + b.length); b.forEach((x, i) => { if (x.kind === 'question') assert.strictEqual(b[i + 1].kind, 'reveal'); if (x.kind === 'reveal') assert.strictEqual(b[i - 1].kind, 'question'); assert.ok(x.does); });
       const f = F.readPlan({ title: 't', pictures: [{ name: 'cup', draw: 'a cup' }], scenes: b.map((x) => ({ kind: x.kind, seconds: 1, say: 'words', big: 'Big', picture: 0 })) }, { seconds: sec, build: b }); assert.strictEqual(f.scenes.length, b.length); assert.strictEqual(f.follows, true); assert.ok(Math.abs(f.scenes.at(-1).end - sec) < 1e-9); }
 });
 test('never more rounds than there can be pictures, and the first and the last round stay', () => {
   const n = beats(['hook', 2], ...Array(7).fill(0).flatMap((_, i) => [['question', 4, 'q' + i], ['answer', 3, 'a' + i]]), ['call', 3]);
   for (const sec of [45, 60]) { const b = F.follow(n, sec), q = b.filter((x) => x.kind === 'question'); assert.strictEqual(q.length, F.MAX_PICS); assert.strictEqual(q[0].does, 'q0'); assert.strictEqual(q.at(-1).does, 'q6'); }
+});
+test('rounds are for games the viewer plays: in a story one question between people is no round; a step after a game question is its answer', () => {
+  const story = beats(['hook', 2], ['setup', 4], ['question', 6, 'they demand an apology'], ['answer', 5, 'she refuses'], ['problem', 9], ['twist', 10], ['payoff', 6]);
+  assert.strictEqual(kinds(F.follow(story, 45)).replace(/fact/g, 'f'), 'title f f f f f f end'); story.format = 'riddle with one solution'; assert.match(kinds(F.follow(story, 45)), /question reveal/);
+  const game = beats(['hook', 4], ['setup', 5], ['step', 5], ['question', 4], ['step', 5], ['question', 4], ['step', 2], ['question', 3], ['step', 3], ['payoff', 4]);
+  assert.strictEqual(kinds(F.follow(game, 45)), 'title fact fact question reveal question reveal question reveal end');
 });
 test('notes that say nothing useful are not followed', () => {
   for (const n of [null, {}, { scenes: 'x' }, { scenes: [] }, beats(['hook', 3]), { scenes: [{ from: 0, to: 0, what: 'a' }, { from: 5, to: 2, what: 'b' }, null] }]) assert.strictEqual(F.follow(n, 30), null);

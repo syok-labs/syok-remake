@@ -37,8 +37,14 @@
     var room = ROOM[sec]; if (!room || !notes || !Array.isArray(notes.scenes)) return null;
     var beats = notes.scenes.slice(0, 24).map(function (b) { return { role: String((b && b.role) || ''), sec: clamp(Number(b && b.to) - Number(b && b.from) || 0, 0, 600), does: clean(b && b.what, 180) }; }).filter(function (b) { return b.sec > 0 && b.does; });
     if (beats.length < 2) return null;
-    var units = [], i; // a question and its answer always stay together
-    for (i = 0; i < beats.length; i++) { if (beats[i].role === 'question' && beats[i + 1] && beats[i + 1].role === 'answer') { units.push([beats[i], beats[i + 1]]); i++; } else units.push([beats[i]]); }
+    // Guessing rounds only when the viewer really guesses: two or more questions, or a format that says so. In a story, people ask and answer each other.
+    var units = [], i, game = beats.filter(function (b) { return b.role === 'question'; }).length > 1 || /quiz|guess|riddle|trivia|puzzle/i.test(String(notes.format));
+    beats.forEach(function (b, k) { // what follows a question is its answer, also when it was noted down as a step; an answer without a question is a fact
+      if (b.role === 'answer' && !(game && k && beats[k - 1].role === 'question')) b.role = 'fact';
+      if (game && k && beats[k - 1].role === 'question' && /^(step|fact|example)$/.test(b.role)) b.role = 'answer';
+    });
+    beats.forEach(function (b, k) { if (b.role === 'question' && !(beats[k + 1] && beats[k + 1].role === 'answer')) b.role = 'fact'; });
+    for (i = 0; i < beats.length; i++) { if (beats[i].role === 'question') { units.push([beats[i], beats[i + 1]]); i++; } else units.push([beats[i]]); } // a round always stays together
     function count() { return units.reduce(function (n, u) { return n + u.length; }, 0); }
     while (true) { // too many: one round less (each needs its own picture), or else the two shortest neighbours become one scene
       var pairs = units.map(function (u, k) { return u.length === 2 ? k : -1; }).filter(function (k) { return k >= 0; }), full = count() > room[1];
@@ -57,7 +63,7 @@
     }
     var all = flat.reduce(function (n, x) { return n + x.sec; }, 0), last = flat.length - 1, kinds = [];
     return flat.map(function (x, k) {
-      var kind = x.role === 'question' && flat[k + 1] && flat[k + 1].role === 'answer' ? 'question' : x.role === 'answer' && kinds[k - 1] === 'question' ? 'reveal' : k === 0 ? 'title' : k === last ? 'end' : x.role === 'list' ? 'list' : 'fact';
+      var kind = x.role === 'question' ? 'question' : x.role === 'answer' && kinds[k - 1] === 'question' ? 'reveal' : k === 0 ? 'title' : k === last ? 'end' : x.role === 'list' ? 'list' : 'fact';
       kinds.push(kind); return { kind: kind, seconds: Math.round(sec * x.sec / all * 10) / 10, does: x.does };
     });
   }
@@ -78,7 +84,8 @@
         '{"title":string,"look":one of ' + JSON.stringify(LOOK_IDS) + ',"pictures":[{"name":string,"draw":string}],"scenes":[{"kind":one of ' + JSON.stringify(KINDS) + ',"seconds":number,"say":string,"big":string,"small":string,"picture":number,"items":[string]}]}\n' +
         'Rules:\n' + (build
           ? '- Somebody watched the original and wrote down how it is built. Send exactly ' + build.length + ' scenes, ' + sec + ' seconds in all: one for each entry of "build", in the same order, with the same "kind" (a "fact" may also be "number" or "list"). Each scene does the same job as in the original, but for the new subject: the same kind of opening that makes people stay, the same rounds or steps, the same surprise, the same ending.\n' +
-            '- The original was filmed; yours is drawn. Speak TO the viewer, who takes the place of the people in the original: what somebody did or found there becomes something the viewer sees, guesses or is told. Never tell about a person (not "A kid tries..."), and never mention the original.\n'
+            '- The original was filmed; yours is drawn. Speak TO the viewer, who takes the place of the people in the original: what somebody did or found there becomes something the viewer sees, guesses or is told. Never tell about a person (not "A kid tries..."), and never mention the original.\n' +
+            '- When the original is a story, a skit or a fight, do not retell it: invent a NEW small story with the same turns at the same places. Its heroes are one or two things, foods or animals from "pictures", the same ones from the first scene to the last, each with a clear wish. Every scene says in plain words what happens next and shows one of them.\n'
           : '- ' + sceneCount(sec) + ' scenes, ' + sec + ' seconds in all. The first scene is "title" and must hook the viewer. The last is "end".\n') +
         (data.what_should_be_different ? '' : '- The user did not say what should be different: keep the original\'s kind of subject, but choose new examples and write everything new.\n') +
         '- "say" is one short complete sentence shown as the caption, at most 12 words. "big" is at most 5 words and does not repeat "say". "small" is at most 6 words or "".\n' +
