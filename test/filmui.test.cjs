@@ -151,3 +151,9 @@ test('a busy picture maker is asked for the same picture again; a picture that c
   const asked = (x) => x.calls.filter((c) => c.p === '/v1/media').map((c) => c.b.prompt); assert.strictEqual(asked(t).length, 3); assert.strictEqual(new Set(asked(t)).size, 1); assert.doesNotMatch(t.status(), /could not be made/);
   t = rig({ badPic: true }); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait(); assert.strictEqual(new Set(asked(t)).size, 3); assert.match(t.status(), /could not be made/);
 });
+test('pictures described in Chinese: the AI is told so and asked once more, and the film goes on', async () => {
+  let n = 0; const cn = (en) => ({ text: JSON.stringify({ title: 't', pictures: [{ name: '雪人', english: en ? 'snowman' : '', draw: en ? 'white balls' : '白色圆球' }], scenes: [{ kind: 'title', seconds: 3, say: '雪', big: '雪', picture: 0 }, { kind: 'fact', seconds: 3, say: '雪', big: '雪', picture: 0 }, { kind: 'end', seconds: 3, say: '雪', big: '雪', picture: -1 }] }) });
+  for (const second of [true, false]) { n = 0; const t = rig({ api: (p) => (p === '/v1/chat' ? cn(++n > 1 && second) : undefined) }); t.q('.rmk-fchange').value = 'a story about snow'; t.q('.rmk-fwrite').click(); await wait();
+    const c = t.calls.filter((x) => x.p === '/v1/chat'); assert.strictEqual(c.length, 2); assert.match(c[1].b.messages[0].content, /were not in English/); assert.strictEqual(t.step(), '2'); }
+});
+
