@@ -191,7 +191,7 @@
     /** Step 2 says what was followed, so it can be compared with the original. */
     function source(o) {
       var n = o && film && film.follows ? o.notes : null, el = q('.rmk-fsrc'); el.hidden = !n;
-      el.textContent = n ? 'Built like the original (' + (n.format ? n.format + ', ' : '') + n.scenes.length + ' parts in ' + Math.round(n.seconds) + ' s): yours has ' + film.scenes.length + ' parts in ' + film.seconds + ' s, in the same order and with the same share of the time.' + (film.scenes.length < n.scenes.length ? ' Some parts were joined or left out to fit.' : '') : '';
+      el.textContent = n ? 'Built like the original (' + (n.format ? n.format + ', ' : '') + n.scenes.length + ' parts in ' + Math.round(n.seconds) + ' s): yours has ' + film.scenes.length + ' parts in ' + film.seconds + ' s, in the same order and with a similar rhythm.' + (film.scenes.length < n.scenes.length ? ' Some parts were joined or left out to fit.' : '') : '';
     }
 
     function write() {
@@ -199,7 +199,7 @@
       if (!link && change.length < 8) { say('Paste a link, or describe the video you want in the box.'); q('.rmk-fchange').focus({ preventScroll: true }); bring(st); return Promise.resolve(); }
       var o = { change: change, seconds: +q('.rmk-flen').value || 30, aspect: q('.rmk-fshape').value, look: q('.rmk-flook').value, language: q('.rmk-flang').value };
       var plan = link && deps.reader ? deps.reader.readPlan(link, {}) : null, tube = !!plan && plan.ok && plan.platform === 'youtube';
-      lock(true); writing = true; say(tube ? 'Your free Google Gemini is watching the original (about 20 seconds)\u2026' : link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026'); bring(st);
+      lock(true); writing = true; say(tube ? 'Your free Google Gemini is watching the original (usually under a minute)\u2026' : link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026'); bring(st);
       return askFree(deps.api).then(function () { return link && deps.reader ? Promise.all([deps.reader.readYouTube(link, deps.api), tube ? watch(plan.canonicalUrl) : { ok: false, error: '' }]) : [{ ok: false }, { ok: false, error: '' }]; }).then(function (both) {
         var r = both[0], w = both[1];
         if (my !== seq) return;
