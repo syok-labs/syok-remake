@@ -130,7 +130,10 @@
   function joined(v, n) { return clean(v, n * 2).replace(/([\u3040-\u30ff\u3400-\u9fff]) +(?=[\u3040-\u30ff\u3400-\u9fff])/g, '$1').slice(0, n); }
   /** The free AI sometimes leaves the movement out, or repeats it: a scene with a picture always moves, and never the same way twice in a row. */
   function stage(scenes) {
-    var seen = {}, before = '', spare = ['jump', 'enter', 'spin', 'shake', 'fall'], n = 0;
+    var seen = {}, before = '', spare = ['jump', 'enter', 'spin', 'shake', 'fall'], n = 0, last = scenes.length - 1;
+    // The opening and the ending show the hero too, unless it is a game: there a picture could give an answer away.
+    var game = scenes.some(function (s) { return s.kind === 'question'; }), hero = scenes.map(function (s) { return s.picture; }).filter(function (p) { return p >= 0; });
+    if (!game && hero.length) [[0, hero[0], 'enter'], [last, hero[hero.length - 1], 'jump']].forEach(function (x) { var s = scenes[x[0]]; if (s && s.picture < 0 && s['with'] < 0 && s.kind !== 'list' && s.kind !== 'number') { s.picture = x[1]; s.move = x[2]; } });
     scenes.forEach(function (s) {
       if (s.picture < 0 && s['with'] >= 0) { s.picture = s['with']; s['with'] = -1; }
       if (['question', 'reveal', 'list'].indexOf(s.kind) >= 0) { s.move = ''; s['with'] = -1; before = ''; if (s.picture >= 0) seen[s.picture] = 1; return; }
