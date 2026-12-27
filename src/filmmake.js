@@ -35,8 +35,8 @@
     /** The edge of the object is mixed with the background colour: give it the object's own colour and make it partly see-through instead. */
     function clean(keep, c) {
       var near = new Uint8Array(n), x, y, p, r, o;
-      function at(q, ring) { return ring === 1 ? !keep[q] : near[q] === 1; }
-      for (r = 1; r <= 2; r++) for (p = 0; p < n; p++) { // the two outermost pixels all around
+      function at(q, ring) { return ring === 1 ? !keep[q] : near[q] === ring - 1; }
+      for (r = 1; r <= 3; r++) for (p = 0; p < n; p++) { // the three outermost pixels all around
         if (!keep[p] || near[p]) continue;
         x = p % w; if ((x && at(p - 1, r)) || (x < w - 1 && at(p + 1, r)) || (p >= w && at(p - w, r)) || (p < n - w && at(p + w, r))) near[p] = r;
       }
