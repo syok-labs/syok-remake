@@ -126,16 +126,16 @@ test('an AI that asks a question back is told not to and asked once more; a slow
   n = 0; await assert.rejects(UI.writePlan(() => { n++; return new Promise(() => {}); }, F, o), /took too long.*try again/); assert.strictEqual(n, 2);
   n = 0; await assert.rejects(UI.writePlan(() => { n++; const e = new Error('Daily limit'); e.status = 429; return Promise.reject(e); }, F, o), /Daily limit/); assert.strictEqual(n, 1);
 });
-const NOTES = { seconds: 40, format: 'sorting game <b>', hook: 'things go wrong', pattern: 'two rounds', pace: 'fast', tone: 'playful', ending: 'a cheer', scenes: [{ from: 0, to: 4, role: 'hook', what: 'fails to sort' }, { from: 4, to: 24, role: 'question', what: 'asks where it goes' }, { from: 24, to: 40, role: 'answer', what: 'puts it right' }] };
+const NOTES = { seconds: 40, format: 'guessing game <b>', hook: 'things go wrong', pattern: 'two rounds', pace: 'fast', tone: 'playful', ending: 'a cheer', scenes: [{ from: 0, to: 4, role: 'hook', what: 'fails to sort' }, { from: 4, to: 24, role: 'question', what: 'asks where it goes' }, { from: 24, to: 40, role: 'answer', what: 'puts it right' }] };
 const sent = (t) => t.calls.filter((c) => c.p === '/v1/chat').map((c) => JSON.parse(c.b.messages[1].content));
 test('a YouTube link is watched first: its build and timing are followed, it is said, and Write again does not watch twice', async () => {
   const t = rig({ notes: NOTES }); t.q('#l').value = 'https://www.youtube.com/shorts/Dk46yv5j2WU?si=x'; t.q('.rmk-fwrite').click(); assert.match(t.status(), /Gemini is watching/); await wait();
   assert.strictEqual(t.step(), '2'); const w = t.calls.filter((c) => /remake\/watch/.test(c.p)); assert.deepStrictEqual(w.map((c) => c.b), [{ link: 'https://www.youtube.com/shorts/Dk46yv5j2WU' }]);
   assert.ok(t.calls.findIndex((c) => /watch/.test(c.p)) > t.calls.findIndex((c) => /free-only/.test(c.p)), 'nothing before the free promise');
-  const d = sent(t)[0]; assert.deepStrictEqual([d.original.format, d.build.length], ['sorting game', 8]); // auto length: 40 s is nearest to 45 s, which needs 8 scenes
+  const d = sent(t)[0]; assert.deepStrictEqual([d.original.format, d.build.length], ['guessing game', 8]); // auto length: 40 s is nearest to 45 s, which needs 8 scenes
   t.q('.rmk-flen').value = '15'; t.q('.rmk-fagain').click(); await wait(); assert.strictEqual(t.calls.filter((c) => /remake\/watch/.test(c.p)).length, 1);
   assert.deepStrictEqual(sent(t)[1].build.map((b) => b.kind), ['title', 'question', 'reveal']); assert.strictEqual(t.q('.rmk-fsrc').hidden, false);
-  assert.match(t.q('.rmk-fsrc').textContent, /sorting game <b>, 3 parts in 40 s\): yours has 3 parts in 15 s/); assert.strictEqual(t.q('.rmk-fsrc b'), null, 'shown as words, never as a page');
+  assert.match(t.q('.rmk-fsrc').textContent, /guessing game <b>, 3 parts in 40 s\): yours has 3 parts in 15 s/); assert.strictEqual(t.q('.rmk-fsrc b'), null, 'shown as words, never as a page');
   assert.deepStrictEqual([...t.q('.rmk-frows').querySelectorAll('.rmk-ftime')].map((e) => e.textContent), ['0:00 to 0:02', '0:02 to 0:09', '0:09 to 0:15']);
 });
 test('a video that cannot be watched is still remade from its title, with the reason; an older router says what to do', async () => {
