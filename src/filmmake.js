@@ -10,23 +10,58 @@
   var CODECS = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'];
   var NOT_ABLE = 'This browser cannot make the video. Please update this phone or browser, or open this page in Chrome or Edge on a computer. Your words are saved.';
 
-  /** Makes the near-white area joined to the edges see-through. White INSIDE the object (like fruit flesh) is kept. */
+  /** Makes the background see-through. A strong plain colour (asked for in film.picturePrompt) goes wherever it is, also inside a handle, so white
+      and silver things stay whole. On white only the near-white area joined to the edges goes: white INSIDE the object (like fruit flesh) is kept. */
   function cutOut(px, w, h) {
     var d = px.data, n = w * h, edge = 2 * (w + h);
     function lum(p) { p *= 4; return (d[p] + d[p + 1] + d[p + 2]) / 3; }
     function spread(p) { p *= 4; return Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2]); }
     function light(p) { var q = p * 4; return Math.min(d[q], d[q + 1], d[q + 2]) > 224 && spread(p) < 18; }
     function grey(p) { return lum(p) > 80 && spread(p) < 24; }
-    /** Walks in from the edges. Plain: near-white only. Smooth: also grey that changes gradually (a studio backdrop, a soft shadow). */
-    function walk(smooth) {
+    /** The strong colour all around the picture, or null when it is white, grey, dark or a scene. */
+    function colour() {
+      var rim = [], i, k, c = [];
+      for (i = 0; i < w; i++) rim.push(2 * w + i, (h - 3) * w + i);
+      for (i = 0; i < h; i++) rim.push(i * w + 2, i * w + w - 3);
+      for (k = 0; k < 3; k++) c.push(rim.map(function (p) { return d[p * 4 + k]; }).sort(function (a, b) { return a - b; })[rim.length >> 1]);
+      if (w < 8 || h < 8 || Math.max.apply(null, c) - Math.min.apply(null, c) < 90) return null;
+      return rim.filter(function (p) { return like(p, c, 0.4, 45); }).length > rim.length * 0.95 ? c : null;
+    }
+    /** Is this the background colour, or its shadow (the same colour, only darker)? */
+    function like(p, c, dark, far) {
+      p *= 4; var m = c[0] * c[0] + c[1] * c[1] + c[2] * c[2], k = (d[p] * c[0] + d[p + 1] * c[1] + d[p + 2] * c[2]) / m, a = d[p] - k * c[0], b = d[p + 1] - k * c[1], e = d[p + 2] - k * c[2];
+      return k > dark && k < 1.45 && a * a + b * b + e * e < far * far;
+    }
+    /** The edge of the object is mixed with the background colour: give it the object's own colour and make it partly see-through instead. */
+    function clean(keep, c) {
+      var near = new Uint8Array(n), x, y, p, r, o;
+      function at(q, ring) { return ring === 1 ? !keep[q] : near[q] === 1; }
+      for (r = 1; r <= 2; r++) for (p = 0; p < n; p++) { // the two outermost pixels all around
+        if (!keep[p] || near[p]) continue;
+        x = p % w; if ((x && at(p - 1, r)) || (x < w - 1 && at(p + 1, r)) || (p >= w && at(p - w, r)) || (p < n - w && at(p + w, r))) near[p] = r;
+      }
+      function away(a, b, e) { a -= c[0]; b -= c[1]; e -= c[2]; return Math.sqrt(a * a + b * b + e * e); }
+      var was = new Uint8ClampedArray(d);
+      for (p = 0; p < n; p++) {
+        if (!near[p]) continue;
+        x = p % w; y = (p / w) | 0; var sum = [0, 0, 0], m = 0;
+        for (var j = Math.max(0, y - 4); j <= Math.min(h - 1, y + 4); j++) for (var i = Math.max(0, x - 4); i <= Math.min(w - 1, x + 4); i++) { o = j * w + i; if (keep[o] && !near[o]) { sum[0] += was[o * 4]; sum[1] += was[o * 4 + 1]; sum[2] += was[o * 4 + 2]; m++; } }
+        if (!m) continue; // a thin line stays as it is
+        o = p * 4; var full = away(sum[0] / m, sum[1] / m, sum[2] / m), here = away(was[o], was[o + 1], was[o + 2]);
+        d[o] = sum[0] / m; d[o + 1] = sum[1] / m; d[o + 2] = sum[2] / m; d[o + 3] = Math.round(255 * Math.min(1, here / (full || 1)));
+      }
+    }
+    /** Walks in from the edges. Colour: the strong background colour. Plain: near-white only. Smooth: also grey that changes gradually (a studio backdrop, a soft shadow). */
+    function walk(smooth, key) {
       var seen = new Uint8Array(n), q = new Int32Array(n), head = 0, tail = 0, i;
       function add(p, from) {
         if (seen[p]) return;
-        if (light(p) || (smooth && grey(p) && (from < 0 || Math.abs(lum(p) - lum(from)) <= 7))) { seen[p] = 1; q[tail++] = p; }
+        if (key ? like(p, key, 0.4, 45) : light(p) || (smooth && grey(p) && (from < 0 || Math.abs(lum(p) - lum(from)) <= 7))) { seen[p] = 1; q[tail++] = p; }
       }
       for (i = 0; i < w; i++) { add(i, -1); add((h - 1) * w + i, -1); }
       for (i = 0; i < h; i++) { add(i * w, -1); add(i * w + w - 1, -1); }
       while (head < tail) { var p = q[head++], x = p % w; if (x > 0) add(p - 1, p); if (x < w - 1) add(p + 1, p); if (p >= w) add(p - w, p); if (p < n - w) add(p + w, p); }
+      if (key) for (i = 0; i < n; i++) if (!seen[i] && like(i, key, 0.7, 30)) seen[i] = 1; // also inside a ring or a handle
       // Keep the object itself: the biggest piece, and others at least a fiftieth of its size. Specks (a corner signature) go.
       var id = new Int32Array(n), sizes = [0], s, best = 0;
       for (s = 0; s < n; s++) {
@@ -50,12 +85,19 @@
       }
       return { keep: keep, box: box, share: kept / n, touch: touch / edge };
     }
+    function fine(r) { return r.share > 0.03 && r.share < 0.92 && r.touch <= 0.01; }
+    var key = colour(), byColour = key && walk(false, key);
+    if (byColour && fine(byColour)) {
+      for (var j = 0; j < n; j++) if (!byColour.keep[j]) d[j * 4 + 3] = 0;
+      clean(byColour.keep, key);
+      return { ok: true, box: byColour.box, share: byColour.share, back: key };
+    }
     var plain = walk(false), smooth = walk(true);
     // The smooth cut is for a backdrop that is not white, or for taking off a shadow. If it eats the object (a grey one), stay with the plain cut.
     var r = plain.touch > 0.01 || smooth.share > plain.share * 0.75 ? smooth : plain;
     for (var i = 0; i < n; i++) if (!r.keep[i]) d[i * 4 + 3] = 0;
     // Nothing left, almost everything left, or still running off the edge: no plain background, so it cannot be shown as a shape.
-    return { ok: r.share > 0.03 && r.share < 0.92 && r.touch <= 0.01, box: r.box, share: r.share };
+    return { ok: fine(r), box: r.box, share: r.share };
   }
 
   /** Loads one picture (data: or blob: address) and prepares the colour version and the dark-shape version. */
@@ -75,7 +117,7 @@
         if (tint) { x.globalCompositeOperation = 'source-in'; x.fillStyle = tint; x.fillRect(0, 0, bw, bh); }
         return o;
       }
-      return { image: part(), shape: part(inkColor), w: bw, h: bh };
+      return { image: part(), shape: part(inkColor), w: bw, h: bh, back: cut.back ? 'rgb(' + cut.back.join(',') + ')' : '#fff' };
     });
   }
 

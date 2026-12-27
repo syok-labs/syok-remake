@@ -251,7 +251,7 @@
       return list.map(function (p, i) {
         if (!p) return null;
         var c = document.createElement('canvas'), k = Math.min(1, 560 / Math.max(p.w, p.h)); c.width = Math.round(p.w * k) + 40; c.height = Math.round(p.h * k) + 40;
-        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(p.image, 20, 20, c.width - 40, c.height - 40);
+        var g = c.getContext('2d'); g.fillStyle = p.back || '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(p.image, 20, 20, c.width - 40, c.height - 40);
         return { atSeconds: i, src: c.toDataURL('image/jpeg', 0.9) };
       }).filter(Boolean);
     }
