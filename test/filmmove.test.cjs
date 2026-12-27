@@ -223,3 +223,9 @@ test('nothing is cut off by the edge once it is on stage: tall, wide and square 
   }
   const bad = Object.values(worst).filter((x) => x[0] >= 0.03); assert.deepStrictEqual(bad.map((x) => x[0].toFixed(3) + ' ' + x[1]), []);
 });
+test('the sounds of the movements are passed on to the sound maker', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/filmmake.js'), 'utf8');
+  assert.match(src, /makeSound\(film, 0, deps\.voice, F\.moveSounds \? F\.moveSounds\(film, pics\) : \[\]\)/);
+  const pics = [{ w: 300, h: 400 }, { w: 300, h: 300 }], film = { scenes: [{ kind: 'fact', move: 'bump', picture: 0, with: 1, start: 0, end: 4 }, { kind: 'fact', move: 'jump', picture: 0, with: -1, start: 4, end: 8 }] }, got = F.moveSounds(film, pics);
+  assert.ok(got.some((x) => x.kind === 'hit' && x.t < 4)); assert.ok(got.some((x) => x.kind === 'jump' && x.t > 4 && x.t < 8)); assert.ok(got.every((x) => x.t >= 0 && x.t < 8)); assert.deepStrictEqual(F.moveSounds(film, []), []);
+});

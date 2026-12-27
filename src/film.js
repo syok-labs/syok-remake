@@ -100,7 +100,8 @@
         '- "say" is one short complete sentence shown as the caption, at most 12 words. "big" is at most 5 words and does not repeat "say". "small" is at most 6 words or "".\n' +
         '- "pictures": at most ' + MAX_PICS + ' single objects that matter most. "name" is the object in the asked language, "english" is its English name. "draw" describes only how it looks: true shape, true colours, true texture. No people, faces, brands, logos, characters or text.\n' +
         '- "picture" is the position in "pictures" starting at 0, or -1.\n' +
-        '- "move" is what the thing in "picture" does on a small stage, so choose the one that shows what "say" tells. Alone: "enter" walks in, "leave" walks away, "jump" (happy, excited), "fall" drops from above, "roll" rolls in (round things), "fly", "shake" (cold, scared, stuck, angry), "grow", "shrink", "spin", "tip" falls over, "stand" waits. Together with a second thing, whose position in "pictures" goes in "with": "bump" runs into it, "chase" runs after it, "push" pushes it, "meet" both come and talk, "land" drops on top of it. "with" is -1 when there is no second thing. Use different moves, never the same one twice in a row. For "question" and "reveal" use "stand" and -1.\n' +
+        '- "move" is what the thing in "picture" does on a small stage, so choose the one that shows what "say" tells. Alone: "enter" walks in, "leave" walks away, "jump" (happy, excited), "fall" drops from above, "roll" rolls in (only round things), "fly" (only what can fly: birds, planes, balloons, magic), "shake" (cold, scared, stuck, angry), "grow", "shrink", "spin", "tip" falls over, "stand" waits. Together with a second thing, whose position in "pictures" goes in "with": "bump" runs into it, "chase" runs after it, "push" pushes it, "meet" both come and talk, "land" drops on top of it. "with" is -1 when there is no second thing. Use different moves, never the same one twice in a row. For "question" and "reveal" use "stand" and -1.\n' +
+        '- "question" and "reveal" are only for a guessing game, a quiz or a riddle' + (build ? ', or where "build" has them' : '') + '. A story or a how-to never has them: tell it with "fact", "number" and "list".\n' +
         '- "question" shows its picture only as a dark shape with a countdown, so give clues in "say" and never name the answer in "say", "big" or "small". The next scene must be a "reveal" with the same picture and the answer in "big".\n' +
         '- "number": "big" is the number. "list": 2 to 4 "items". Use [] otherwise.\n' +
         '- For a guessing game make one round for EACH item the user names: a "question" scene, then its "reveal" scene, both with that item\'s picture. Clues must be true and different for every item. The number of scenes comes first: when not every item fits, keep the first ones that fit and leave the others out; when the user names too few, add fitting ones yourself.\n' +
@@ -123,26 +124,53 @@
     var s = String(text == null ? '' : text), a = s.indexOf('{'), b = s.lastIndexOf('}');
     if (a < 0 || b <= a) return null;
     try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { /* a free AI often forgets one bracket */ }
-    try { return JSON.parse(mend(s.slice(a))); } catch (e) { return null; }
+    try { return loose(s.slice(a)); } catch (e) { return null; }
   }
-  /** Puts in the closing brackets that were forgotten and drops commas before them. Words are never changed. */
-  function mend(s) {
-    var out = '', open = [], text = false, i, c, done = 0, still = [];
-    for (i = 0; i < s.length; i++) {
-      c = s.charAt(i);
-      if (text) { out += c; if (c === '\\') out += s.charAt(++i); else if (c === '"') text = false; continue; }
-      if (c === '"') { text = true; out += c; continue; }
-      if (c === '{' || c === '[') { open.push(c === '{' ? '}' : ']'); out += c; continue; }
-      if (c === '}' || c === ']') {
-        if (open.lastIndexOf(c) < 0) continue; // one too many
-        out = out.replace(/,\s*$/, '');
-        while (open[open.length - 1] !== c) out += open.pop();
-        open.pop(); out += c; done = out.length; still = open.slice(); if (!open.length) break; continue;
-      }
-      out += c;
+  /** Reads JSON as a person would: a forgotten bracket, a comma too many or a word without a value does not matter. Words are never changed.
+      A reply that stops in the middle of a sentence is refused. One walk through the text, so it is fast and always ends. */
+  function loose(s) {
+    var i = 0, lists = 0, things = 0;
+    function word() {
+      var from = i++; while (i < s.length && s.charAt(i) !== '"') i += s.charAt(i) === '\\' ? 2 : 1;
+      if (i >= s.length) throw new Error('cut off');
+      return JSON.parse(s.slice(from, ++i).replace(/[\u0000-\u001f]/g, ' '));
     }
-    if (text) return out; // cut off in the middle of a sentence: not repaired
-    return out.slice(0, done) + still.reverse().join(''); // whatever comes after the last bracket is not part of the plan
+    function value() {
+      var c = s.charAt(i), m; if (lists + things > 12) throw new Error('too deep');
+      if (c === '{') return thing(); if (c === '[') return list(); if (c === '"') return word();
+      m = /[^\s,:"{}[\]]{1,40}/y; m.lastIndex = i; m = m.exec(s); if (!m) { i++; return null; }
+      i += m[0].length; try { return JSON.parse(m[0]); } catch (e) { return null; }
+    }
+    function next() { while (i < s.length && /[\s,]/.test(s.charAt(i))) i++; return s.charAt(i); }
+    function thing() {
+      var o = {}, c, k; i++; things++;
+      while ((c = next())) {
+        if (c === '}') { i++; break; }
+        if ((c === ']' || c === '{') && lists) break; // its own bracket was forgotten
+        if (c !== '"') { i++; continue; }
+        k = word(); while (/\s/.test(s.charAt(i))) i++;
+        if (s.charAt(i) !== ':') continue; // a word without a value
+        i++; while (/\s/.test(s.charAt(i))) i++;
+        c = s.charAt(i); if (c === ',' || c === '}' || !c) continue;
+        c = value(); if (k !== '__proto__') o[k] = c;
+      }
+      things--; return o;
+    }
+    function list() {
+      var a = [], c; i++; lists++;
+      while ((c = next())) {
+        if (c === ']') { i++; break; }
+        if (c === '}') { if (things) break; i++; continue; }
+        if (c === '"' && things) { // a name such as "picture": means that the list has ended and its bracket was forgotten
+          var at = i, w = word(); while (/\s/.test(s.charAt(i))) i++;
+          if (s.charAt(i) === ':') { i = at; break; }
+          a.push(w); continue;
+        }
+        a.push(value());
+      }
+      lists--; return a;
+    }
+    return value();
   }
 
   var FOREIGN = /[^\u0000-\u024f\u1e00-\u1eff\u2000-\u206f\u20a0-\u22ff]/;
@@ -154,7 +182,9 @@
     // The opening and the ending show the hero too, unless it is a game: there a picture could give an answer away.
     var game = scenes.some(function (s) { return s.kind === 'question'; }), hero = scenes.map(function (s) { return s.picture; }).filter(function (p) { return p >= 0; });
     if (!game && hero.length) [[0, hero[0], 'enter'], [last, hero[hero.length - 1], 'jump']].forEach(function (x) { var s = scenes[x[0]]; if (s && s.picture < 0 && s['with'] < 0 && s.kind !== 'list' && s.kind !== 'number') { s.picture = x[1]; s.move = x[2]; } });
-    scenes.forEach(function (s) {
+    var answers = {}; scenes.forEach(function (s) { if (s.kind === 'question' && s.picture >= 0) answers[s.picture] = 1; });
+    scenes.forEach(function (s, i) {
+      if (game) { s['with'] = -1; if (!i && s.kind !== 'question' && answers[s.picture]) s.picture = -1; } // the opening of a game never shows an answer
       if (s.picture < 0 && s['with'] >= 0) { s.picture = s['with']; s['with'] = -1; }
       if (['question', 'reveal', 'list'].indexOf(s.kind) >= 0) { s.move = ''; s['with'] = -1; before = ''; if (s.picture >= 0) seen[s.picture] = 1; return; }
       if (s.picture < 0) { s.move = ''; before = ''; return; }
