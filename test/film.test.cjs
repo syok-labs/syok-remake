@@ -150,3 +150,7 @@ test('pictures are asked for in English in every language; a reply in another sc
   const half = F.readPlan(plan({ name: '雪人', english: 'snowman', draw: '白色圆球' }), { seconds: 15, last: true }); assert.strictEqual(half.scenes[0].picture, 0); assert.doesNotMatch(F.picturePrompt(half.pictures[0]), /[\u4e00-\u9fff]/);
   assert.strictEqual(F.readPlan(plan({ name: '雪人', draw: '白色圆球' }), { saved: true }).scenes[0].picture, 0, 'a film saved earlier opens as it was');
 });
+test('no spaces between Chinese words; other languages keep theirs', () => {
+  const f = F.readPlan({ title: 't', pictures: [], scenes: [{ kind: 'title', seconds: 3, say: '礼物 向上 弹起 AI 时代', big: '圣诞 快乐！' }, { kind: 'fact', seconds: 3, say: '선물 상자가 열려요', big: 'Merry Christmas' }, { kind: 'end', seconds: 3, say: 'a b', big: 'c' }] }, { seconds: 15 });
+  assert.deepStrictEqual(f.scenes.map((s) => [s.say, s.big]), [['礼物向上弹起 AI 时代', '圣诞快乐！'], ['선물 상자가 열려요', 'Merry Christmas'], ['a b', 'C']]);
+});

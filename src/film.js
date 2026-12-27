@@ -125,6 +125,8 @@
   }
 
   var FOREIGN = /[^\u0000-\u024f\u1e00-\u1eff\u2000-\u206f\u20a0-\u22ff]/;
+  /** Chinese and Japanese are written without spaces between the words; the free AI puts them there because of "at most 5 words". */
+  function joined(v, n) { return clean(v, n * 2).replace(/([\u3040-\u30ff\u3400-\u9fff]) +(?=[\u3040-\u30ff\u3400-\u9fff])/g, '$1').slice(0, n); }
   /** Turns the AI's reply (or a saved plan) into a safe film, or throws a plain sentence. */
   function readPlan(raw, o) {
     o = o || {};
@@ -149,7 +151,7 @@
       var s = {
         kind: KINDS.indexOf(kind) >= 0 ? kind : 'fact',
         seconds: like ? like.seconds : clamp(Number(x.seconds) || 3, 0.5, 20),
-        say: clean(x.say, 140), big: clean(x.big, 60), small: clean(x.small, 60),
+        say: joined(x.say, 140), big: joined(x.big, 60), small: joined(x.small, 60),
         picture: Number.isInteger(x.picture) && x.picture >= 0 && x.picture < pics.length && pics[x.picture].draw ? x.picture : -1,
         items: (Array.isArray(x.items) ? x.items : []).map(function (i) { return clean(i, 40); }).filter(Boolean).slice(0, 4)
       };
