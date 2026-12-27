@@ -25,13 +25,17 @@
       for (i = 0; i < h; i++) rim.push(i * w + 2, i * w + w - 3);
       for (k = 0; k < 3; k++) c.push(rim.map(function (p) { return d[p * 4 + k]; }).sort(function (a, b) { return a - b; })[rim.length >> 1]);
       var strong = Math.max.apply(null, c) - Math.min.apply(null, c); if (w < 8 || h < 8 || strong < 30) return null;
+      c.sure = strong >= 90; // a dull colour may well be in the object too: a melon's flesh on old pink
       c.far = Math.min(45, strong / 2); // a dull green is nearer to grey, so it needs a closer look
-      return rim.filter(function (p) { return like(p, c, 0.4, c.far); }).length > rim.length * 0.95 ? c : null;
+      c.dark = Math.max.apply(null, c.slice(0, 3)) < 150 ? 0.6 : 0.4; // how dark a shadow may be: on a murky colour, anything darker is a dark thing
+      return rim.filter(function (p) { return like(p, c, c.dark, c.far); }).length > rim.length * 0.95 ? c : null;
     }
-    /** Is this the background colour, or its shadow (the same colour, only darker)? */
+    /** Is this the background colour, or its shadow? A shadow is darker but keeps the tint: black feathers on a dull green are not a shadow. */
     function like(p, c, dark, far) {
       p *= 4; var m = c[0] * c[0] + c[1] * c[1] + c[2] * c[2], k = (d[p] * c[0] + d[p + 1] * c[1] + d[p + 2] * c[2]) / m, a = d[p] - k * c[0], b = d[p + 1] - k * c[1], e = d[p + 2] - k * c[2];
-      return k > dark && k < 1.45 && a * a + b * b + e * e < far * far;
+      if (!(k > dark && k < 1.45 && a * a + b * b + e * e < far * far)) return false;
+      var g = (c[0] + c[1] + c[2]) / 3, r = c[0] - g, s = c[1] - g, t = c[2] - g; // the tint alone, without the light
+      return d[p] * r + d[p + 1] * s + d[p + 2] * t > 0.5 * k * (r * r + s * s + t * t);
     }
     /** The edge of the object is mixed with the background colour: give it the object's own colour and make it partly see-through instead. */
     function clean(keep, c) {
@@ -57,13 +61,13 @@
       var seen = new Uint8Array(n), q = new Int32Array(n), head = 0, tail = 0, i;
       function add(p, from) {
         if (seen[p]) return;
-        if (key ? like(p, key, 0.4, key.far) : light(p) || (smooth && grey(p) && (from < 0 || Math.abs(lum(p) - lum(from)) <= 7))) { seen[p] = 1; q[tail++] = p; }
+        if (key ? like(p, key, key.dark, key.far) : light(p) || (smooth && grey(p) && (from < 0 || Math.abs(lum(p) - lum(from)) <= 7))) { seen[p] = 1; q[tail++] = p; }
       }
       for (i = 0; i < w; i++) { add(i, -1); add((h - 1) * w + i, -1); }
       for (i = 0; i < h; i++) { add(i * w, -1); add(i * w + w - 1, -1); }
       function go() { while (head < tail) { var p = q[head++], x = p % w; if (x > 0) add(p - 1, p); if (x < w - 1) add(p + 1, p); if (p >= w) add(p - w, p); if (p < n - w) add(p + w, p); } }
       go();
-      if (key) { for (i = 0; i < n; i++) if (!seen[i] && like(i, key, 0.7, key.far * 0.67)) { seen[i] = 1; q[tail++] = i; } go(); } // also inside a ring or a handle, with the shadow there
+      if (key && key.sure) { for (i = 0; i < n; i++) if (!seen[i] && like(i, key, 0.7, key.far * 0.67)) { seen[i] = 1; q[tail++] = i; } go(); } // also inside a ring or a handle, with the shadow there
       // Keep the object itself: the biggest piece, and others at least a fiftieth of its size. Specks (a corner signature) go.
       var id = new Int32Array(n), sizes = [0], s, best = 0;
       for (s = 0; s < n; s++) {
