@@ -40,9 +40,10 @@
     var units = [], i; // a question and its answer always stay together
     for (i = 0; i < beats.length; i++) { if (beats[i].role === 'question' && beats[i + 1] && beats[i + 1].role === 'answer') { units.push([beats[i], beats[i + 1]]); i++; } else units.push([beats[i]]); }
     function count() { return units.reduce(function (n, u) { return n + u.length; }, 0); }
-    while (count() > room[1]) { // too many: one round less, or else the two shortest neighbours become one scene
-      var pairs = units.map(function (u, k) { return u.length === 2 && k > 0 ? k : -1; }).filter(function (k) { return k > 0; });
-      if (pairs.length > 1) { units.splice(pairs[Math.floor(pairs.length / 2)], 1); continue; } // from the middle: the first and the last round stay
+    while (true) { // too many: one round less (each needs its own picture), or else the two shortest neighbours become one scene
+      var pairs = units.map(function (u, k) { return u.length === 2 ? k : -1; }).filter(function (k) { return k >= 0; }), full = count() > room[1];
+      if (!full && pairs.length <= MAX_PICS) break;
+      if (pairs.length > (full ? 1 : MAX_PICS)) { units.splice(pairs[Math.floor(pairs.length / 2)], 1); continue; } // from the middle: the first and the last round stay
       var best = -1, least = Infinity;
       for (i = 1; i < units.length - 1; i++) if (units[i].length === 1 && units[i + 1].length === 1 && units[i][0].sec + units[i + 1][0].sec < least) { best = i; least = units[i][0].sec + units[i + 1][0].sec; }
       if (best < 0) break;

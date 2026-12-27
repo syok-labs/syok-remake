@@ -186,12 +186,12 @@
     /** How the original is built. One video is watched once: Write again uses the same notes. Never stops the work. */
     function watch(link) {
       if (watched[link]) return Promise.resolve(watched[link]);
-      return deps.reader.watchYouTube(link, deps.api).then(function (w) { if (w.ok) watched[link] = w; return w; }, function (e) { return { ok: false, error: msg(e) }; });
+      return inTime(function () { return deps.reader.watchYouTube(link, deps.api); }, 70000).then(function (w) { if (w.ok) watched[link] = w; return w; }, function () { return { ok: false, error: 'Google Gemini did not finish watching in time.' }; });
     }
     /** Step 2 says what was followed, so it can be compared with the original. */
     function source(o) {
       var n = o && film && film.follows ? o.notes : null, el = q('.rmk-fsrc'); el.hidden = !n;
-      el.textContent = n ? 'Built like the original (' + (n.format ? n.format + ', ' : '') + n.scenes.length + ' parts in ' + Math.round(n.seconds) + ' s): yours has ' + film.scenes.length + ' parts in ' + film.seconds + ' s, in the same order and with the same share of the time.' : '';
+      el.textContent = n ? 'Built like the original (' + (n.format ? n.format + ', ' : '') + n.scenes.length + ' parts in ' + Math.round(n.seconds) + ' s): yours has ' + film.scenes.length + ' parts in ' + film.seconds + ' s, in the same order and with the same share of the time.' + (film.scenes.length < n.scenes.length ? ' Some parts were joined or left out to fit.' : '') : '';
     }
 
     function write() {
@@ -204,8 +204,9 @@
         var r = both[0], w = both[1];
         if (my !== seq) return;
         if (w.ok) {
-          o.notes = w.notes; if (!+q('.rmk-flen').value) o.seconds = F.lengthLike(w.notes.seconds);
-          o.build = F.follow(w.notes, o.seconds);
+          if (!+q('.rmk-flen').value) o.seconds = F.lengthLike(w.notes.seconds);
+          o.notes = w.notes; o.build = F.follow(w.notes, o.seconds);
+          if (!o.build) w = { ok: false, error: '' }; // nothing to follow in it
         }
         if (link && !r.ok && !w.ok) {
           // Only YouTube titles can be read for free. Any other link still works from the user's own words.

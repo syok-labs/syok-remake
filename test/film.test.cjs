@@ -86,6 +86,10 @@ test('one long beat is told in several scenes, and every length gets a film that
     for (const sec of F.LENGTHS) { const b = F.follow(n, sec); assert.ok(b.length >= 2 && b.length <= Math.floor(sec / 2.4), sec + ': ' + b.length); b.forEach((x, i) => { if (x.kind === 'question') assert.strictEqual(b[i + 1].kind, 'reveal'); if (x.kind === 'reveal') assert.strictEqual(b[i - 1].kind, 'question'); assert.ok(x.does); });
       const f = F.readPlan({ title: 't', pictures: [{ name: 'cup', draw: 'a cup' }], scenes: b.map((x) => ({ kind: x.kind, seconds: 1, say: 'words', big: 'Big', picture: 0 })) }, { seconds: sec, build: b }); assert.strictEqual(f.scenes.length, b.length); assert.strictEqual(f.follows, true); assert.ok(Math.abs(f.scenes.at(-1).end - sec) < 1e-9); }
 });
+test('never more rounds than there can be pictures, and the first and the last round stay', () => {
+  const n = beats(['hook', 2], ...Array(7).fill(0).flatMap((_, i) => [['question', 4, 'q' + i], ['answer', 3, 'a' + i]]), ['call', 3]);
+  for (const sec of [45, 60]) { const b = F.follow(n, sec), q = b.filter((x) => x.kind === 'question'); assert.strictEqual(q.length, F.MAX_PICS); assert.strictEqual(q[0].does, 'q0'); assert.strictEqual(q.at(-1).does, 'q6'); }
+});
 test('notes that say nothing useful are not followed', () => {
   for (const n of [null, {}, { scenes: 'x' }, { scenes: [] }, beats(['hook', 3]), { scenes: [{ from: 0, to: 0, what: 'a' }, { from: 5, to: 2, what: 'b' }, null] }]) assert.strictEqual(F.follow(n, 30), null);
   assert.strictEqual(F.follow(ROUNDS, 31), null); assert.deepStrictEqual([7, 22, 24, 40, 53, 600].map(F.lengthLike), [15, 15, 30, 45, 60, 60]);
