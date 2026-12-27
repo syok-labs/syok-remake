@@ -156,7 +156,7 @@
       if (s.kind === 'question') for (var k = Math.ceil(s.start) ; k < s.end - 0.2; k++) note(k, 990, 0.06, 0.1, 'square');
       if (s.kind === 'reveal') [523.25, 659.25, 783.99, 1046.5].forEach(function (f, k) { note(s.start + k * 0.07, f, 0.5, 0.16, 'triangle'); });
     });
-    var fx = ac.createGain(); fx.gain.value = voice.length ? 0.3 : 0.6; fx.connect(ac.destination);
+    var fx = ac.createGain(); fx.gain.value = voice.length ? 0.22 : 0.36; fx.connect(ac.destination);
     /** A tone that slides from f to g. */
     function slide(t, f, g, len, vol, type) {
       if (t < 0 || t + len > film.seconds) return;
