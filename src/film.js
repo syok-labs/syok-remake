@@ -343,7 +343,7 @@
     return { a: a, b: b, move: move };
   }
   /** The size of a thing on a stage of w x h, as parts of it. */
-  function sizeOn(p, two, w, h) { var k = Math.min((two ? 0.36 : 0.52) * w / p.w, (two ? 0.54 : 0.64) * h / p.h); return { w: p.w * k / w, h: p.h * k / h, r: p.h * k / w }; }
+  function sizeOn(p, two, w, h) { var k = Math.min((two ? 0.41 : 0.64) * w / p.w, (two ? 0.6 : 0.72) * h / p.h); return { w: p.w * k / w, h: p.h * k / h, r: p.h * k / w }; }
   var EARLY = 0.55; // the first frame of the film is its thumbnail: whoever comes in is already on the way
   function played(film, i, pics, w, h) {
     var s = film.scenes[i], c = cast(s, pics); if (!c) return null;
