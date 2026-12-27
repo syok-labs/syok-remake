@@ -139,6 +139,22 @@
     });
   }
 
+  // The user's own free Google Gemini connection watches a YouTube video and writes down how it is built (never its sentences).
+  // Nothing is downloaded here. The notes come from a stranger's video: they are only ever data for the plan, and shown as plain text.
+  function watchYouTube(link, api) {
+    var plan = readPlan(link, {});
+    if (!plan.ok || plan.platform !== 'youtube') return Promise.resolve({ ok: false, error: '' });
+    return Promise.resolve().then(function () {
+      return api('/v1/effects/remake/watch', { method: 'POST', body: JSON.stringify({ link: plan.canonicalUrl }) });
+    }).then(function (r) {
+      if (!r || r.ok !== true || !r.notes || !Array.isArray(r.notes.scenes) || r.notes.scenes.length < 2 || !(r.notes.seconds > 0)) return { ok: false, error: 'Google Gemini did not describe the video in a usable way.' };
+      return { ok: true, notes: r.notes };
+    }, function (e) {
+      var m = msgOf(e) || '';
+      return { ok: false, error: e && e.status === 404 && !/Google/.test(m) ? 'Your Syok needs its update first: open the Syok app once.' : (m || 'Google Gemini did not answer.').slice(0, 200) };
+    });
+  }
+
   // Reference frames of a YouTube video (the user's own cloud browser; uses a few of their free browser minutes).
   var B64 = /^[A-Za-z0-9+\/=]+$/;
   function readFrames(link, api, count) {
@@ -178,5 +194,5 @@
     }).catch(function () { return no('The video did not arrive completely. Try again, or add the video file yourself (free).'); });
   }
 
-  return { readSocialVideo: readSocialVideo, readFrames: readFrames, readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys, readYouTube: readYouTube };
+  return { readSocialVideo: readSocialVideo, readFrames: readFrames, readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys, readYouTube: readYouTube, watchYouTube: watchYouTube };
 });

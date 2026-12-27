@@ -56,7 +56,7 @@
   /** deps: api, link (the page's link input), status (its status line), reader, film, make, muxer, orders, saveOrder, saveVideo, lang(), fetch */
   function mount(host, deps) {
     var F = deps.film, K = deps.make, uid = 'rf' + Math.random().toString(36).slice(2, 7);
-    var film = null, order = null, pics = {}, busy = null, writing = false, seq = 0, url = '', unsaved = false, last = null, lang = (deps.lang && deps.lang()) || 'English';
+    var film = null, order = null, pics = {}, busy = null, writing = false, seq = 0, url = '', unsaved = false, last = null, watched = {}, lang = (deps.lang && deps.lang()) || 'English';
     var LANGS = deps.langs || ['English'];
     function opts(a, sel) { return a.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === sel ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
     host.className = 'rmk-film';
@@ -68,13 +68,13 @@
         '<textarea class="rmk-fchange" id="' + uid + 'c" rows="3" maxlength="600" placeholder="Example: same guessing game, but with tropical fruits: durian, rambutan, mangosteen"></textarea>' +
         '<div class="rmk-frow"><select class="rmk-flook" aria-label="Look">' + opts([['', 'Look: pick for me']].concat(Object.keys(F.LOOKS).map(function (k) { return [k, F.LOOKS[k].label]; })), '') + '</select>' +
         '<select class="rmk-fshape" aria-label="Shape">' + opts([['9:16', '9:16 tall'], ['16:9', '16:9 wide']], '9:16') + '</select>' +
-        '<select class="rmk-flen" aria-label="Length">' + opts(F.LENGTHS.map(function (n) { return [String(n), n + ' s']; }), '30') + '</select>' +
+        '<select class="rmk-flen" aria-label="Length">' + opts([['', 'Length: auto']].concat(F.LENGTHS.map(function (n) { return [String(n), n + ' s']; })), '') + '</select>' +
         '<select class="rmk-flang" aria-label="Language">' + opts(LANGS.map(function (l) { return [l, l]; }), lang) + '</select>' +
         '<button type="button" class="rmk-btn rmk-primary rmk-fwrite">Write my version</button></div>' +
-        '<p class="rmk-note">Free: only your free AI connections write the words. A new video is drawn from scratch, with no people and nothing copied from the original.</p>' +
+        '<p class="rmk-note">Free: with a YouTube link, your free Google Gemini connection first watches the video to learn how it is built. Then your free AI connections write new words. The new video is drawn from scratch, with no people and no words or pictures from the original.</p>' +
       '</section>' +
       '<section class="rmk-fcard" data-step="2" aria-label="Step 2 of 3: check the words" hidden>' +
-        '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><div class="rmk-frows"></div>' +
+        '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><p class="rmk-note rmk-fsrc" hidden></p><div class="rmk-frows"></div>' +
         '<div class="rmk-fvoicebox"><label class="rmk-flabel" for="' + uid + 'v">Voice</label><select class="rmk-fvoice" id="' + uid + 'v"></select>' +
         '<input type="file" class="rmk-fsound" accept="audio/*" aria-label="Your sound file" hidden><p class="rmk-note rmk-fvnote"></p></div>' +
         '<div class="rmk-frow"><button type="button" class="rmk-btn rmk-fback">Back</button><button type="button" class="rmk-btn rmk-fagain">Write again</button>' +
@@ -183,24 +183,42 @@
       return order ? deps.saveOrder(order) : Promise.resolve(null);
     }
 
+    /** How the original is built. One video is watched once: Write again uses the same notes. Never stops the work. */
+    function watch(link) {
+      if (watched[link]) return Promise.resolve(watched[link]);
+      return deps.reader.watchYouTube(link, deps.api).then(function (w) { if (w.ok) watched[link] = w; return w; }, function (e) { return { ok: false, error: msg(e) }; });
+    }
+    /** Step 2 says what was followed, so it can be compared with the original. */
+    function source(o) {
+      var n = o && film && film.follows ? o.notes : null, el = q('.rmk-fsrc'); el.hidden = !n;
+      el.textContent = n ? 'Built like the original (' + (n.format ? n.format + ', ' : '') + n.scenes.length + ' parts in ' + Math.round(n.seconds) + ' s): yours has ' + film.scenes.length + ' parts in ' + film.seconds + ' s, in the same order and with the same share of the time.' : '';
+    }
+
     function write() {
       var link = deps.link.value.trim(), change = q('.rmk-fchange').value.trim(), my = ++seq;
       if (!link && change.length < 8) { say('Paste a link, or describe the video you want in the box.'); q('.rmk-fchange').focus({ preventScroll: true }); bring(st); return Promise.resolve(); }
-      var o = { change: change, seconds: +q('.rmk-flen').value, aspect: q('.rmk-fshape').value, look: q('.rmk-flook').value, language: q('.rmk-flang').value };
-      lock(true); writing = true; say(link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026'); bring(st);
-      return askFree(deps.api).then(function () { return link && deps.reader ? deps.reader.readYouTube(link, deps.api) : { ok: false }; }).then(function (r) {
-        var plan = link && deps.reader ? deps.reader.readPlan(link, {}) : null;
-        if (link && !r.ok) {
+      var o = { change: change, seconds: +q('.rmk-flen').value || 30, aspect: q('.rmk-fshape').value, look: q('.rmk-flook').value, language: q('.rmk-flang').value };
+      var plan = link && deps.reader ? deps.reader.readPlan(link, {}) : null, tube = !!plan && plan.ok && plan.platform === 'youtube';
+      lock(true); writing = true; say(tube ? 'Your free Google Gemini is watching the original (about 20 seconds)\u2026' : link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026'); bring(st);
+      return askFree(deps.api).then(function () { return link && deps.reader ? Promise.all([deps.reader.readYouTube(link, deps.api), tube ? watch(plan.canonicalUrl) : { ok: false, error: '' }]) : [{ ok: false }, { ok: false, error: '' }]; }).then(function (both) {
+        var r = both[0], w = both[1];
+        if (my !== seq) return;
+        if (w.ok) {
+          o.notes = w.notes; if (!+q('.rmk-flen').value) o.seconds = F.lengthLike(w.notes.seconds);
+          o.build = F.follow(w.notes, o.seconds);
+        }
+        if (link && !r.ok && !w.ok) {
           // Only YouTube titles can be read for free. Any other link still works from the user's own words.
           if (change.length < 8) { say((plan && plan.platform === 'youtube' ? r.error + ' ' : 'This link cannot be read for free. ') + 'Describe the video in the box, then press Write my version. Nothing was charged.'); lock(false); q('.rmk-fchange').focus(); return; }
           o.note = 'The link itself could not be read, so this uses only your description. ';
         }
         if (r.ok) o.title = r.title;
+        if (tube && r.ok && !w.ok) o.note = 'The video itself could not be watched, so this follows only its title. ' + (w.error ? w.error + ' ' : '');
         last = { link: plan && plan.canonicalUrl && /^https:/.test(plan.canonicalUrl) ? plan.canonicalUrl : '', o: o };
-        say((r.ok ? 'Found: \u201C' + r.title + '\u201D. ' : o.note || '') + 'Writing your version (free, usually under a minute)\u2026');
+        say((w.ok ? 'Watched it: ' + (w.notes.format || 'done') + '. ' : r.ok ? 'Found: \u201C' + r.title + '\u201D. ' : o.note || '') + 'Writing your version (free, usually under a minute)\u2026');
         return writePlan(deps.api, F, o, function () { if (my === seq) say('The free AI is slow right now. Trying once more\u2026'); }).then(function (f) {
           if (my !== seq) return;
-          film = f; order = null; rows(); loadVoices(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
+          film = f; order = null; rows(); source(o); loadVoices(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
           return store();
         });
       }).catch(function (e) { if (my !== seq) return; lock(false); say('The words could not be written: ' + msg(e) + ' Nothing was charged.'); }).then(function () { if (my === seq) writing = false; });
@@ -311,7 +329,7 @@
         try { film = F.readPlan(o.film, { seconds: o.film.seconds, aspect: o.film.aspect, look: o.film.look, saved: true }); } catch (e) { say(msg(e)); return false; }
         order = o; last = { link: o.link, o: {} }; q('.rmk-flen').value = String(film.seconds); q('.rmk-fshape').value = film.aspect; deps.link.value = o.link || '';
         (o.frames || []).forEach(function (f) { var s = film.pictures[f.atSeconds]; if (s) pics[s.name + '|' + s.draw] = f.src; });
-        rows(); loadVoices(); step(2); say('Opened. Change the words, then press Make the video.'); return true;
+        rows(); source(null); loadVoices(); step(2); say('Opened. Change the words, then press Make the video.'); return true;
       },
       linkArrived: function () { if (!busy && !writing) { step(1); say('Your link is in the box. Say what should be different, then press Write my version.'); q('.rmk-fchange').focus(); } },
       busy: function () { return !!busy; },
