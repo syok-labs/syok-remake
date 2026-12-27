@@ -235,12 +235,13 @@
           if (signal.aborted) return;
           var spec = f.pictures[k], key = spec.name + '|' + spec.draw;
           if (free) say('Drawing picture ' + (n + 1) + ' of ' + all.length + ' (free)\u2026');
+          var other = 0; // another wording only after a picture that could not be used; a busy picture maker is asked the same again
           function get(tries) {
             var saved = pics[key];
             if (!saved && !free) { missed++; return Promise.resolve(); }
-            return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', prompt: F.picturePrompt(spec, 2 - tries) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }))
+            return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', prompt: F.picturePrompt(spec, other) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }, function (e) { return new Promise(function (ok, bad) { setTimeout(function () { e.busy = true; bad(e); }, tries > 0 ? deps.pause || 2500 : 0); }); }))
               .then(function (src) { return K.preparePicture(src, ink).then(function (x) { pics[key] = src; shown[k] = x; }); })
-              .catch(function (e) { delete pics[key]; if (tries > 0 && !signal.aborted) return get(tries - 1); missed++; });
+              .catch(function (e) { delete pics[key]; if (!e.busy) other++; if (tries > 0 && !signal.aborted) return get(tries - 1); missed++; });
           }
           return get(2);
         });

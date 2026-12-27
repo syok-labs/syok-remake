@@ -49,12 +49,15 @@ test('on a strong colour a white egg, a silver ring and its hole are cut out rig
   const px = img(N, N, scene), c = cutOut(px, N, N), alpha = (x, y) => px.data[(y * N + x) * 4 + 3];
   assert.strictEqual(c.ok, true); assert.deepStrictEqual(c.back, bg); assert.strictEqual(alpha(26, 40), 255); assert.strictEqual(alpha(58, 40), 0, 'seen through the ring'); assert.strictEqual(alpha(54, 40), 0, 'the shadow inside the ring too'); assert.strictEqual(alpha(58, 30), 255); assert.strictEqual(alpha(27, 59), 0, 'no shadow'); assert.strictEqual(alpha(1, 1), 0);
   for (let p = 0; p < N * N; p++) { const [r, g, b, a] = px.data.slice(p * 4, p * 4 + 4); if (a > 40) assert.ok(g - Math.max(r, b) < 12, 'green edge at ' + (p % N) + ',' + ((p / N) | 0) + ': ' + [r, g, b, a]); }
+  // the picture maker sometimes sends a dull green that is lighter in the middle: a grey thing on it stays whole
+  const dull = img(N, N, (x, y) => { const r = Math.hypot(x - 40, y - 40); if (Math.abs(x - 40) < 9 && Math.abs(y - 40) < 16) return [122, 122, 122]; const k = 1.22 - r / 180; return [100 * k + (r < 30 ? 6 : 0), 130 * k, 95 * k].map(Math.round); }), e = cutOut(dull, N, N);
+  assert.strictEqual(e.ok, true); assert.deepStrictEqual(e.box, [32, 25, 48, 55]); assert.strictEqual(dull.data[(40 * N + 40) * 4 + 3], 255); assert.strictEqual(dull.data[(40 * N + 25) * 4 + 3], 0);
   // the same egg on white cannot be told from the background: this is why a colour is asked for
   assert.strictEqual(cutOut(img(N, N, (x, y) => (Math.hypot(x - 40, y - 40) < 14 ? [252, 252, 250] : [255, 255, 255])), N, N).ok, false);
 });
-test('the background colour asked for is never one of the object\'s own colours; the last try and a thing of every colour use white', () => {
+test('the background colour asked for is never one of the object\'s own colours; only a thing of every colour uses white', () => {
   assert.match(F.picturePrompt({ name: 'egg', draw: 'white egg' }), /solid bright green colour/); assert.match(F.picturePrompt({ name: 'frog', draw: 'green frog' }), /solid bright pink/); assert.match(F.picturePrompt({ name: 'strawberry', draw: 'red fruit with green leaves' }), /solid bright blue/);
-  assert.match(F.picturePrompt({ name: 'bulb', draw: 'clear glass bulb' }), /bright blue/); assert.match(F.picturePrompt({ name: 'parrot', draw: 'red, green and blue feathers' }), /pure white/); assert.match(F.picturePrompt({ name: 'egg', draw: 'white egg' }, 1), /bright green/); assert.match(F.picturePrompt({ name: 'egg', draw: 'white egg' }, 2), /pure white/);
+  assert.match(F.picturePrompt({ name: 'bulb', draw: 'clear glass bulb' }), /bright blue/); assert.match(F.picturePrompt({ name: 'parrot', draw: 'red, green and blue feathers' }), /pure white/); assert.match(F.picturePrompt({ name: 'egg', draw: 'white egg' }, 1), /bright green/); assert.match(F.picturePrompt({ name: 'egg', draw: 'white egg' }, 2), /bright green/);
   assert.strictEqual(new Set([0, 1, 2].map((n) => F.picturePrompt({ name: 'egg', draw: 'white egg' }, n))).size, 3);
 });
 test('a picture with no plain background is refused (it could not be shown as a dark shape)', () => {

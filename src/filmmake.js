@@ -18,14 +18,15 @@
     function spread(p) { p *= 4; return Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2]); }
     function light(p) { var q = p * 4; return Math.min(d[q], d[q + 1], d[q + 2]) > 224 && spread(p) < 18; }
     function grey(p) { return lum(p) > 80 && spread(p) < 24; }
-    /** The strong colour all around the picture, or null when it is white, grey, dark or a scene. */
+    /** The strong colour all around the picture, or null when it is white, grey or a scene. */
     function colour() {
       var rim = [], i, k, c = [];
       for (i = 0; i < w; i++) rim.push(2 * w + i, (h - 3) * w + i);
       for (i = 0; i < h; i++) rim.push(i * w + 2, i * w + w - 3);
       for (k = 0; k < 3; k++) c.push(rim.map(function (p) { return d[p * 4 + k]; }).sort(function (a, b) { return a - b; })[rim.length >> 1]);
-      if (w < 8 || h < 8 || Math.max.apply(null, c) - Math.min.apply(null, c) < 90) return null;
-      return rim.filter(function (p) { return like(p, c, 0.4, 45); }).length > rim.length * 0.95 ? c : null;
+      var strong = Math.max.apply(null, c) - Math.min.apply(null, c); if (w < 8 || h < 8 || strong < 30) return null;
+      c.far = Math.min(45, strong / 2); // a dull green is nearer to grey, so it needs a closer look
+      return rim.filter(function (p) { return like(p, c, 0.4, c.far); }).length > rim.length * 0.95 ? c : null;
     }
     /** Is this the background colour, or its shadow (the same colour, only darker)? */
     function like(p, c, dark, far) {
@@ -56,13 +57,13 @@
       var seen = new Uint8Array(n), q = new Int32Array(n), head = 0, tail = 0, i;
       function add(p, from) {
         if (seen[p]) return;
-        if (key ? like(p, key, 0.4, 45) : light(p) || (smooth && grey(p) && (from < 0 || Math.abs(lum(p) - lum(from)) <= 7))) { seen[p] = 1; q[tail++] = p; }
+        if (key ? like(p, key, 0.4, key.far) : light(p) || (smooth && grey(p) && (from < 0 || Math.abs(lum(p) - lum(from)) <= 7))) { seen[p] = 1; q[tail++] = p; }
       }
       for (i = 0; i < w; i++) { add(i, -1); add((h - 1) * w + i, -1); }
       for (i = 0; i < h; i++) { add(i * w, -1); add(i * w + w - 1, -1); }
       function go() { while (head < tail) { var p = q[head++], x = p % w; if (x > 0) add(p - 1, p); if (x < w - 1) add(p + 1, p); if (p >= w) add(p - w, p); if (p < n - w) add(p + w, p); } }
       go();
-      if (key) { for (i = 0; i < n; i++) if (!seen[i] && like(i, key, 0.7, 30)) { seen[i] = 1; q[tail++] = i; } go(); } // also inside a ring or a handle, with the shadow there
+      if (key) { for (i = 0; i < n; i++) if (!seen[i] && like(i, key, 0.7, key.far * 0.67)) { seen[i] = 1; q[tail++] = i; } go(); } // also inside a ring or a handle, with the shadow there
       // Keep the object itself: the biggest piece, and others at least a fiftieth of its size. Specks (a corner signature) go.
       var id = new Int32Array(n), sizes = [0], s, best = 0;
       for (s = 0; s < n; s++) {
@@ -91,7 +92,7 @@
     if (byColour && fine(byColour)) {
       for (var j = 0; j < n; j++) if (!byColour.keep[j]) d[j * 4 + 3] = 0;
       clean(byColour.keep, key);
-      return { ok: true, box: byColour.box, share: byColour.share, back: key };
+      return { ok: true, box: byColour.box, share: byColour.share, back: key.slice() };
     }
     var plain = walk(false), smooth = walk(true);
     // The smooth cut is for a backdrop that is not white, or for taking off a shadow. If it eats the object (a grey one), stay with the plain cut.

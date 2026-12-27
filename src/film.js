@@ -350,7 +350,7 @@
     // The background is a strong colour that the object does not have, so that white, silver and glass things can be cut out whole.
     var words = pic.name + ' ' + pic.draw, clear = /glass|transparent|see-through|bubble|\bice\b/i.test(words); // the colour shows through glass: blue looks natural there
     var on = SCREENS.filter(function (x, i) { return !x[1].test(words) && (!clear || i === 2); })[0];
-    var back = on && again !== 2 ? '. The whole background is one flat solid ' + on[0] + ' colour, like a ' + on[0].split(' ')[1] + ' screen.' : '. Completely plain pure white background.';
+    var back = on ? '. The whole background is one flat solid ' + on[0] + ' colour, like a ' + on[0].split(' ')[1] + ' screen.' : '. Completely plain pure white background.';
     // The free picture maker answers the same request with the same picture, so a second or third try must ask differently.
     return (again ? (again === 1 ? 'Simple clean icon of one whole ' + pic.name + ', uncut, seen from the front' : 'Children\'s book drawing of a single whole ' + pic.name + ', side view, friendly colours')
       : 'Flat vector illustration of ONE ' + pic.name + ': ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline') + back +
