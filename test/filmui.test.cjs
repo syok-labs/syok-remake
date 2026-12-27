@@ -140,7 +140,7 @@ test('a YouTube link is watched first: its build and timing are followed, it is 
 });
 test('a video that cannot be watched is still remade from its title, with the reason; an older router says what to do', async () => {
   let t = rig({ watchError: 'Your free Google Gemini share is used up for now.' }); t.q('#l').value = 'https://youtu.be/Dk46yv5j2WU'; t.q('.rmk-fwrite').click(); await wait();
-  assert.strictEqual(t.step(), '2'); assert.match(t.status(), /could not be watched, so this follows only its title\. Your free Google Gemini share is used up/); assert.strictEqual(t.q('.rmk-fsrc').hidden, true); assert.strictEqual(sent(t)[0].build, undefined); assert.strictEqual(sent(t)[0].original_title, 'Orig');
+  assert.strictEqual(t.step(), '2'); assert.match(t.status(), /built could not be read, so this follows only its title\. Your free Google Gemini share is used up/); assert.strictEqual(t.q('.rmk-fsrc').hidden, true); assert.strictEqual(sent(t)[0].build, undefined); assert.strictEqual(sent(t)[0].original_title, 'Orig');
   t = rig(); t.q('#l').value = 'https://youtu.be/Dk46yv5j2WU'; t.q('.rmk-fwrite').click(); await wait(); assert.match(t.status(), /open the Syok app once/); assert.strictEqual(t.step(), '2');
   t = rig({ notes: { scenes: 'x' } }); t.q('#l').value = 'https://youtu.be/Dk46yv5j2WU'; t.q('.rmk-fwrite').click(); await wait(); assert.strictEqual(t.step(), '2'); assert.match(t.status(), /only its title/);
   t = rig({ notes: NOTES }); t.q('#l').value = 'https://www.tiktok.com/@a/video/1'; t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); assert.ok(!t.calls.some((c) => /watch/.test(c.p)), 'only YouTube can be watched'); assert.strictEqual(sent(t)[0].build, undefined);

@@ -214,7 +214,7 @@
           o.note = 'The link itself could not be read, so this uses only your description. ';
         }
         if (r.ok) o.title = r.title;
-        if (tube && r.ok && !w.ok) o.note = 'The video itself could not be watched, so this follows only its title. ' + (w.error ? w.error + ' ' : '');
+        if (tube && r.ok && !w.ok) o.note = 'How the video is built could not be read, so this follows only its title. ' + (w.error ? w.error + ' ' : '');
         last = { link: plan && plan.canonicalUrl && /^https:/.test(plan.canonicalUrl) ? plan.canonicalUrl : '', o: o };
         say((w.ok ? 'Watched it: ' + (w.notes.format || 'done') + '. ' : r.ok ? 'Found: \u201C' + r.title + '\u201D. ' : o.note || '') + 'Writing your version (free, usually under a minute)\u2026');
         return writePlan(deps.api, F, o, function () { if (my === seq) say('The free AI is slow right now. Trying once more\u2026'); }).then(function (f) {
