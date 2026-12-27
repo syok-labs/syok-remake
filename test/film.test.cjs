@@ -187,7 +187,7 @@ test('the opening of a game never shows an answer, whatever the AI sends; the en
 });
 
 test('the inside of a thing is only opened on a strong background colour', () => {
-  const N = 90, make = (bg, inside) => { const px = { data: new Uint8ClampedArray(N * N * 4) }; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x - 45, y - 45), c = r < 18 ? inside : r < 28 ? [30, 70, 40] : bg; px.data.set([c[0], c[1], c[2], 255], (y * N + x) * 4); } const q = cutOut(px, N, N); assert.ok(q.ok); return px.data[(45 * N + 45) * 4 + 3]; };
+  const N = 90, make = (bg, inside) => { const px = { data: new Uint8ClampedArray(N * N * 4) }; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x - 45, y - 45), c = r < 18 ? inside : r < 28 ? [30, 70, 40] : bg; px.data.set([c[0], c[1], c[2], 255], (y * N + x) * 4); } const q = cutOut(px, N, N); assert.ok(q.ok); assert.strictEqual(q.murky, Math.max(...bg) - Math.min(...bg) < 90); return px.data[(45 * N + 45) * 4 + 3]; };
   assert.strictEqual(make([190, 122, 138], [205, 118, 132]), 255, 'the flesh of a melon on old pink stays');
   assert.strictEqual(make([240, 40, 160], [240, 40, 160]), 0, 'a ring on bright pink is open');
 });

@@ -603,7 +603,7 @@
     var on = SCREENS.filter(function (x, i) { return !x[1].test(words) && (!clear || i === 2); })[0];
     var back = on ? '. The whole background is one flat solid ' + on[0] + ' colour, like a ' + on[0].split(' ')[1] + ' screen.' : '. Completely plain pure white background.';
     // The free picture maker answers the same request with the same picture, so a second or third try must ask differently.
-    return (again ? (again === 1 ? 'Simple clean icon of one whole ' + name + ', uncut, seen from the front' : 'Children\'s book drawing of a single whole ' + name + ', side view, friendly colours')
+    return (again ? (again === 3 ? 'Bright colourful cartoon sticker of ONE ' + name + ', large: ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline' : again === 1 ? 'Simple clean icon of one whole ' + name + ', uncut, seen from the front' : 'Children\'s book drawing of a single whole ' + name + ', side view, friendly colours')
       : 'Flat vector illustration of ONE ' + name + ': ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline') + back +
       ' No shadow, no text, no logo, no people, no hands, no other objects.';
   }
