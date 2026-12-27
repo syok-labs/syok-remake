@@ -229,3 +229,9 @@ test('the sounds of the movements are passed on to the sound maker', () => {
   const pics = [{ w: 300, h: 400 }, { w: 300, h: 300 }], film = { scenes: [{ kind: 'fact', move: 'bump', picture: 0, with: 1, start: 0, end: 4 }, { kind: 'fact', move: 'jump', picture: 0, with: -1, start: 4, end: 8 }] }, got = F.moveSounds(film, pics);
   assert.ok(got.some((x) => x.kind === 'hit' && x.t < 4)); assert.ok(got.some((x) => x.kind === 'jump' && x.t > 4 && x.t < 8)); assert.ok(got.every((x) => x.t >= 0 && x.t < 8)); assert.deepStrictEqual(F.moveSounds(film, []), []);
 });
+
+test('a ball that rolled in does not freeze, and it turns as far as it rolls', () => {
+  const a = { w: 0.5, h: 0.5, r: 0.5 }, p = F.perform('roll', 4, a, null); let far = 0, turned = 0;
+  for (let t = 2.6; t < 3.9; t += 0.1) { const x = p.at(t).a, y = p.at(t + 0.1).a, dx = y.x - x.x, dr = y.rot - x.rot; far = Math.max(far, Math.abs(dx)); turned = Math.max(turned, Math.abs(dr - dx / a.w * 2)); assert.ok(Math.abs(x.x) < 0.1); }
+  assert.ok(far > 0.004, 'stands still: ' + far); assert.ok(turned < 0.02, 'slides instead of rolling: ' + turned);
+});

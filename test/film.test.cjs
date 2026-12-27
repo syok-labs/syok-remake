@@ -185,3 +185,21 @@ test('the opening of a game never shows an answer, whatever the AI sends; the en
   assert.deepStrictEqual(mk({ picture: 1, with: 0, move: 'bump' }, {}, [q(), a]).slice(0, 1).map((s) => [s.picture, s.with, s.move]), [[1, -1, 'shake']], 'a thing that is no answer may stay');
   assert.deepStrictEqual(mk({}, {}, [{ kind: 'fact', seconds: 3, say: 'x', big: 'y', picture: 1, move: 'jump' }]).map((s) => s.picture + ' ' + s.move), ['1 enter', '1 jump', '1 enter']);
 });
+
+test('the inside of a thing is only opened on a strong background colour', () => {
+  const N = 90, make = (bg, inside) => { const px = { data: new Uint8ClampedArray(N * N * 4) }; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x - 45, y - 45), c = r < 18 ? inside : r < 28 ? [30, 70, 40] : bg; px.data.set([c[0], c[1], c[2], 255], (y * N + x) * 4); } const q = cutOut(px, N, N); assert.ok(q.ok); return px.data[(45 * N + 45) * 4 + 3]; };
+  assert.strictEqual(make([190, 122, 138], [205, 118, 132]), 255, 'the flesh of a melon on old pink stays');
+  assert.strictEqual(make([240, 40, 160], [240, 40, 160]), 0, 'a ring on bright pink is open');
+});
+
+test('dark things stay whole on every background, also a murky one, and their shadow goes', () => {
+  const N = 90, noise = (x, y, k) => ((x * 7 + y * 13) % 5) - 2 + k;
+  // [background, dark feathers, shadow]: the first three are colours of real pictures from the free picture makers
+  for (const [bg, dark, shade, name] of [[[82, 126, 82], [38, 40, 45], [58, 90, 57], 'penguin'], [[44, 100, 67], [15, 45, 38], [32, 72, 48], 'crow'], [[108, 230, 16], [8, 8, 10], [20, 128, 10], 'penguin on bright green'], [[236, 60, 170], [20, 18, 22], [130, 30, 92], 'cat on pink'], [[40, 110, 235], [24, 22, 26], [20, 58, 125], 'hat on blue']]) {
+    const inDark = (x, y) => Math.hypot(x - 45, y - 40) < 22, belly = (x, y) => Math.hypot(x - 50, y - 44) < 9, inShade = (x, y) => Math.hypot((x - 45) / 30, (y - 68) / 5) < 1;
+    const px = { data: new Uint8ClampedArray(N * N * 4) }; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = belly(x, y) ? [248, 248, 246] : inDark(x, y) ? dark : inShade(x, y) ? shade : bg; for (let k = 0; k < 3; k++) px.data[(y * N + x) * 4 + k] = noise(x, y, c[k]); px.data[(y * N + x) * 4 + 3] = 255; }
+    const r = cutOut(px, N, N); assert.ok(r.ok, name); let lost = 0, left = 0, all = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = px.data[(y * N + x) * 4 + 3]; if (Math.hypot(x - 45, y - 40) < 19) { all++; if (a < 250) lost++; } else if (Math.hypot(x - 45, y - 40) > 25 && a > 60) left++; }
+    assert.ok(lost < all * 0.01, name + ' has holes: ' + lost + ' of ' + all); assert.strictEqual(left, 0, name + ': shadow or background left: ' + left);
+  }
+});
