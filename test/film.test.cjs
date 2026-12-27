@@ -154,3 +154,34 @@ test('no spaces between Chinese words; other languages keep theirs', () => {
   const f = F.readPlan({ title: 't', pictures: [], scenes: [{ kind: 'title', seconds: 3, say: '礼物 向上 弹起 AI 时代', big: '圣诞 快乐！' }, { kind: 'fact', seconds: 3, say: '선물 상자가 열려요', big: 'Merry Christmas' }, { kind: 'end', seconds: 3, say: 'a b', big: 'c' }] }, { seconds: 15 });
   assert.deepStrictEqual(f.scenes.map((s) => [s.say, s.big]), [['礼物向上弹起 AI 时代', '圣诞快乐！'], ['선물 상자가 열려요', 'Merry Christmas'], ['a b', 'C']]);
 });
+test('one forgotten or extra bracket does not throw a good plan away; a reply cut off in a sentence is not guessed', () => {
+  const good = JSON.stringify({ title: 'Cat {1} "x" ]', pictures: [{ name: 'cat', english: 'cat', draw: 'grey' }], scenes: [1, 2, 3].map((n) => ({ kind: 'fact', seconds: 3, say: 'Say [' + n + '} \\ end', big: 'B', small: '', picture: 0, with: -1, move: 'jump', items: [] })) });
+  const read = (t) => F.readPlan(t, { seconds: 15 }), want = JSON.stringify(read(good));
+  assert.ok(good.endsWith('"items":[]}]}'));
+  for (const bad of [good.replace(/"items":\[\]\}\]\}$/, '"items":[]]}'), good.slice(0, -1), good.slice(0, -2), good.replace(/\}\]\}$/, '},]}'), good.replace(/\}\]\}$/, '}]}}'), 'Here: ' + good.slice(0, -1) + ' done']) assert.strictEqual(JSON.stringify(read(bad)), want, bad.slice(-30));
+  // seen from small free models: a word without a value, a scene that is not closed, a line break inside a sentence
+  for (const bad of [good.replace('"small":"",', '"small":"","",'), good.replace('"items":[]},{', '"items":[],{'), good.replace('"big":"B",', '"big":"B","extra":,'), good.replace('"title"', '"__proto__":{"scenes":5},"title"') + '}']) assert.strictEqual(JSON.stringify(read(bad)), want, bad.slice(0, 400));
+  // the bracket after a list was forgotten: what follows is not a point of the list
+  const items = (r) => F.readPlan(r, { seconds: 15 }).scenes[1].items, plan = (tail) => '{"title":"t","pictures":[{"name":"cup","english":"cup","draw":"blue"}],"scenes":[{"kind":"title","seconds":3,"say":"a","big":"b"},{"kind":"list","seconds":4,"say":"a","big":"b","items":["one","two"' + tail + '},{"kind":"end","seconds":3,"say":"a","big":"b"}]}';
+  for (const tail of ['],"picture":0', ',"picture":0', ', "picture" : 0', '', ',']) assert.deepStrictEqual(items(plan(tail)), ['one', 'two'], tail);
+  const t0 = Date.now(); for (const big of ['{' + '['.repeat(200000), '{"scenes":[' + '{"a":[],'.repeat(25000), '{"a":' + '}'.repeat(200000), '{"x":"' + 'y'.repeat(200000), '{"scenes":[' + '1,'.repeat(100000)]) assert.throws(() => read(big), /usable plan|too few/); assert.ok(Date.now() - t0 < 1500, 'slow: ' + (Date.now() - t0));
+  for (const bad of [good.slice(0, 150), '{', '{"scenes":[', 'no', good.slice(0, good.indexOf('Say [3') + 4)]) assert.throws(() => read(bad), /usable plan|too few/);
+});
+test('a question that is never answered, or an answer without a question, is a normal scene; real rounds stay', () => {
+  const mk = (kinds) => F.readPlan({ title: 't', pictures: [{ name: 'dough', english: 'dough', draw: 'beige' }], scenes: kinds.map((kind) => ({ kind, seconds: 3, say: 'Knead the dough', big: 'Step', picture: 0 })) }, { seconds: 30 }).scenes;
+  const steps = mk(['title', 'question', 'question', 'reveal', 'question', 'fact', 'reveal', 'question', 'end']);
+  assert.deepStrictEqual(steps.map((s) => s.kind), ['title', 'fact', 'question', 'reveal', 'fact', 'fact', 'fact', 'fact', 'end']); assert.strictEqual(steps[1].say, 'Knead the dough'); assert.match(steps[2].say, /\?\?\?/); assert.ok(steps[1].move && steps[4].move && !steps[2].move && !steps[3].move);
+});
+
+test('the AI is told that guessing scenes belong to games only', () => {
+  assert.match(F.planPrompt({ change: 'a cat and a cucumber', seconds: 30 }).system, /only for a guessing game, a quiz or a riddle\. A story or a how-to never has them/);
+  assert.match(F.planPrompt({ change: 'x', seconds: 30, build: [{ kind: 'title', seconds: 3 }, { kind: 'question', seconds: 4 }, { kind: 'reveal', seconds: 3 }] }).system, /or a riddle, or where "build" has them\./);
+});
+
+test('the opening of a game never shows an answer, whatever the AI sends; the ending of a story keeps its hero', () => {
+  const q = (o) => ({ kind: 'question', seconds: 3, say: 'It is yellow', big: 'Fruit 1', picture: 0, ...o }), a = { kind: 'reveal', seconds: 3, say: 'Yes', big: 'Banana', picture: 0 };
+  const mk = (first, last, mid) => F.readPlan({ title: 't', pictures: [{ name: 'banana', english: 'banana', draw: 'yellow' }, { name: 'bowl', english: 'bowl', draw: 'blue' }], scenes: [{ kind: 'title', seconds: 3, say: 'Guess!', big: 'Game', ...first }, ...mid, { kind: 'end', seconds: 3, say: 'Bye', big: 'End', ...last }] }, { seconds: 15 }).scenes;
+  for (const first of [{ picture: -1, with: 0, move: 'enter' }, { picture: 0, with: -1, move: 'jump' }, { picture: 0, with: 1, move: 'bump' }, {}]) { const s = mk(first, { picture: -1, with: 0, move: 'land' }, [q(), a]); assert.deepStrictEqual([s[0].picture, s[0].with, s.at(-1).with], [-1, -1, -1], JSON.stringify(first)); }
+  assert.deepStrictEqual(mk({ picture: 1, with: 0, move: 'bump' }, {}, [q(), a]).slice(0, 1).map((s) => [s.picture, s.with, s.move]), [[1, -1, 'shake']], 'a thing that is no answer may stay');
+  assert.deepStrictEqual(mk({}, {}, [{ kind: 'fact', seconds: 3, say: 'x', big: 'y', picture: 1, move: 'jump' }]).map((s) => s.picture + ' ' + s.move), ['1 enter', '1 jump', '1 enter']);
+});

@@ -156,4 +156,8 @@ test('pictures described in Chinese: the AI is told so and asked once more, and 
   for (const second of [true, false]) { n = 0; const t = rig({ api: (p) => (p === '/v1/chat' ? cn(++n > 1 && second) : undefined) }); t.q('.rmk-fchange').value = 'a story about snow'; t.q('.rmk-fwrite').click(); await wait();
     const c = t.calls.filter((x) => x.p === '/v1/chat'); assert.strictEqual(c.length, 2); assert.match(c[1].b.messages[0].content, /were not in English/); assert.strictEqual(t.step(), '2'); }
 });
-
+test('the second thing on a stage gets its picture too, and the film is told what is heard', async () => {
+  const t = rig({ api: (p) => (p === '/v1/chat' ? { text: JSON.stringify({ title: 't', pictures: [{ name: 'cat', english: 'cat', draw: 'grey' }, { name: 'cup', english: 'cup', draw: 'blue' }, { name: 'hat', english: 'hat', draw: 'red' }], scenes: [{ kind: 'title', seconds: 3, say: 'a', big: 'b', picture: 0, move: 'enter' }, { kind: 'fact', seconds: 3, say: 'a', big: 'b', picture: 0, with: 1, move: 'bump' }, { kind: 'end', seconds: 3, say: 'a', big: 'b', picture: 0, move: 'jump' }] }) } : undefined) });
+  t.q('.rmk-fchange').value = 'a cat and a cup'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait();
+  const asked = t.calls.filter((c) => c.p === '/v1/media').map((c) => /ONE (\w+)/.exec(c.b.prompt)[1]); assert.deepStrictEqual(asked, ['cat', 'cup'], 'the hat is in no scene'); assert.ok(t.make.got.pics[0] && t.make.got.pics[1]); assert.deepStrictEqual(t.make.got.f.scenes.map((s) => s.move), ['enter', 'bump', 'jump']);
+});

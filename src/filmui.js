@@ -227,7 +227,7 @@
 
     function getPictures(f, signal) {
       var used = {}, ink = F.LOOKS[f.look].ink, missed = 0, shown = [];
-      f.scenes.forEach(function (s) { if (s.picture >= 0) used[s.picture] = 1; });
+      f.scenes.forEach(function (s) { if (s.picture >= 0) used[s.picture] = 1; if (s['with'] >= 0) used[s['with']] = 1; });
       var need = Object.keys(used).some(function (k) { return !pics[f.pictures[k].name + '|' + f.pictures[k].draw]; });
       return (need ? askFree(deps.api).then(function (a) { return a.pictures; }) : Promise.resolve(true)).then(draw);
       function draw(free) { return Object.keys(used).reduce(function (p, k, n, all) {

@@ -125,7 +125,8 @@
 
   /** A small original tune and sound marks, made from sine waves on the device: no samples, so no music licence is needed. */
   /** voice: [{ at, data (mono samples), rate }], spoken over the music, which then plays softly. */
-  function makeSound(film, rate, voice) {
+  /** moves: what happens on the stage ([{ t, kind }] from film.moveSounds): soft little sounds, under the voice. */
+  function makeSound(film, rate, voice, moves) {
     voice = voice || [];
     rate = rate || 48000;
     var OAC = root && (root.OfflineAudioContext || root.webkitOfflineAudioContext);
@@ -155,6 +156,20 @@
       if (s.kind === 'question') for (var k = Math.ceil(s.start) ; k < s.end - 0.2; k++) note(k, 990, 0.06, 0.1, 'square');
       if (s.kind === 'reveal') [523.25, 659.25, 783.99, 1046.5].forEach(function (f, k) { note(s.start + k * 0.07, f, 0.5, 0.16, 'triangle'); });
     });
+    var fx = ac.createGain(); fx.gain.value = voice.length ? 0.22 : 0.36; fx.connect(ac.destination);
+    /** A tone that slides from f to g. */
+    function slide(t, f, g, len, vol, type) {
+      if (t < 0 || t + len > film.seconds) return;
+      var o = ac.createOscillator(), v = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(g, t + len);
+      v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + 0.012); v.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(v); v.connect(fx); o.start(t); o.stop(t + len + 0.02);
+    }
+    var DO = {
+      step: function (t) { slide(t, 210, 120, 0.06, 0.1, 'triangle'); }, jump: function (t) { slide(t, 260, 620, 0.2, 0.16); }, land: function (t) { slide(t, 150, 55, 0.16, 0.34); },
+      hit: function (t) { slide(t, 190, 48, 0.24, 0.5); slide(t, 900, 240, 0.09, 0.16, 'square'); }, fall: function (t) { slide(t, 980, 260, 0.6, 0.08); }, roll: function (t) { for (var k = 0; k < 8; k++) slide(t + k * 0.17, 130 + 20 * (k % 2), 95, 0.12, 0.12 - k * 0.012, 'triangle'); },
+      whoosh: function (t) { slide(t, 240, 760, 0.18, 0.05, 'triangle'); slide(t + 0.16, 760, 200, 0.24, 0.05, 'triangle'); }, shake: function (t) { for (var k = 0; k < 7; k++) slide(t + k * 0.09, k % 2 ? 330 : 280, k % 2 ? 300 : 260, 0.06, 0.06, 'triangle'); },
+      grow: function (t) { slide(t, 220, 700, 0.7, 0.1); }, shrink: function (t) { slide(t, 700, 220, 0.7, 0.1); }, push: function (t) { slide(t, 95, 70, 0.3, 0.2, 'triangle'); }
+    };
+    (moves || []).slice(0, 400).forEach(function (m) { if (DO[m.kind]) DO[m.kind](m.t); });
     out.gain.setValueAtTime(level, Math.max(0, film.seconds - 0.8)); out.gain.linearRampToValueAtTime(0.0001, film.seconds);
     return ac.startRendering();
   }
@@ -193,7 +208,7 @@
     return canMake(W, H).then(function (cfg) {
       if (!cfg) throw new Error(NOT_ABLE);
       stopIf();
-      return Promise.all([makeSound(film, 0, deps.voice).catch(function () { return null; }), canSound()]).then(async function (r) {
+      return Promise.all([makeSound(film, 0, deps.voice, F.moveSounds ? F.moveSounds(film, pics) : []).catch(function () { return null; }), canSound()]).then(async function (r) {
         var buf = r[1] ? r[0] : null, target = new M.ArrayBufferTarget();
         var mux = new M.Muxer(Object.assign({ target: target, fastStart: 'in-memory', video: { codec: 'avc', width: W, height: H, frameRate: fps } }, buf ? { audio: { codec: 'aac', numberOfChannels: 2, sampleRate: 48000 } } : {}));
         enc = new root.VideoEncoder({ output: function (c, m) { mux.addVideoChunk(c, m); }, error: function (e) { failed = e; } }); enc.configure(cfg);
