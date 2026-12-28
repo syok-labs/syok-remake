@@ -12,7 +12,7 @@
 
   /** Makes the background see-through. A strong plain colour (asked for in film.picturePrompt) goes wherever it is, also inside a handle, so white
       and silver things stay whole. On white only the near-white area joined to the edges goes: white INSIDE the object (like fruit flesh) is kept. */
-  function cutOut(px, w, h) {
+  function cutOut(px, w, h, screen) {
     var d = px.data, n = w * h, edge = 2 * (w + h);
     function lum(p) { p *= 4; return (d[p] + d[p + 1] + d[p + 2]) / 3; }
     function spread(p) { p *= 4; return Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2]); }
@@ -57,10 +57,11 @@
       }
     }
     /** Walks in from the edges. Colour: the strong background colour. Plain: near-white only. Smooth: also grey that changes gradually (a studio backdrop, a soft shadow). */
-    function walk(smooth, key) {
+    function walk(smooth, key, only) {
       var seen = new Uint8Array(n), q = new Int32Array(n), head = 0, tail = 0, i;
       function add(p, from) {
         if (seen[p]) return;
+        if (only && !only[p]) { seen[p] = 1; q[tail++] = p; return; } // already cut away
         if (key ? like(p, key, key.dark, key.far) : light(p) || (smooth && grey(p) && (from < 0 || Math.abs(lum(p) - lum(from)) <= 7))) { seen[p] = 1; q[tail++] = p; }
       }
       for (i = 0; i < w; i++) { add(i, -1); add((h - 1) * w + i, -1); }
@@ -91,6 +92,19 @@
       }
       return { keep: keep, box: box, share: kept / n, touch: touch / edge };
     }
+    /** Some picture makers paint the asked colour only as a disc or a box behind the thing, on white. Then the cut-out has that colour all
+        along its edge: walk in once more from there. Only for the colour that was asked for, which the thing itself does not have. */
+    function inside(r) {
+      var rim = [], p, x, k, c = [], o;
+      for (p = 0; p < n; p++) { if (!r.keep[p]) continue; x = p % w; if (x < 6 || x > w - 7 || p < 6 * w || p >= n - 6 * w || !r.keep[p - 6] || !r.keep[p + 6] || !r.keep[p - 6 * w] || !r.keep[p + 6 * w]) rim.push(p); }
+      if (rim.length < 40) return null;
+      for (k = 0; k < 3; k++) c.push(rim.map(function (q) { return d[q * 4 + k]; }).sort(function (a, b) { return a - b; })[rim.length >> 1]);
+      var top = Math.max.apply(null, c), low = Math.min.apply(null, c), main = c.indexOf(top);
+      if (top - low < 60 || (screen === 'green' ? main !== 1 : screen === 'blue' ? main !== 2 : !(main === 0 && c[2] > c[1] + 30))) return null;
+      c.sure = true; c.far = 45; c.dark = 0.4;
+      if (rim.filter(function (q) { return like(q, c, c.dark, c.far); }).length < rim.length * 0.7) return null;
+      o = walk(false, c, r.keep); o.key = c; return fine(o) ? o : null;
+    }
     function fine(r) { return r.share > 0.03 && r.share < 0.92 && r.touch <= 0.01; }
     var key = colour(), byColour = key && walk(false, key);
     if (byColour && fine(byColour)) {
@@ -98,23 +112,25 @@
       clean(byColour.keep, key);
       return { ok: true, box: byColour.box, share: byColour.share, back: key.slice(), murky: !key.sure };
     }
-    var plain = walk(false), smooth = walk(true);
+    var plain = walk(false), smooth = walk(true), disc;
     // The smooth cut is for a backdrop that is not white, or for taking off a shadow. If it eats the object (a grey one), stay with the plain cut.
     var r = plain.touch > 0.01 || smooth.share > plain.share * 0.75 ? smooth : plain;
+    disc = screen && fine(r) && inside(r);
+    if (disc) { for (i = 0; i < n; i++) if (!disc.keep[i]) d[i * 4 + 3] = 0; clean(disc.keep, disc.key); return { ok: true, box: disc.box, share: disc.share, back: disc.key.slice(), murky: false }; }
     for (var i = 0; i < n; i++) if (!r.keep[i]) d[i * 4 + 3] = 0;
     // Nothing left, almost everything left, or still running off the edge: no plain background, so it cannot be shown as a shape.
     return { ok: fine(r), box: r.box, share: r.share };
   }
 
   /** Loads one picture (data: or blob: address) and prepares the colour version and the dark-shape version. */
-  function preparePicture(src, inkColor, doc) {
+  function preparePicture(src, inkColor, doc, screen) {
     doc = doc || document;
     return new Promise(function (ok, bad) {
       var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { bad(new Error('A picture could not be opened.')); }; im.src = src;
     }).then(function (im) {
       var k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
       var c = doc.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h);
-      var px = g.getImageData(0, 0, w, h), cut = cutOut(px, w, h);
+      var px = g.getImageData(0, 0, w, h), cut = cutOut(px, w, h, screen);
       if (!cut.ok) throw new Error('A picture came back without a plain background.');
       var b = cut.box, bw = b[2] - b[0] + 1, bh = b[3] - b[1] + 1;
       g.putImageData(px, 0, 0);
@@ -124,6 +140,15 @@
         return o;
       }
       return { image: part(), shape: part(inkColor), w: bw, h: bh, back: cut.back ? 'rgb(' + cut.back.join(',') + ')' : '#fff', murky: !!cut.murky };
+    });
+  }
+
+  /** A place behind the things: opened as it is, only made smaller. */
+  function preparePlace(src, doc) {
+    doc = doc || document;
+    return new Promise(function (ok, bad) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { bad(new Error('A picture could not be opened.')); }; im.src = src; }).then(function (im) {
+      var k = Math.min(1, 1100 / Math.max(im.naturalWidth, im.naturalHeight)), c = doc.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return { image: c, w: c.width, h: c.height };
     });
   }
 
@@ -249,5 +274,5 @@
     var OAC = root && (root.OfflineAudioContext || root.webkitOfflineAudioContext); if (!OAC) return Promise.reject(new Error('This browser cannot open sounds.'));
     return new OAC(1, 1, 48000).decodeAudioData(bytes);
   }
-  return { canSound: canSound, decodeSound: decodeSound, SIZES: SIZES, NOT_ABLE: NOT_ABLE, cutOut: cutOut, preparePicture: preparePicture, makeSound: makeSound, canMake: canMake, makeVideo: makeVideo };
+  return { canSound: canSound, decodeSound: decodeSound, SIZES: SIZES, NOT_ABLE: NOT_ABLE, cutOut: cutOut, preparePicture: preparePicture, preparePlace: preparePlace, makeSound: makeSound, canMake: canMake, makeVideo: makeVideo };
 });

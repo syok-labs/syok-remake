@@ -50,7 +50,7 @@
     var link = file ? '' : httpLink(o.link), title = str(o.title, 300).trim();
     if ((!link && !file && !film) || !title) return null;
     var scenes = (Array.isArray(o.scenes) ? o.scenes : []).slice(0, 60).map(cleanScene).filter(Boolean);
-    var frames = (Array.isArray(o.frames) ? o.frames : []).slice(0, 6).map(cleanFrame).filter(Boolean);
+    var frames = (Array.isArray(o.frames) ? o.frames : []).slice(0, 12).map(cleanFrame).filter(Boolean);
     var video = file || film ? cleanVideo(o.video) : null;
     var out = { v: VERSION, id: o.id, title: title, author: str(o.author, 120), link: link, platform: str(o.platform, 20) || 'other',
       createdAt: num(o.createdAt), updatedAt: num(o.updatedAt), durationSec: num(o.durationSec), scenes: scenes, frames: frames,
