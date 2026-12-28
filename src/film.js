@@ -662,8 +662,8 @@
     // The free picture maker answers the same request with the same picture, so a second or third try must ask differently. Its filter also refuses
     // harmless things at random (a melon, a sausage; "no hands" makes it worse): each try has other words from beginning to end.
     var ask = [
-      ['Flat vector illustration of ONE ' + name + ': ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline', ' No shadow, no ground, no text, no logo, no people, nothing else in the picture.'],
-      ['Bright colourful cartoon sticker of ONE ' + name + ', large: ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline', ' No text, no people, no logo, no shadow.'],
+      ['Flat vector illustration of a single ' + name + ': ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline', ' No shadow, no ground, no text, no logo, no people, nothing else in the picture.'],
+      ['Bright colourful cartoon sticker of a single ' + name + ', large: ' + pic.draw + '. Whole object visible, centred, bold clean shapes, dark outline', ' No text, no people, no logo, no shadow.'],
       ['Simple clean icon of one whole ' + name + ', uncut, seen from the front', ' No shadow, no text, no logo, no people, no hands, no other objects.'],
       ['Children\'s book drawing of a single whole ' + name + ', side view, friendly colours', ' No shadow, no text, no people, no other objects.']
     ][Math.min(3, again || 0)];

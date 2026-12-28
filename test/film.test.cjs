@@ -142,7 +142,7 @@ test('without an idea of the user\'s own the AI does not get what happened in th
 test('pictures are asked for in English in every language; a reply in another script is asked again, then goes on without that picture', () => {
   const p = F.planPrompt({ change: 'fruits', seconds: 15, language: '中文 (Chinese)' }).system; assert.match(p, /"english" and "draw" ALWAYS in English/);
   const plan = (pic) => ({ title: 't', pictures: [pic], scenes: [{ kind: 'title', seconds: 3, say: 'a', big: 'b', picture: 0 }, { kind: 'fact', seconds: 3, say: 'a', big: 'b', picture: 0 }, { kind: 'end', seconds: 3, say: 'a', big: 'b', picture: -1 }] });
-  const good = F.readPlan(plan({ name: '雪人', english: 'snowman', draw: 'white, two balls, black hat' }), { seconds: 15 }); assert.match(F.picturePrompt(good.pictures[0]), /ONE snowman: white/); assert.doesNotMatch(F.picturePrompt(good.pictures[0]), /雪/);
+  const good = F.readPlan(plan({ name: '雪人', english: 'snowman', draw: 'white, two balls, black hat' }), { seconds: 15 }); assert.match(F.picturePrompt(good.pictures[0]), /a single snowman: white/); assert.doesNotMatch(F.picturePrompt(good.pictures[0]), /雪/);
   const ways = [0, 1, 2, 3].map((n) => F.picturePrompt(F.readPlan(plan({ name: 'payung', english: 'umbrella', draw: 'red, curved handle' }), { seconds: 15 }).pictures[0], n));
   assert.strictEqual(new Set(ways).size, 4, 'four different requests'); for (const w of ways) { assert.match(w, /(ONE|whole) umbrella/); assert.match(w, /no people/i); assert.match(w, /no text/i); assert.doesNotMatch(w, /payung/); assert.match(w, /flat solid bright green colour/); }
   for (const bad of [{ name: '雪人', draw: '白色圆球' }, { name: '雪人', draw: 'white balls' }, { name: '雪人', english: '雪人', draw: 'white balls' }]) {
@@ -242,3 +242,4 @@ test('a green frog alone on white keeps its skin, and a plan with words where nu
   const N = 120, px = img(N, N, (x, y) => (Math.hypot(x - 60, y - 60) < 34 ? (Math.hypot(x - 60, y - 66) < 14 ? [235, 230, 160] : [60, 160, 60]) : [255, 255, 255])); assert.strictEqual(cutOut(px, N, N, 'green').ok, true); assert.strictEqual(px.data[(60 * N + 32) * 4 + 3], 255);
   const p = story(); p.scenes[0].with = 'constructor'; p.scenes[1].picture = 'length'; assert.strictEqual(F.readPlan(p, { seconds: 15 }).scenes.length, 3);
 });
+test('no word in capitals in a picture request: the picture maker writes it into the picture ("ONE SNACK", seen live)', () => { for (const n of [0, 1, 2, 3]) assert.doesNotMatch(F.picturePrompt({ name: 'fish', english: 'fish snack', draw: 'pink fish' }, n), /\b[A-Z]{2,}\b/); });
