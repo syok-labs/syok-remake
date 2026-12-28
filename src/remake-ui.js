@@ -1451,12 +1451,12 @@
     if (!location.hash) { try { history.replaceState(null, '', '#/remake'); } catch (e) { location.hash = '#/remake'; } }
     route();
     loadOrders();
+    if (filmUI && filmUI.flush) window.addEventListener('pagehide', function () { if (filmUI) filmUI.flush(); });
     if (!takePendingLink()) comeBack(); else if (filmUI && filmUI.arm) filmUI.arm();
 
     /* After a reload the film that was open is opened again, from the user's own storage. */
     function comeBack() {
       if (!filmUI || !filmUI.restore || !real || !deps.apiRaw || !ordersMod || !ordersMod.readOpen) return;
-      window.addEventListener('pagehide', function () { filmUI.flush(); });
       ordersMod.readOpen(deps.apiRaw, deps.fetch || window.fetch.bind(window)).then(function (got) { if (filmUI.restore(got) && got.order) curOrder = got.order; }, function () { filmUI.arm(); });
     }
 

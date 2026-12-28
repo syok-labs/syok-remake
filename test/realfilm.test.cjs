@@ -30,7 +30,7 @@ function rig(o) {
     makeVideo: async (f, pics, d) => { made.push({ f, d }); return { blob: new Blob(['v']), hasSound: true, poster: PIC }; } };
   const real = Object.assign({}, RF, { crop: async () => PIC, openReel: async (b) => ({ vids: b, close() {} }) }), q = (s) => doc.querySelector(s);
   const ui = UI.mount(q('#h'), { api, link: q('#l'), status: q('#s'), reader: R, film: F, make, real: o.noReal ? null : real, muxer: {}, pause: 1, sleep: async () => {}, fetch: async (u) => { if (o.gone && o.gone(u)) return { ok: false }; return { ok: true, blob: async () => new Blob(['c']) }; }, langs: ['English'], orders: O,
-    saveOpen: o.keep ? async (w) => { o.keep.open = JSON.parse(JSON.stringify(w)); return true; } : undefined,
+    saveOpen: o.keep ? async (w) => { if (o.keep.slow) await wait(o.keep.slow); if (o.keep.fail) return false; o.keep.open = JSON.parse(JSON.stringify(w)); return true; } : undefined,
     saveOrder: async (x) => { if (o.noStore) return null; saved.push(JSON.parse(JSON.stringify(x))); return x; }, saveVideo: async () => ({ fid: 'v' + (saved.length), url: 'https://r.example/v.mp4', size: 5, name: 'a.mp4' }), dropVideo: async (f) => { calls.push({ p: 'drop ' + f }); } });
   const t = { q, ui, calls, saved, made, film: () => calls.filter((c) => c.p === FILM), step: () => q('[data-step]:not([hidden])').getAttribute('data-step'), status: () => q('#s').textContent, real: () => saved.at(-1).film.real,
     words: async () => { q('.rmk-fchange').value = 'a cat has a busy day'; q('.rmk-flen').value = String(o.len || 30); q('.rmk-fwrite').click(); await wait(); assert.strictEqual(t.step(), '2', t.status()); },
@@ -155,4 +155,11 @@ test('the note of what is open is one file in the user\'s own storage, never a r
   const files = [], texts = {}; let n = 0; const raw = async (p, x) => { if (x && x.method === 'PUT') { const f = { id: 'f' + ++n, name: decodeURIComponent(/name=([^&]*)/.exec(p)[1]), folder: O.FOLDER, url: 'https://r.example/' + n, createdAt: n }; files.push(f); texts[f.url] = x.body; return { ok: true, json: async () => ({ file: f }) }; } if (x && x.method === 'DELETE') { files.splice(files.findIndex((f) => p.endsWith(f.id)), 1); return { ok: true }; } return { ok: true, json: async () => ({ files: files.slice() }) }; }, get = async (u) => ({ ok: true, text: async () => texts[u] });
   const order = O.makeFilm({ film: mk(3, 15) }, Date.now(), 0.5); await O.save(raw, order); for (let i = 0; i < 4; i++) await O.saveOpen(raw, { v: 1, id: order.id, step: '2', change: 'v' + i });
   assert.strictEqual(files.length, 2); assert.strictEqual((await O.list(raw, get)).length, 1); const got = await O.readOpen(raw, get); assert.strictEqual(got.open.change, 'v3'); assert.strictEqual(got.order.id, order.id);
+});
+test('safe to leave only when the storage has confirmed it; an older note never covers a newer film; a film that was not saved leaves the description', async () => {
+  const type = (t, v) => { const el = t.q('.rmk-frows [data-i="0"][data-k="say"]'); el.value = v; el.dispatchEvent(new el.ownerDocument.defaultView.Event('input', { bubbles: true })); };
+  const k = { slow: 60 }, t = rig({ keep: k }); await t.words(); await wait(200); assert.strictEqual(t.ui.safe(), true); type(t, 'Slow words.'); assert.strictEqual(t.ui.safe(), false); await wait(20); assert.strictEqual(t.ui.safe(), false, 'still on its way'); await wait(150); assert.strictEqual(t.ui.safe(), true);
+  k.fail = true; type(t, 'Never stored.'); await wait(150); assert.strictEqual(t.ui.safe(), false);
+  const b = back(k, t.saved); b.open.at = b.order.updatedAt - 1; const t2 = rig(); t2.ui.restore(b); assert.strictEqual(t2.q('.rmk-frows [data-i="0"][data-k="say"]').value, b.order.film.scenes[0].say);
+  const k3 = {}, t3 = rig({ keep: k3, noStore: true }); await t3.words(); await wait(60); assert.strictEqual(t3.ui.safe(), false); const t4 = rig(); assert.strictEqual(t4.ui.restore({ open: k3.open, order: null }), true); assert.strictEqual(t4.step(), '1'); assert.strictEqual(t4.q('.rmk-fchange').value, 'a cat has a busy day');
 });
