@@ -287,7 +287,7 @@
     /** The prompt enhancer: a free AI fills in what a short wish leaves open. Never stops the work; without an answer the wish goes on as it is. */
     function clearer(o) {
       var p = F.enhancePrompt && F.enhancePrompt(o); if (!p) return Promise.resolve();
-      return freeChat({ maxTokens: 1500, temperature: 0.4, messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }] }, 25000).then(function (t) { o.brief = F.readBrief(t); }, function () { /* the user's own words are enough */ });
+      return freeChat({ maxTokens: 1800, temperature: 0.4, messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }] }, 25000).then(function (t) { o.brief = F.readBrief(t); }, function () { /* the user's own words are enough */ });
     }
     /** How the original is built. One video is watched once: Write again uses the same notes. Never stops the work. */
     function watch(link) {

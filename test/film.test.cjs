@@ -243,3 +243,13 @@ test('a green frog alone on white keeps its skin, and a plan with words where nu
   const p = story(); p.scenes[0].with = 'constructor'; p.scenes[1].picture = 'length'; assert.strictEqual(F.readPlan(p, { seconds: 15 }).scenes.length, 3);
 });
 test('no word in capitals in a picture request: the picture maker writes it into the picture ("ONE SNACK", seen live)', () => { for (const n of [0, 1, 2, 3]) assert.doesNotMatch(F.picturePrompt({ name: 'fish', english: 'fish snack', draw: 'pink fish' }, n), /\b[A-Z]{2,}\b/); });
+
+test('prompt enhancer: asks only with a wish, keeps the wish as data, and drops a brief that breaks it', () => {
+  assert.strictEqual(F.enhancePrompt({ change: ' ' }), null); assert.strictEqual(F.enhancePrompt(null), null);
+  const p = F.enhancePrompt({ change: 'the rabbit loses <b>', seconds: 30, language: 'Bahasa Melayu', notes: { format: 'story' } }), u = JSON.parse(p.user);
+  assert.deepStrictEqual([u.wish, u.language, u.format], ['the rabbit loses', 'Bahasa Melayu', 'story']); assert.ok(!p.system.includes('rabbit loses <b>'));
+  const brief = 'A cat and a rabbit race; the rabbit trips over a stone and loses.', r = (x) => F.readBrief(JSON.stringify({ must: [], kind: 'story', brief, ...x }));
+  assert.strictEqual(r({ broken: [] }), brief); assert.strictEqual(r({}), brief); assert.strictEqual(r({ broken: [''] }), brief); assert.strictEqual(r({ broken: ['the rabbit loses'] }), '');
+  for (const bad of ['', 'What do you mean?', '{"brief":5}', '{"brief":"short"}', '[]', 'null', null]) assert.strictEqual(F.readBrief(bad), '');
+  assert.ok(!F.planPrompt({ change: 'a', seconds: 30 }).system.includes('made_clearer')); assert.ok(F.planPrompt({ change: 'a', brief, seconds: 30 }).system.includes('is final'));
+});

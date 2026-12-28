@@ -100,7 +100,7 @@
   }
   function readBrief(raw) {
     var s = String(raw || ''), j = null; try { j = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)); } catch (e) { j = null; }
-    if (!j || (Array.isArray(j.broken) && j.broken.length)) return ''; // it says itself that it changed the wish: the wish alone is better
+    if (!j || (Array.isArray(j.broken) && j.broken.some(function (x) { return clean(x, 200); }))) return ''; // it says itself that it changed the wish: the wish alone is better
     var b = clean(typeof j.brief === 'string' ? j.brief : '', 900); return b.length >= 20 ? b : '';
   }
   function planPrompt(o) {
