@@ -244,7 +244,7 @@
           deps.fetch(o.video.url).then(function (r) { if (!r.ok) throw new Error('gone'); return r.blob(); }).then(function (b) { if (order === o && shown() === '3') { url = URL.createObjectURL(b); q('.rmk-fdown').href = url; } }).catch(function () { /* the button opens the saved video itself */ });
         }
         else if (w.step === '2') step(2);
-        if (!busy) say((w.making && w.step === '2' ? 'The page was closed while the video was being made. Everything else is still here: press Make the video to start again.' : 'Opened where you left off.') + (w.step === '1' || shown() === 'clip' ? '' : ' For a new one, press ' + (w.step === '3' ? 'Make another' : 'Back') + '.'));
+        if (!busy) say((w.making && w.step === '2' ? 'The page was closed while the video was being made. Everything else is still here: press Make the video to start again.' : 'Opened where you left off.') + (w.step === '1' || shown() === 'clip' ? '' : ' For a new one, press ' + (w.step === '3' ? 'New video' : 'Back') + '.'));
         if (busy == null && real && real.shots[now].state === 'sent') checkClip();
         return true;
       }
