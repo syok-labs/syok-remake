@@ -117,3 +117,14 @@ test('a send without any answer ends as "may have started"; when the answer come
   await RF.send(s, PIC, { paid: true, outside: true, limit: 20, keep: async () => { kept.push(s.state); return true; }, api: () => { n++; return new Promise((ok) => { late = ok; }); } }); assert.strictEqual(s.state, 'unsure'); assert.strictEqual(n, 1);
   late({ job: jobId(9) }); await wait(10); assert.strictEqual(s.state, 'sent'); assert.strictEqual(s.job, jobId(9)); assert.strictEqual(kept.at(-1), 'sent');
 });
+test('trying a ready clip again never loses the paid one: refused, unclear or failed, the old clip comes back with the reason', async () => {
+  for (const [k, answer, re] of [['refused', () => { throw err(429, { error: 'Slow down' }); }, /No clip was started/], ['unclear', () => { throw err(502, { error: 'x' }); }, /may have started/], ['failed', () => ({ job: jobId(5) }), /could not finish/]]) {
+    const t = rig({ api: (p, b, calls) => { const n = calls.filter((c) => c.p === FILM).length; if (p === FILM && n === 2) return answer(); if (k === 'failed' && p.endsWith('/status/' + jobId(5))) return { kind: 'film', swap: { state: 'error', message: 'broke' } }; } });
+    await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 80); const first = t.real().shots[0]; await t.press('.rmk-fretry', 120); assert.strictEqual(t.film().length, 2, k);
+    const now = t.real().shots[0]; assert.strictEqual(now.state, 'done', k); assert.strictEqual(now.job, first.job); assert.strictEqual(now.url, first.url); assert.match(t.q('.rmk-fcn').textContent, /earlier clip is still here/); assert.match(t.q('.rmk-fcn').textContent, re); assert.match(t.status(), re);
+  }
+});
+test('no answer from the check for people: nothing is sent; saved words with a person are refused at the send itself', async () => {
+  for (const bad of [() => { throw err(402, { error: 'plan' }); }, () => ({ text: 'looks nice' })]) { const t = rig({ api: (p, b) => (p === '/v1/chat' && b.image ? bad() : undefined) }); await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 120); assert.strictEqual(t.film().length, 0); assert.match(t.status(), /check for people.*nothing was sent/); }
+  let n = 0; await assert.rejects(RF.send({ photo: 'A man and a small child', action: 'They walk', state: 'wait' }, PIC, { paid: true, outside: true, keep: async () => true, api: async () => { n++; } }), /person.*Nothing was sent/); assert.strictEqual(n, 0);
+});

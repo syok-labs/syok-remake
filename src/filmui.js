@@ -407,8 +407,10 @@
         if (stopping) return Promise.reject(Object.assign(new Error('Stopped.'), { name: 'AbortError' }));
         if (!left) return Promise.reject(new Error(bad || 'The free picture makers did not answer. Nothing was sent to Modal.'));
         return inTime(function (signal) { return deps.api('/v1/media', { method: 'POST', signal: signal, body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: film.aspect, maker: 'builtin', prompt: RF.photoPrompt(shot, tall) }) }); }, 60000, SLOW).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }).then(function (src) { return RF.crop(src, tall, host.ownerDocument); }).then(function (pic) {
-          return freeChat({ maxTokens: 1500, temperature: 0, messages: [{ role: 'system', content: RF.LOOK_AT.system }, { role: 'user', content: RF.LOOK_AT.user }], image: pic, images: [pic] }, 40000).then(RF.readLook, function () { return ''; }).then(function (seen) {
+          function look(tries) { return freeChat({ maxTokens: 1500, temperature: 0, messages: [{ role: 'system', content: RF.LOOK_AT.system }, { role: 'user', content: RF.LOOK_AT.user }], image: pic, images: [pic] }, 45000).then(RF.readLook, function () { return 'unknown'; }).then(function (x) { return x === 'unknown' && tries > 1 && !stopping ? look(tries - 1) : x; }); }
+          return look(3).then(function (seen) {
             if (!seen) return pic;
+            if (seen === 'unknown') throw new Error('The free check for people in the start picture did not answer, so nothing was sent to Modal. Try again in a minute.');
             return one(left - 1, seen === 'people' ? 'The start pictures kept showing a person, and real footage is for animals, things and places. Nothing was sent to Modal. Change the words and try again.' : 'The start pictures kept showing lettering. Nothing was sent to Modal. Press the button again to try once more.');
           });
         }, function (e) { return new Promise(function (ok) { setTimeout(ok, deps.pause || 2500); }).then(function () { return one(left - 1, bad || 'The start picture could not be made (' + msg(e) + '). Nothing was sent to Modal.'); }); });
@@ -424,7 +426,7 @@
       return startPicture(shot).then(function (pic) {
         if (stopping) throw Object.assign(new Error('Stopped.'), { name: 'AbortError' });
         say(name(i) + ': sending it to your Modal (' + RF.price(1) + ')\u2026'); delete bytes[i];
-        return RF.send(shot, pic, { paid: press === true, outside: q('.rmk-foutside').checked, api: deps.api, keep: keepClips });
+        return RF.send(shot, pic, { sleep: deps.sleep, paid: press === true, outside: q('.rmk-foutside').checked, api: deps.api, keep: keepClips });
       }).then(function () { return shot.state === 'sent' ? RF.follow(shot, { api: deps.api, keep: keepClips, tell: tellClip(i), sleep: deps.sleep }) : shot; });
     }
     /** One clip after another, never two at once; the first one that is not ready ends the row. */
@@ -457,7 +459,7 @@
           if (!a.pictures) throw new Error('Picture making is not part of your Syok plan, and every clip starts from a picture. Nothing was sent.');
           if (!real) say('Planning the clips (free)\u2026'); return planClips();
         }).then(function () { return sendRow(list()); }).then(function () {
-          var s = real.shots[now]; if (s.state !== 'done') return s.note || 'Stopped. Nothing more was sent.';
+          var s = real.shots[now]; if (s.state !== 'done' || s.note) return s.note || 'Stopped. Nothing more was sent.';
           if (ready() === real.shots.length && real.shots.length > 1) return join();
           return stopping ? 'Stopped. ' + ready() + ' of ' + real.shots.length + ' clips are ready.' : real.shots.length > 1 ? 'Your clip is ready. Watch it before you decide about the rest.' : 'Your clip is ready.';
         });
@@ -475,7 +477,7 @@
       step('clip'); if (clipUrl) { URL.revokeObjectURL(clipUrl); clipUrl = ''; } v.removeAttribute('src'); v.hidden = s.state !== 'done';
       q('.rmk-fch').textContent = s.state !== 'done' ? name(now) + (s.state === 'sent' ? ' is still being made' : s.state === 'unsure' ? ' may have started' : ' did not come out') : have === 1 ? 'Your test clip is ready' : have + ' of ' + n + ' clips are ready';
       q('.rmk-fct').textContent = !left ? '' : s.state === 'done' ? 'Like it? The other ' + (left === 1 ? 'clip is made next.' : left + ' clips are made one after another. You can stop after any clip.') : '';
-      q('.rmk-fcn').textContent = s.state === 'done' ? '' : s.note;
+      q('.rmk-fcn').textContent = s.note;
       function b(sel, on, t) { q(sel).hidden = !on; if (t) q(sel).textContent = t; }
       b('.rmk-frest', left > 0 && have > 0 && s.state !== 'sent', 'Make the other ' + left + ' (' + RF.price(left) + ')'); b('.rmk-fjoin', have > 1 || (have === 1 && n === 1), (have < n ? 'Make the film from these ' + have : 'Make the film') + ' (free)');
       q('.rmk-fjoin').classList.toggle('rmk-primary', !left); b('.rmk-fcheck', s.state === 'sent'); b('.rmk-fretry', s.state !== 'sent' && s.state !== 'wait', 'Try this clip again (' + RF.price(1) + ')');
