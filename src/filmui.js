@@ -438,10 +438,11 @@
       return inTime(function (signal) { return deps.api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify(Object.assign({ bare: true, privateChat: true, suits: 'general' }, body)) }); }, ms).then(function (r) { return String((r && r.text) || ''); });
     }
     function askPlan(p, n) {
+      var usable = null; // complete, only not as good as asked: better than nothing when the free AI does not answer again
       function ask(extra, left) {
         return freeChat({ maxTokens: ROOM, temperature: 0.5, messages: [{ role: 'system', content: p.system + extra }, { role: 'user', content: p.user }] }, left ? 60000 : 100000).then(function (t) { return RF.readPlan(t, n, p.about); }).catch(function (e) {
-          if (!left && e && e.shots) return e.shots; // usable, only a clip may not name its animal
-          if (!left || (e && e.status && e.status !== 408)) throw e; return ask('\nYour last reply could not be used: ' + msg(e) + ' Send only the complete JSON object, in English, without any person.', left - 1);
+          if (e && e.shots) usable = e.shots;
+          if (!left || (e && e.status && e.status !== 408)) { if (usable) return usable; throw e; } return ask('\nYour last reply could not be used: ' + msg(e) + ' Send only the complete JSON object, in English, without any person.', left - 1);
         });
       }
       return ask('', 2);

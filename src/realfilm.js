@@ -88,7 +88,7 @@
   /** Does the photograph name at least one of the things the clip is about? */
   function shows(photo, about) {
     if (!about || !about.length) return true; var t = ' ' + String(photo).toLowerCase() + ' ';
-    return about.some(function (a) { var w = head(a); return !w || t.indexOf(w) >= 0; });
+    return about.some(function (a) { var w = head(a); return !w || t.indexOf(w) >= 0 || w === 'cat' && t.indexOf('kitten') >= 0 || w === 'dog' && t.indexOf('pupp') >= 0; }); // "the cat" may be the kitten, not the other way round
   }
   /** One clip again, in other words: the same animals, a new picture and movement. */
   function againPrompt(film, real, k) {

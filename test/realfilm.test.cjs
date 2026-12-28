@@ -173,3 +173,6 @@ test('every clip is asked to show what its own sentences are about; a plan that 
 test('Try this clip again asks for new words first, for that clip only', async () => {
   const t = rig(); await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 80); const other = t.real().shots[1].photo; await t.press('.rmk-fretry', 100); assert.strictEqual(t.film().length, 2); assert.match(t.film()[1].form, /turns its head/); assert.match(t.real().shots[0].photo, /beside a window/); assert.strictEqual(t.real().shots[1].photo, other);
 });
+test('a complete plan that is not perfect is used when the free AI gives nothing better', async () => {
+  let n = 0; const t = rig({ api: (path, b) => { if (path === '/v1/chat' && /realistic film of exactly/.test(b.messages[0].content)) { if (n++) throw err(503, { error: 'busy' }); return { text: JSON.stringify({ shots: Array.from({ length: 6 }, (_, i) => ({ photo: 'A bowl of water on a table, view ' + i, action: 'Light moves over the water' })) }) }; } } }); await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 100); assert.strictEqual(t.step(), 'clip'); assert.match(t.real().shots[0].photo, /bowl of water/); assert.strictEqual(t.film().length, 1);
+});
