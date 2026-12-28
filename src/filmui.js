@@ -1,6 +1,7 @@
 /* Syok Remake, the main screen in three steps: 1 link and change, 2 check the words, 3 your video.
    Everything here is free by design: the words come only from the user's FREE AI connections (X-Syok-Mode: free), the pictures only from
-   the free picture makers (freeOnly), and the film is drawn on the user's own device. There is no paid path in this file. */
+   the free picture makers (freeOnly), and the film is drawn on the user's own device. The one paid path is "Real footage": clips on the
+   user's own Modal app, one press on a button with its price at a time, sent only by sendClip() below (rules in realfilm.js). */
 (function (root, factory) {
   var d = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = d;
@@ -13,10 +14,11 @@
   function fileName(t) { return (String(t).replace(/[^\w .-]+/g, '').trim().slice(0, 50) || 'My video') + '.mp4'; }
 
   /** A free AI that is slow must not leave the page waiting for minutes. Nothing is heard from a request that was given up. */
-  function inTime(ask, ms) {
+  var SLOW = 'The free picture maker took too long.';
+  function inTime(ask, ms, words) {
     var t, c = new AbortController();
     return Promise.race([ask(c.signal), new Promise(function (ok, bad) {
-      t = setTimeout(function () { var e = new Error('The free AI took too long. Press Write my version to try again.'); e.status = 408; bad(e); c.abort(); }, ms);
+      t = setTimeout(function () { var e = new Error(words || 'The free AI took too long. Press Write my version to try again.'); e.status = 408; bad(e); c.abort(); }, ms);
     })]).finally(function () { clearTimeout(t); });
   }
   /** The words, from the user's free AI connections only. One more try when the reply is not usable or does not come: the free AIs count
@@ -65,6 +67,7 @@
   /** deps: api, link (the page's link input), status (its status line), reader, film, make, muxer, orders, saveOrder, saveVideo, lang(), fetch */
   function mount(host, deps) {
     var F = deps.film, K = deps.make, uid = 'rf' + Math.random().toString(36).slice(2, 7);
+    var RF = deps.real || null, real = null, now = 0, clipUrl = '', bytes = {}, stopping = false; // real: { ids, shots }, the clips of this film; now: the clip on the screen
     var film = null, order = null, pics = {}, busy = null, writing = false, seq = 0, url = '', unsaved = false, last = null, watched = {}, lang = (deps.lang && deps.lang()) || 'English';
     var LANGS = deps.langs || ['English'];
     function opts(a, sel) { return a.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === sel ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
@@ -86,13 +89,24 @@
         '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><p class="rmk-fhelp rmk-fsrc" hidden></p><div class="rmk-frows"></div>' +
         '<div class="rmk-fvoicebox"><label class="rmk-flabel" for="' + uid + 'v">Voice</label><select class="rmk-fvoice" id="' + uid + 'v"></select>' +
         '<input type="file" class="rmk-fsound" accept="audio/*" aria-label="Your sound file" hidden><p class="rmk-note rmk-fvnote"></p></div>' +
+        '<fieldset class="rmk-fhow" hidden><legend>How should it look?</legend><div class="rmk-fcards">' +
+          '<label class="rmk-fpick"><input type="radio" name="' + uid + 'h" value="drawn" checked><b>Drawn film</b><span>Free. Ready in about 1 to 2 minutes.</span></label>' +
+          '<label class="rmk-fpick"><input type="radio" name="' + uid + 'h" value="real"><b>Real footage</b><span>Looks filmed. Uses your own Modal credit.</span><span class="rmk-fwhy" hidden></span></label></div>' +
+          '<div class="rmk-fpay" hidden><dl><div><dt class="rmk-fp1"></dt><dd class="rmk-fp1c"></dd></div><div class="rmk-fpall"><dt class="rmk-fp2"></dt><dd class="rmk-fp2c"></dd></div></dl>' +
+          '<p class="rmk-note">An estimate, not a bill. Animals, things and places only, no people.</p>' +
+          '<label class="rmk-ftick"><input type="checkbox" class="rmk-foutside"> <span class="rmk-foutsidet"></span></label><label class="rmk-ftick"><input type="checkbox" class="rmk-fread"> I have read the price</label>' +
+          '<p class="rmk-note rmk-fconn" role="status" hidden></p></div></fieldset>' +
         '<div class="rmk-frow"><button type="button" class="rmk-btn rmk-fback">Back</button><button type="button" class="rmk-btn rmk-fagain">Write again</button>' +
-        '<button type="button" class="rmk-btn rmk-primary rmk-fmake">Make the video</button></div>' +
+        '<button type="button" class="rmk-btn rmk-primary rmk-fmake">Make the video</button><button type="button" class="rmk-btn rmk-primary rmk-ftest" hidden>Make 1 test clip</button></div>' +
         '<p class="rmk-note">Pictures come from free picture makers, and the video is made in this browser. Keep this page open while it works.</p></section>' +
+      '<section class="rmk-fcard" data-step="clip" aria-label="Step 3 of 3: your clips" hidden>' +
+        '<div class="rmk-fout"><video class="rmk-fclip" controls playsinline></video><div><h2 class="rmk-fch"></h2><p class="rmk-fhelp rmk-fct"></p><p class="rmk-note rmk-fcn"></p><div class="rmk-frow rmk-fnums" role="group" aria-label="Your clips" hidden></div>' +
+        '<div class="rmk-frow rmk-fcol"><button type="button" class="rmk-btn rmk-primary rmk-frest"></button><button type="button" class="rmk-btn rmk-primary rmk-fjoin"></button><button type="button" class="rmk-btn rmk-fcheck">Check again (free)</button>' +
+        '<button type="button" class="rmk-btn rmk-fretry"></button><button type="button" class="rmk-btn rmk-fdrawn">Use the free drawn film</button></div></div></div></section>' +
       '<section class="rmk-fcard" data-step="3" aria-label="Step 3 of 3: your video" hidden>' +
         '<div class="rmk-fout"><video class="rmk-fvideo" controls playsinline></video><div><h2 class="rmk-ftitle"></h2><p class="rmk-note rmk-finfo"></p>' +
         '<div class="rmk-frow"><a class="rmk-btn rmk-primary rmk-fdown">Download MP4</a><button type="button" class="rmk-btn rmk-fwords">Change the words</button><button type="button" class="rmk-btn rmk-fnew">New video</button></div>' +
-        '<label class="rmk-flabel" for="' + uid + 'l">Try another look</label><div class="rmk-frow"><select class="rmk-flook2" id="' + uid + 'l">' + opts(Object.keys(F.LOOKS).map(function (k) { return [k, F.LOOKS[k].label]; }), '') + '</select><button type="button" class="rmk-btn rmk-fredo">Make it</button></div></div></div></section>' +
+        '<div class="rmk-fmore"><label class="rmk-flabel" for="' + uid + 'l">Try another look</label><div class="rmk-frow"><select class="rmk-flook2" id="' + uid + 'l">' + opts(Object.keys(F.LOOKS).map(function (k) { return [k, F.LOOKS[k].label]; }), '') + '</select><button type="button" class="rmk-btn rmk-fredo">Make it</button></div></div></div></div></section>' +
       '<div class="rmk-fprog" hidden><progress max="1" value="0" aria-label="Making the video"></progress><button type="button" class="rmk-btn rmk-sm rmk-fstop">Stop</button></div>';
     var q = function (s) { return host.querySelector(s); }, st = deps.status;
     var lk = q('.rmk-flink'); lk.innerHTML = '<label class="rmk-flabel" for="' + esc(deps.link.id) + '">Post link</label>'; lk.appendChild(deps.link); deps.link.placeholder = 'Paste a post link (optional)';
@@ -103,11 +117,13 @@
     function bring(el) { if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
     function step(n) {
       Array.prototype.forEach.call(host.querySelectorAll('[data-step]'), function (s) { s.hidden = s.getAttribute('data-step') !== String(n); });
-      Array.prototype.forEach.call(host.querySelectorAll('.rmk-fsteps li'), function (li, i) { if (i === n - 1) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); li.classList.toggle('rmk-fdone', i < n - 1); });
+      Array.prototype.forEach.call(host.querySelectorAll('.rmk-fsteps li'), function (li, i) { if (i === (n === 'clip' ? 3 : n) - 1) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); li.classList.toggle('rmk-fdone', i < (n === 'clip' ? 3 : n) - 1); });
       if (n !== 3) { try { q('.rmk-fvideo').pause(); } catch (e) { /* no video yet */ } }
+      if (n !== 'clip') { try { q('.rmk-fclip').pause(); } catch (e) { /* no clip yet */ } }
+      if (n === 2) drawHow();
       bring(q('.rmk-fsteps'));
     }
-    function lock(on) { Array.prototype.forEach.call(host.querySelectorAll('.rmk-fcard button, .rmk-fcard select, .rmk-fcard textarea, .rmk-fcard input'), function (b) { b.disabled = on; }); deps.link.disabled = on; }
+    function lock(on) { Array.prototype.forEach.call(host.querySelectorAll('.rmk-fcard button, .rmk-fcard select, .rmk-fcard textarea, .rmk-fcard input'), function (b) { b.disabled = on; }); deps.link.disabled = on; if (!on && RF) drawHow(); }
     function rows() {
       q('.rmk-frows').innerHTML = film.scenes.map(function (s, i) {
         return '<div class="rmk-fline"><span class="rmk-ftime">' + clock(s.start) + ' to ' + clock(s.end) + '</span>' +
@@ -149,15 +165,15 @@
       return Promise.resolve(typeof from === 'string' ? deps.fetch(from).then(function (r) { return r.arrayBuffer(); }) : from.arrayBuffer()).then(function (b) { return K.decodeSound(b); });
     }
     /** -> { film, parts, note, paid }. Without a usable voice the video is still made, and the note says why. */
-    function getVoice() {
+    function getVoice(film) {
       var v = VO ? q('.rmk-fvoice').value : 'none', id = v.split(':')[0], plain = { film: film, parts: [], note: '', paid: false };
       if (id === 'none' || !id) return Promise.resolve(plain);
       return K.canSound().then(function (can) {
-        if (can) return speak(v, id, plain);
+        if (can) return speak(film, v, id, plain);
         plain.note = ' No voice: this browser cannot add sound to a video. Update this phone or browser, or use Chrome or Edge on a computer.'; return plain;
       });
     }
-    function speak(v, id, plain) {
+    function speak(film, v, id, plain) {
       if (id === 'file') {
         var file = q('.rmk-fsound').files && q('.rmk-fsound').files[0];
         if (!file) return Promise.reject(new Error('Choose your sound file first, or pick another voice.'));
@@ -188,7 +204,7 @@
     }
     function store(extra) {
       if (!deps.orders || !deps.saveOrder || !film) return Promise.resolve(null);
-      order = deps.orders.makeFilm(Object.assign({ id: order && order.id, createdAt: order && order.createdAt, link: last && last.link, film: film, frames: order ? order.frames : [], video: order && order.video }, extra || {}), Date.now(), Math.random());
+      order = deps.orders.makeFilm(Object.assign({ id: order && order.id, createdAt: order && order.createdAt, link: last && last.link, film: real ? Object.assign({}, film, { real: real }) : film, frames: order ? order.frames : [], video: order && order.video }, extra || {}), Date.now(), Math.random());
       return order ? deps.saveOrder(order) : Promise.resolve(null);
     }
 
@@ -228,7 +244,7 @@
         say((w.ok ? 'Watched it: ' + (w.notes.format || 'done') + '. ' : r.ok ? 'Found: \u201C' + r.title + '\u201D. ' : o.note || '') + 'Writing your version (free, usually under a minute)\u2026');
         return writePlan(deps.api, F, o, function () { if (my === seq) say('The free AI is slow right now. Trying once more\u2026'); }).then(function (f) {
           if (my !== seq) return;
-          film = f; order = null; rows(); source(o); loadVoices(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
+          film = f; order = null; real = null; bytes = {}; now = 0; rows(); source(o); loadVoices(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
           return store();
         });
       }).catch(function (e) { if (my !== seq) return; lock(false); say('The words could not be written: ' + msg(e) + ' Nothing was charged.'); }).then(function () { if (my === seq) writing = false; });
@@ -254,7 +270,7 @@
           function get(tries) {
             var saved = pics[key];
             if (!saved && !free) { if (!job.place) missed++; return Promise.resolve(); }
-            return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', maker: job.place ? 'builtin' : undefined, prompt: job.place ? F.placePrompt(spec, other) : F.picturePrompt(spec, other) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }, function (e) { e.no = refused(e); return new Promise(function (ok, bad) { setTimeout(function () { e.busy = !e.no; bad(e); }, tries > 0 && !e.no ? deps.pause || 2500 : 0); }); }))
+            return (saved ? Promise.resolve(saved) : inTime(function (signal) { return deps.api('/v1/media', { method: 'POST', signal: signal, body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', maker: job.place ? 'builtin' : undefined, prompt: job.place ? F.placePrompt(spec, other) : F.picturePrompt(spec, other) }) }); }, 90000, SLOW).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }, function (e) { e.no = refused(e); return new Promise(function (ok, bad) { setTimeout(function () { e.busy = !e.no; bad(e); }, tries > 0 && !e.no ? deps.pause || 2500 : 0); }); }))
               .then(function (src) { return (job.place ? K.preparePlace(src) : K.preparePicture(src, ink, null, F.screenOf(spec))).then(function (x) {
                 if (x.murky && !saved && !spare && tries > 0 && !signal.aborted) { spare = { src: src, x: x }; other++; return get(tries - 1); }
                 pics[key] = src; into[k] = x;
@@ -296,6 +312,7 @@
     function make() {
       if (busy || !film) return Promise.resolve();
       if (VO && q('.rmk-fvoice').value === 'file' && !(q('.rmk-fsound').files || [])[0]) { step(2); say('Choose your sound file first, or pick another voice.'); q('.rmk-fsound').focus(); return Promise.resolve(); }
+      if (real && real.made) { order = null; real = null; bytes = {}; now = 0; } // the filmed version was paid for: it stays under All tasks, and this becomes a film of its own
       var ctl = new AbortController(), t0 = Date.now(); busy = ctl;
       lock(true); q('.rmk-fprog').hidden = false; q('progress').value = 0; bring(st);
       var awake = stayAwake();
@@ -304,7 +321,7 @@
         if (!able) throw new Error(K.NOT_ABLE);
         return getPictures(film, ctl.signal);
       }).then(function (g) {
-        got = g; return ctl.signal.aborted ? { film: film, parts: [], note: '', paid: false } : getVoice();
+        got = g; return ctl.signal.aborted ? { film: film, parts: [], note: '', paid: false } : getVoice(film);
       }).then(function (x) {
         vo = x; if (ctl.signal.aborted) { var ab = new Error('Stopped.'); ab.name = 'AbortError'; throw ab; } say('Making the video in this browser\u2026 keep this page open.');
         return K.makeVideo(vo.film, got.list, { film: F, muxer: deps.muxer, voice: vo.parts }, function (x) { q('progress').value = x; }, ctl.signal);
@@ -313,39 +330,199 @@
         url = URL.createObjectURL(v.blob); unsaved = true; show(url, v.hasSound, vo, v.poster); q('.rmk-fprog').hidden = true; // the video exists: there is nothing left to stop
         var missed = got.missed ? ' ' + got.missed + ' of ' + got.total + ' pictures could not be made for free' + (got.plan ? ' because picture making is not part of your Syok plan' : ' just now') + ', so those scenes use words only.' + (got.plan ? '' : ' Press Make it to try again.') : '';
         var done = 'Your video is ready (' + Math.round((Date.now() - t0) / 1000) + ' s to make).' + (vo.paid ? ' The voice used your paid plan; the rest was free.' : ' Only free plans were used.') + vo.note + missed;
-        say(done);
-        if (!deps.saveVideo || !deps.orders) return;
-        return store({ frames: keepPictures(got.list) }).then(function (o) {
-          if (!o) { say(done + ' It could not be saved to your storage, so please download it.'); bring(st); return; }
-          say(done + ' Saving it to your Syok storage\u2026');
-          var old = order.video;
-          return deps.saveVideo(order.id, v.blob).then(function (vid) {
-            return store({ video: vid }).then(function (ok) {
-              if (!ok) { if (deps.dropVideo) Promise.resolve(deps.dropVideo(vid.fid)).catch(function () {}); say(done + ' It could not be saved to your storage, so please download it.'); bring(st); return; }
-              if (old && old.fid !== vid.fid && deps.dropVideo) Promise.resolve(deps.dropVideo(old.fid)).catch(function () { /* the old copy stays; the new one is safe */ });
-              unsaved = false; say(done + ' Saved under All tasks.');
-            });
-          }, function (e) { say(done + ' It could not be saved to your storage (' + msg(e) + '), so please download it.'); bring(st); });
-        });
+        return keepVideo(v.blob, done, keepPictures(got.list));
       }).catch(function (e) {
         say(e && e.name === 'AbortError' ? 'Stopped. Your words are still here.' : awake.left() ? 'The video stopped because this page was left while it was being made. Your words are still here: press Make the video again and stay on this page. (' + msg(e) + ')' : msg(e));
       }).then(function () { awake.end(); busy = null; lock(false); q('.rmk-fprog').hidden = true; });
     }
+    /** The finished video goes into the user's own storage; when that fails it says to download it. */
+    function keepVideo(blob, done, frames) {
+      say(done);
+      if (!deps.saveVideo || !deps.orders) return;
+      return store(frames ? { frames: frames } : {}).then(function (o) {
+        if (!o) { say(done + ' It could not be saved to your storage, so please download it.'); bring(st); return; }
+        say(done + ' Saving it to your Syok storage\u2026');
+        var old = order.video;
+        return deps.saveVideo(order.id, blob).then(function (vid) {
+          return store({ video: vid }).then(function (ok) {
+            if (!ok) { if (deps.dropVideo) Promise.resolve(deps.dropVideo(vid.fid)).catch(function () {}); say(done + ' It could not be saved to your storage, so please download it.'); bring(st); return; }
+            if (old && old.fid !== vid.fid && deps.dropVideo) Promise.resolve(deps.dropVideo(old.fid)).catch(function () { /* the old copy stays; the new one is safe */ });
+            unsaved = false; say(done + ' Saved under All tasks.');
+          });
+        }, function (e) { say(done + ' It could not be saved to your storage (' + msg(e) + '), so please download it.'); bring(st); });
+      });
+    }
     function show(from, sound, vo, poster) {
+      q('.rmk-fmore').hidden = !!vo.film.footage;
       if (poster) q('.rmk-fvideo').poster = poster; else q('.rmk-fvideo').removeAttribute('poster'); // an iPhone shows an empty box until play is pressed
       q('.rmk-fvideo').src = from; q('.rmk-ftitle').textContent = film.title;
       q('.rmk-finfo').textContent = Math.round(vo.film.seconds) + ' s, ' + film.aspect + ', MP4' + (sound === false ? ', no sound (this browser cannot add music)' : sound ? (vo.parts.length ? ', with voice and music' : ', with music') : '');
       var a = q('.rmk-fdown'); a.href = from; a.setAttribute('download', fileName(film.title)); q('.rmk-flook2').value = film.look; step(3);
     }
+    // ---------- real footage: clips on the user's own Modal app ----------
+    var conn = null; // what the free check said: { ok, why, text }
+    function chosen() { var r = host.querySelector('.rmk-fhow input[value="real"]'); return !!(RF && !q('.rmk-fhow').hidden && r.checked && !r.disabled); }
+    function pickHow(v) { host.querySelector('.rmk-fhow input[value="' + v + '"]').checked = true; drawHow(); }
+    function ready() { return real ? real.shots.filter(function (s) { return s.state === 'done'; }).length : 0; }
+    function waiting() { return real ? real.shots.filter(function (s) { return s.state === 'wait'; }).length : 0; }
+    function drawHow() {
+      if (!RF || !film) return;
+      var no = RF.why(film), r = host.querySelector('.rmk-fhow input[value="real"]'); q('.rmk-fhow').hidden = false; r.disabled = !!no; if (no && r.checked) host.querySelector('.rmk-fhow input[value="drawn"]').checked = true;
+      q('.rmk-fwhy').hidden = !no; q('.rmk-fwhy').textContent = no;
+      var on = chosen(), n = on ? (real ? real.ids : RF.pick(film)).length : 0, have = !!real && real.shots.some(function (s) { return s.state !== 'wait'; });
+      Array.prototype.forEach.call(host.querySelectorAll('.rmk-fpick'), function (l) { l.classList.toggle('rmk-fon', l.querySelector('input').checked); });
+      q('.rmk-fpay').hidden = !on; q('.rmk-fmake').hidden = on; q('.rmk-ftest').hidden = !on; q('.rmk-fagain').hidden = on; q('.rmk-ftest').textContent = have ? 'Go to my clips' : 'Make 1 test clip';
+      if (!on) return;
+      q('.rmk-fp1').textContent = 'First, 1 test clip (' + RF.SECONDS + ' seconds)'; q('.rmk-fp1c').textContent = RF.price(1); q('.rmk-fpall').hidden = n < 2;
+      q('.rmk-fp2').textContent = 'Whole film: ' + n + ' clips, ' + n * RF.SECONDS + ' seconds'; q('.rmk-fp2c').textContent = RF.price(n); q('.rmk-foutsidet').textContent = RF.TICK;
+      if (!conn) connection();
+    }
+    /** Free: asks only the router whether MiniMax H3 is offered here and connected. */
+    function connection() {
+      var box = q('.rmk-fconn');
+      return RF.ready(deps.api).then(function (c) {
+        conn = c.why === 'other' ? null : c; box.hidden = c.ok; box.textContent = c.ok ? '' : c.text + ' ';
+        if (c.why === 'key') { var a = host.ownerDocument.createElement('a'); a.href = '/app/?page=providers'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open Providers (new tab)'; box.appendChild(a); conn = null; }
+        return c;
+      });
+    }
+    function freeChat(body, ms) {
+      return inTime(function (signal) { return deps.api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify(Object.assign({ bare: true, privateChat: true, suits: 'general' }, body)) }); }, ms).then(function (r) { return String((r && r.text) || ''); });
+    }
+    /** What each clip shows, written once by a free AI, before anything is paid. */
+    function planClips() {
+      if (real) return Promise.resolve();
+      var ids = RF.pick(film), p = RF.planPrompt(film, ids, (last && last.o) || {}), f = film;
+      function ask(extra, left) {
+        return freeChat({ maxTokens: ROOM, temperature: 0.5, messages: [{ role: 'system', content: p.system + extra }, { role: 'user', content: p.user }] }, left ? 60000 : 100000).then(function (t) { return RF.readPlan(t, ids.length); }).catch(function (e) {
+          if (!left || (e && e.status && e.status !== 408)) throw e; return ask('\nYour last reply could not be used: ' + msg(e) + ' Send only the complete JSON object, in English, without any person.', left - 1);
+        });
+      }
+      return ask('', 2).then(function (shots) { if (film === f) real = { ids: ids, shots: shots.map(function (s) { return { photo: s.photo, action: s.action, state: 'wait', job: '', url: '', note: '' }; }) }; });
+    }
+    /** A free start picture without people or lettering: up to four tries. */
+    function startPicture(shot) {
+      var tall = film.aspect !== '16:9';
+      function one(left, bad) {
+        if (stopping) return Promise.reject(Object.assign(new Error('Stopped.'), { name: 'AbortError' }));
+        if (!left) return Promise.reject(new Error(bad || 'The free picture makers did not answer. Nothing was sent to Modal.'));
+        return inTime(function (signal) { return deps.api('/v1/media', { method: 'POST', signal: signal, body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: film.aspect, maker: 'builtin', prompt: RF.photoPrompt(shot, tall) }) }); }, 60000, SLOW).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }).then(function (src) { return RF.crop(src, tall, host.ownerDocument); }).then(function (pic) {
+          function look(tries) { return freeChat({ maxTokens: 1500, temperature: 0, messages: [{ role: 'system', content: RF.LOOK_AT.system }, { role: 'user', content: RF.LOOK_AT.user }], image: pic, images: [pic] }, 45000).then(RF.readLook, function () { return 'unknown'; }).then(function (x) { return x === 'unknown' && tries > 1 && !stopping ? look(tries - 1) : x; }); }
+          return look(3).then(function (seen) {
+            if (!seen) return pic;
+            if (seen === 'unknown') throw new Error('The free check for people in the start picture did not answer, so nothing was sent to Modal. Try again in a minute.');
+            return one(left - 1, seen === 'people' ? 'The start pictures kept showing a person, and real footage is for animals, things and places. Nothing was sent to Modal. Change the words and try again.' : 'The start pictures kept showing lettering. Nothing was sent to Modal. Press the button again to try once more.');
+          });
+        }, function (e) { return new Promise(function (ok) { setTimeout(ok, deps.pause || 2500); }).then(function () { return one(left - 1, bad || 'The start picture could not be made (' + msg(e) + '). Nothing was sent to Modal.'); }); });
+      }
+      return one(4, '');
+    }
+    function keepClips() { return store().then(function (o) { return !!o; }, function () { return false; }); }
+    function name(i) { return i ? 'Clip ' + (i + 1) : 'Your test clip'; }
+    function tellClip(i) { return function (t) { say(name(i) + ': ' + t + '\u2026 this can take a few minutes. Keep this page open; if it closes, open this film again from All tasks.'); }; }
+    /** The only place that spends. Called from a press on "Make 1 test clip", "Make the other ..." or "Try this clip again". */
+    function sendClip(i, press) {
+      var shot = real.shots[i]; now = i; say(name(i) + ': making its start picture (free)\u2026');
+      return startPicture(shot).then(function (pic) {
+        if (stopping) throw Object.assign(new Error('Stopped.'), { name: 'AbortError' });
+        say(name(i) + ': sending it to your Modal (' + RF.price(1) + ')\u2026'); delete bytes[i];
+        return RF.send(shot, pic, { sleep: deps.sleep, paid: press === true, outside: q('.rmk-foutside').checked, api: deps.api, keep: keepClips });
+      }).then(function () { return shot.state === 'sent' ? RF.follow(shot, { api: deps.api, keep: keepClips, tell: tellClip(i), sleep: deps.sleep }) : shot; });
+    }
+    /** One clip after another, never two at once; the first one that is not ready ends the row. */
+    function sendRow(list) {
+      return list.reduce(function (p, i) { return p.then(function (go) { return !go || stopping ? false : sendClip(i, true).then(function (s) { return s.state === 'done'; }); }); }, Promise.resolve(true));
+    }
+    function working(job) {
+      busy = { abort: function () { stopping = true; say('Stopping: no other clip will be sent. A clip that was already sent is paid, so it is still finished and kept.'); q('.rmk-fstop').disabled = true; } };
+      stopping = false; lock(true); q('.rmk-fprog').hidden = false; q('.rmk-fstop').disabled = false; q('progress').removeAttribute('value'); bring(st); var awake = stayAwake(), end = '';
+      return Promise.resolve().then(job).then(function (t) { end = t || ''; }, function (e) { end = e && e.name === 'AbortError' ? 'Stopped. Nothing more was sent.' : msg(e); }).then(function () {
+        awake.end(); busy = null; lock(false); q('.rmk-fprog').hidden = true; if (real && real.shots.some(function (s) { return s.state !== 'wait'; }) && host.querySelector('[data-step="3"]').hidden) showClips(); else if (host.querySelector('[data-step="3"]').hidden) step(2); if (end) say(end); bring(st);
+      });
+    }
+    function ticked() {
+      if (q('.rmk-foutside').checked && q('.rmk-fread').checked) return true;
+      if (q('[data-step="2"]').hidden) step(2); say('Tick both boxes first: where you are, and that you have read the price. Nothing was sent.'); q(q('.rmk-foutside').checked ? '.rmk-fread' : '.rmk-foutside').focus(); return false;
+    }
+    /** Everything that can be checked for free is checked before the first cent. */
+    function pay(list) {
+      if (busy || !film || !RF) return Promise.resolve();
+      if (!ticked()) return Promise.resolve();
+      return working(function () {
+        say('Checking your Modal connection (free)\u2026');
+        if (RF.why(film)) throw new Error(RF.why(film));
+        return connection().then(function (c) {
+          if (!c.ok) throw new Error(c.text + ' Nothing was sent.');
+          if (!deps.orders || !deps.saveOrder) throw new Error('Real footage keeps its clips in your Syok storage, which is not connected. Nothing was sent.');
+          return K.canMake.apply(K, K.SIZES[film.aspect]);
+        }).then(function (able) { if (!able) throw new Error(K.NOT_ABLE); return askFree(deps.api); }).then(function (a) {
+          if (!a.pictures) throw new Error('Picture making is not part of your Syok plan, and every clip starts from a picture. Nothing was sent.');
+          if (!real) say('Planning the clips (free)\u2026'); return planClips();
+        }).then(function () { return sendRow(list()); }).then(function () {
+          var s = real.shots[now]; if (s.state !== 'done' || s.note) return s.note || 'Stopped. Nothing more was sent.';
+          if (ready() === real.shots.length && real.shots.length > 1) return join();
+          return stopping ? 'Stopped. ' + ready() + ' of ' + real.shots.length + ' clips are ready.' : real.shots.length > 1 ? 'Your clip is ready. Watch it before you decide about the rest.' : 'Your clip is ready.';
+        });
+      });
+    }
+    function clipBytes(i) {
+      var s = real.shots[i]; if (bytes[i]) return Promise.resolve(bytes[i]);
+      function get() { return deps.fetch(s.url, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) { if (!r.ok) throw new Error('This clip could not be opened.'); return r.blob(); }); }
+      // Clips stay three days in the storage. When one is gone, Modal is asked for it again: that is free.
+      return get().catch(function (e) { if (!s.job) throw e; return RF.follow(s, { api: deps.api, keep: keepClips, sleep: deps.sleep }).then(function () { if (s.state !== 'done') throw new Error(s.note || msg(e)); return get(); }); }).then(function (b) { bytes[i] = b; return b; });
+    }
+    function showClips() {
+      if (real.shots[now].state === 'wait') { var got = real.shots.map(function (x) { return x.state === 'done'; }).lastIndexOf(true); now = got >= 0 ? got : real.shots.findIndex(function (x) { return x.state !== 'wait'; }); }
+      var n = real.shots.length, s = real.shots[now], have = ready(), left = waiting(), v = q('.rmk-fclip'), mine = now;
+      step('clip'); if (clipUrl) { URL.revokeObjectURL(clipUrl); clipUrl = ''; } v.removeAttribute('src'); v.hidden = s.state !== 'done';
+      q('.rmk-fch').textContent = s.state !== 'done' ? name(now) + (s.state === 'sent' ? ' is still being made' : s.state === 'unsure' ? ' may have started' : ' did not come out') : have === 1 ? 'Your test clip is ready' : have + ' of ' + n + ' clips are ready';
+      q('.rmk-fct').textContent = !left ? '' : s.state === 'done' ? 'Like it? The other ' + (left === 1 ? 'clip is made next.' : left + ' clips are made one after another. You can stop after any clip.') : '';
+      q('.rmk-fcn').textContent = s.note;
+      function b(sel, on, t) { q(sel).hidden = !on; if (t) q(sel).textContent = t; }
+      b('.rmk-frest', left > 0 && have > 0 && s.state !== 'sent', 'Make the other ' + left + ' (' + RF.price(left) + ')'); b('.rmk-fjoin', have > 1 || (have === 1 && n === 1), (have < n ? 'Make the film from these ' + have : 'Make the film') + ' (free)');
+      q('.rmk-fjoin').classList.toggle('rmk-primary', !left); b('.rmk-fcheck', s.state === 'sent'); b('.rmk-fretry', s.state !== 'sent' && s.state !== 'wait', 'Try this clip again (' + RF.price(1) + ')');
+      var made = real.shots.map(function (x, i) { return i; }).filter(function (i) { return real.shots[i].state !== 'wait'; }), nums = q('.rmk-fnums'); nums.hidden = made.length < 2;
+      nums.innerHTML = made.map(function (i) { return '<button type="button" class="rmk-btn rmk-sm" data-clip="' + i + '" aria-pressed="' + (i === now) + '" aria-label="Show clip ' + (i + 1) + '">' + (i + 1) + '</button>'; }).join('');
+      if (s.state === 'done') clipBytes(now).then(function (x) { if (mine !== now || !real || real.shots[mine] !== s) return; clipUrl = URL.createObjectURL(x); v.src = clipUrl; }, function (e) { q('.rmk-fcn').textContent = msg(e); });
+    }
+    /** The film of the ready clips, with all their words and the voice. Free, in this browser. */
+    function join() {
+      var t0 = Date.now(), f = RF.filmOf(film, real), ids = real.shots.map(function (s, i) { return i; }).filter(function (i) { return real.shots[i].state === 'done'; }), reel, vo, sig = { get aborted() { return stopping; } };
+      say('Opening your clips\u2026');
+      return Promise.all(ids.map(clipBytes)).then(function (b) {
+        return Promise.all([RF.openReel(ids.map(function (i, k) { return { shot: i, blob: b[k] }; }), host.ownerDocument), Promise.all(b.map(function (x) { return x.arrayBuffer().then(function (y) { return K.decodeSound(y); }).catch(function () { return null; }); })), getVoice(f)]);
+      }).then(function (x) {
+        reel = x[0]; vo = x[2]; var own = q('.rmk-fvoice').value === 'file', sounds = own ? [] : RF.spans(vo.film).map(function (sp) { var d = x[1][ids.indexOf(sp.shot)]; if (!d) return null; var m = d.getChannelData(0); return { at: sp.from, data: m.slice(0, Math.floor((sp.to - sp.from) * d.sampleRate)), rate: d.sampleRate, soft: 0.8 }; }).filter(Boolean);
+        say('Putting the film together in this browser (free)\u2026 keep this page open.'); q('progress').value = 0;
+        return K.makeVideo(vo.film, [], { film: F, muxer: deps.muxer, voice: vo.parts.concat(sounds), frame: function (ctx, W, H, t) { return RF.draw(ctx, W, H, vo.film, t, reel, F); } }, function (p) { q('progress').value = p; }, sig);
+      }).then(function (v) {
+        if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(v.blob); unsaved = true; show(url, v.hasSound, vo, v.poster); q('.rmk-fprog').hidden = true;
+        var done = 'Your film is ready (' + Math.round((Date.now() - t0) / 1000) + ' s to put together). The clips used your own Modal credit; the rest was ' + (vo.paid ? 'free, except the voice on your paid plan.' : 'free.') + vo.note;
+        real.made = true;
+        return keepVideo(v.blob, done, (v.poster ? [{ atSeconds: 200, src: v.poster }] : []).concat((order ? order.frames : []).filter(function (x) { return x.atSeconds !== 200; })).slice(0, 12)); // 200: the film's own picture, never one of the drawn things
+      }).finally(function () { if (reel) reel.close(); });
+    }
+    /** A clip that was sent earlier (the page was closed, or it took long): looking is free. */
+    function checkClip() {
+      if (busy || !real) return Promise.resolve();
+      return working(function () { return RF.follow(real.shots[now], { api: deps.api, keep: keepClips, tell: tellClip(now), sleep: deps.sleep }).then(function (s) { return s.state === 'done' ? 'Your clip is ready.' : s.note; }); });
+    }
     function wire(sel, ev, fn) { q(sel).addEventListener(ev, fn); }
     wire('.rmk-fwrite', 'click', write); wire('.rmk-fagain', 'click', write); wire('.rmk-fback', 'click', function () { step(1); say(''); });
+    wire('.rmk-fhow', 'change', function (e) { if (e.target.name !== uid + 'h') return; drawHow(); say(chosen() ? 'Real footage starts with 1 test clip. Read the price, tick both boxes, then press ' + q('.rmk-ftest').textContent + '. Nothing is spent before that.' : 'Check the words, then press Make the video.'); });
+    wire('.rmk-ftest', 'click', function () { takeEdits(); if (real && real.shots.some(function (s) { return s.state !== 'wait'; })) { showClips(); return; } return pay(function () { return [0]; }); });
+    wire('.rmk-frest', 'click', function () { return pay(function () { return real.shots.map(function (s, i) { return i; }).filter(function (i) { return real.shots[i].state === 'wait'; }); }); });
+    wire('.rmk-fretry', 'click', function () { var i = now; return pay(function () { return [i]; }); });
+    wire('.rmk-fnums', 'click', function (e) { var b = e.target.closest('[data-clip]'); if (b && !busy) { now = +b.getAttribute('data-clip'); showClips(); } });
+    wire('.rmk-fcheck', 'click', checkClip); wire('.rmk-fjoin', 'click', function () { if (!busy) return working(join); });
+    wire('.rmk-fdrawn', 'click', function () { step(2); pickHow('drawn'); say('Press Make the video for the free drawn film. Your clips stay with this film.'); });
     wire('.rmk-fmake', 'click', function () { takeEdits(); return make(); });
     wire('.rmk-fvoice', 'change', function () { q('.rmk-fvoice').setAttribute('data-picked', '1'); voiceNote(); });
     wire('.rmk-fstop', 'click', function () { if (busy) busy.abort(); });
     wire('.rmk-fwords', 'click', function () { rows(); step(2); say('Change the words, then press Make the video.'); });
     wire('.rmk-fredo', 'click', function () { film.look = q('.rmk-flook2').value; make(); });
     wire('.rmk-fdown', 'click', function () { unsaved = false; });
-    wire('.rmk-fnew', 'click', function () { unsaved = false; film = null; order = null; last = null; deps.link.value = ''; q('.rmk-fchange').value = ''; step(1); say(''); deps.link.focus(); });
+    wire('.rmk-fnew', 'click', function () { unsaved = false; film = null; order = null; last = null; real = null; bytes = {}; now = 0; deps.link.value = ''; q('.rmk-fchange').value = ''; step(1); say(''); deps.link.focus(); });
     deps.link.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); q('.rmk-fchange').focus(); } });
 
     return {
@@ -355,7 +532,11 @@
         try { film = F.readPlan(o.film, { seconds: o.film.seconds, aspect: o.film.aspect, look: o.film.look, saved: true }); } catch (e) { say(msg(e)); return false; }
         order = o; last = { link: o.link, o: {} }; q('.rmk-flen').value = String(film.seconds); q('.rmk-fshape').value = film.aspect; deps.link.value = o.link || '';
         (o.frames || []).forEach(function (f) { var at = f.atSeconds, s = film.pictures[at], pl = (film.places || [])[at - 100]; if (pl) pics['place|' + pl.draw] = f.src; if (s) pics[s.name + '|' + s.draw] = f.src; });
-        rows(); source(null); loadVoices(); step(2); say('Opened. Change the words, then press Make the video.'); return true;
+        real = RF ? RF.readSaved(o.film.real, film) : null; bytes = {}; now = 0;
+        if (real) for (var i = 0; i < real.shots.length; i++) if (real.shots[i].state !== 'wait') { now = i; if (real.shots[i].state === 'sent') break; }
+        rows(); source(null); loadVoices(); step(2); pickHow(real ? 'real' : 'drawn'); say('Opened. Change the words, then press Make the video.');
+        if (real && real.shots[now].state !== 'wait') { showClips(); say('Opened with its clips.'); if (real.shots[now].state === 'sent') checkClip(); }
+        return true;
       },
       linkArrived: function () { if (!busy && !writing) { step(1); say('Your link is in the box. Say what should be different, then press Write my version.'); q('.rmk-fchange').focus(); } },
       busy: function () { return !!busy; },

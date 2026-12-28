@@ -712,7 +712,7 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-fsound { display: block; margin-top: 8px; font-size: 14px; max-width: 100%; }
 .rmk-fsound[hidden], .rmk-fvoicebox[hidden] { display: none; }
 .rmk-fvoicebox select, .rmk-frow select { min-height: 40px; padding: 6px 8px; font-size: 14px; max-width: 100%; }
-.rmk-frow .rmk-fwrite, .rmk-frow .rmk-fmake { margin-left: auto; }
+.rmk-frow .rmk-fwrite, .rmk-frow .rmk-fmake, .rmk-frow .rmk-ftest { margin-left: auto; }
 .rmk-fhelp { margin: 0 0 8px; font-size: 14px; }
 .rmk-fline { display: grid; grid-template-columns: 92px minmax(0, 2fr) minmax(0, 3fr); gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rmk-line, #eee9df); }
 .rmk-ftime { font-size: 13px; color: var(--rmk-muted, #6b665c); }
@@ -721,13 +721,32 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-fline .rmk-fitem { grid-column: 2 / -1; }
 .rmk-fout { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .rmk-fvideo { width: 100%; max-height: 420px; border-radius: 12px; background: #000; }
-.rmk-ftitle { margin: 0 0 4px; font-size: 18px; font-weight: 500; }
+.rmk-ftitle, .rmk-fch { margin: 0 0 4px; font-size: 18px; font-weight: 500; }
+.rmk-fhow { margin: 18px 0 0; padding: 0; border: 0; min-width: 0; }
+.rmk-fhow legend { padding: 0; margin: 0 0 8px; font-size: 14px; font-weight: 500; }
+.rmk-fcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.rmk-fpick { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--rmk-line, #d9d5cb); border-radius: 12px; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.rmk-fpick b { font-size: 15px; font-weight: 600; }
+.rmk-fpick span { color: var(--rmk-muted, #6b665c); }
+.rmk-fpick input { position: absolute; top: 14px; right: 14px; margin: 0; accent-color: #ae5232; }
+.rmk-fpick.rmk-fon { border-color: #ae5232; box-shadow: inset 0 0 0 1px #ae5232; }
+.rmk-fpick:has(input:focus-visible) { outline: 2px solid #ae5232; outline-offset: 2px; }
+.rmk-fpick:has(input:disabled) { cursor: default; }
+.rmk-fpay { margin-top: 10px; padding: 14px; border: 1px solid var(--rmk-line, #d9d5cb); border-radius: 12px; font-size: 14px; }
+.rmk-fpay dl { margin: 0; }
+.rmk-fpay dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 3px 0; }
+.rmk-fpay dd { margin: 0; font-weight: 600; }
+.rmk-ftick { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.rmk-fclip { width: 100%; max-height: 420px; border-radius: 12px; background: #000; }
+.rmk-fcol { flex-direction: column; align-items: stretch; }
+.rmk-fcol .rmk-btn { white-space: normal; }
+.rmk-fhow[hidden], .rmk-fpay[hidden], .rmk-fpay [hidden], .rmk-fpick [hidden], .rmk-fclip[hidden], .rmk-frow .rmk-btn[hidden], .rmk-fnums[hidden], .rmk-fmore[hidden] { display: none; }
 .rmk-fprog { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .rmk-fprog[hidden], .rmk-fcard[hidden] { display: none; }
 .rmk-fprog progress { flex: 1; height: 10px; accent-color: #ae5232; }
 .rmk-film .rmk-status { margin: 14px 0 0; }
-@media (max-width: 700px) { .rmk-app.rmk-ws .rmk-main { padding-top: 16px; } .rmk-film-wrap { padding-top: 4px; } .rmk-fvideo { max-width: 260px; } }
-@media (max-width: 560px) { .rmk-fline { grid-template-columns: minmax(0, 1fr); } .rmk-fline .rmk-fitem { grid-column: 1; } .rmk-fout { grid-template-columns: minmax(0, 1fr); } .rmk-frow .rmk-fwrite, .rmk-frow .rmk-fmake { margin-left: 0; width: 100%; } }
+@media (max-width: 700px) { .rmk-app.rmk-ws .rmk-main { padding-top: 16px; } .rmk-film-wrap { padding-top: 4px; } .rmk-fvideo, .rmk-fclip { max-width: 260px; } }
+@media (max-width: 560px) { .rmk-fline { grid-template-columns: minmax(0, 1fr); } .rmk-fline .rmk-fitem { grid-column: 1; } .rmk-fout { grid-template-columns: minmax(0, 1fr); } .rmk-frow .rmk-fwrite, .rmk-frow .rmk-fmake, .rmk-frow .rmk-ftest { margin-left: 0; width: 100%; } }
 
 /* ---------- under the shared Syok header (deps.header): the tool fills what is left below the 52px bar ---------- */
 .rmk-app.rmk-hdr, .rmk-app.rmk-hdr.rmk-ws { position: fixed; top: 52px; right: 0; bottom: 0; left: 0; width: auto; height: auto; min-height: 0; }

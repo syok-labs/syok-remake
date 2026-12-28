@@ -153,20 +153,21 @@
   }
 
   /** A small original tune and sound marks, made from sine waves on the device: no samples, so no music licence is needed. */
-  /** voice: [{ at, data (mono samples), rate }], spoken over the music, which then plays softly. */
+  /** voice: [{ at, data (mono samples), rate, soft }], spoken over the music, which then plays softly. soft (0 to 1): not a voice but the
+      sound of a filmed clip, laid under everything at that level. */
   /** moves: what happens on the stage ([{ t, kind }] from film.moveSounds): soft little sounds, under the voice. */
   function makeSound(film, rate, voice, moves) {
     voice = voice || [];
     rate = rate || 48000;
     var OAC = root && (root.OfflineAudioContext || root.webkitOfflineAudioContext);
     if (!OAC) return Promise.resolve(null);
-    var ac = new OAC(2, Math.round(film.seconds * rate), rate), out = ac.createGain(); out.gain.value = voice.length ? 0.17 : 0.55; out.connect(ac.destination);
+    var ac = new OAC(2, Math.round(film.seconds * rate), rate), out = ac.createGain(); var spoken = voice.some(function (v) { return !v.soft; }); out.gain.value = spoken ? 0.17 : voice.length ? 0.28 : 0.55; out.connect(ac.destination);
     var level = out.gain.value;
     voice.forEach(function (v) {
       if (!v.data.length) return;
       var top = 0; for (var i = 0; i < v.data.length; i++) { var a = Math.abs(v.data[i]); if (a > top) top = a; }
       var b = ac.createBuffer(1, v.data.length, v.rate), src = ac.createBufferSource(), g = ac.createGain(); b.copyToChannel(v.data, 0);
-      g.gain.value = top > 0.001 ? Math.min(6, 0.8 / top) : 1; src.buffer = b; src.connect(g); g.connect(ac.destination); src.start(v.at);
+      g.gain.value = v.soft ? Math.min(1.5, 0.8 / Math.max(top, 0.001)) * v.soft * (spoken ? 0.35 : 1) : top > 0.001 ? Math.min(6, 0.8 / top) : 1; src.buffer = b; src.connect(g); g.connect(ac.destination); src.start(v.at);
     });
     function note(t, f, len, vol, type) {
       if (t >= film.seconds) return;
@@ -181,11 +182,11 @@
       if (n % 4 === 0) note(t, r / 2, 0.9, 0.16);
     }
     film.scenes.forEach(function (s, i) {
-      if (i) note(s.start, 660, 0.12, 0.12);
+      if (i && !film.footage) note(s.start, 660, 0.12, 0.12);
       if (s.kind === 'question') for (var k = Math.ceil(s.start) ; k < s.end - 0.2; k++) note(k, 990, 0.06, 0.1, 'square');
       if (s.kind === 'reveal') [523.25, 659.25, 783.99, 1046.5].forEach(function (f, k) { note(s.start + k * 0.07, f, 0.5, 0.16, 'triangle'); });
     });
-    var fx = ac.createGain(); fx.gain.value = voice.length ? 0.22 : 0.36; fx.connect(ac.destination);
+    var fx = ac.createGain(); fx.gain.value = spoken ? 0.22 : 0.36; fx.connect(ac.destination);
     /** A tone that slides from f to g. */
     function slide(t, f, g, len, vol, type) {
       if (t < 0 || t + len > film.seconds) return;
@@ -254,7 +255,7 @@
         var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var ctx = cv.getContext('2d', { alpha: false });
         for (var i = 0; i < total; i++) {
           stopIf();
-          F.drawFilm(ctx, W, H, film, i / fps, pics);
+          if (deps.frame) { await deps.frame(ctx, W, H, i / fps); stopIf(); } else F.drawFilm(ctx, W, H, film, i / fps, pics); // frame: a film made of real clips
           if (i === shot) poster = still(cv);
           var vf = new root.VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) }); enc.encode(vf, { keyFrame: i % (fps * 2) === 0 }); vf.close();
           // Let the encoder catch up and the page stay alive.

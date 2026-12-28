@@ -669,5 +669,5 @@
     ][Math.min(3, again || 0)];
     return ask[0] + back + ask[1];
   }
-  return { KINDS: KINDS, LENGTHS: LENGTHS, LOOKS: LOOKS, FPS: FPS, MAX_PICS: MAX_PICS, MAX_ROUNDS: MAX_ROUNDS, follow: follow, lengthLike: lengthLike, planPrompt: planPrompt, readPlan: readPlan, retime: retime, sceneAt: sceneAt, MOVES: MOVES, perform: perform, played: played, moveSounds: moveSounds, drawFilm: drawFilm, picturePrompt: picturePrompt, placePrompt: placePrompt, screenOf: function (pic) { var s = screenOf(pic); return s ? s[0].split(' ')[1] : ''; }, checkPrompt: checkPrompt, better: better, wrap: wrap, countUp: countUp };
+  return { KINDS: KINDS, LENGTHS: LENGTHS, LOOKS: LOOKS, FPS: FPS, MAX_PICS: MAX_PICS, MAX_ROUNDS: MAX_ROUNDS, follow: follow, lengthLike: lengthLike, planPrompt: planPrompt, readPlan: readPlan, retime: retime, sceneAt: sceneAt, MOVES: MOVES, perform: perform, played: played, moveSounds: moveSounds, drawFilm: drawFilm, picturePrompt: picturePrompt, placePrompt: placePrompt, screenOf: function (pic) { var s = screenOf(pic); return s ? s[0].split(' ')[1] : ''; }, checkPrompt: checkPrompt, better: better, wrap: wrap, countUp: countUp, fit: fit, font: font };
 });
