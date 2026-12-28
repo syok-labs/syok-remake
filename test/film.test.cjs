@@ -217,7 +217,7 @@ test('a colour painted only as a disc or a box behind the thing is cut away too,
 const story = () => ({ title: 'Cats', look: 'mint', pictures: [{ name: 'Santa', english: 'Santa cat', draw: 'orange cat in a red suit' }, { name: 'dog', english: 'dog', draw: 'brown dog' }], places: [{ draw: 'village house' }, { draw: '\u6751' }, { draw: 'roof' }, { draw: 'too many' }],
   scenes: [{ kind: 'title', seconds: 3, say: 'Santa comes', big: 'Santa', picture: 0, place: 0, move: 'enter' }, { kind: 'fact', seconds: 3, say: 'Mama cat scares the dog', big: 'Boo', picture: 0, with: 1, place: 1, move: 'chase' }, { kind: 'end', seconds: 3, say: 'The dog runs', big: 'Bye', picture: 1, place: 9, move: 'leave' }] });
 test('places: at most three, only in English, and a scene without one has the plain stage', () => {
-  const f = F.readPlan(story(), { seconds: 15 }); assert.strictEqual(f.places.length, 3); assert.deepStrictEqual(f.scenes.map((s) => s.place), [0, -1, -1]);
+  const f = F.readPlan(story(), { seconds: 15 }); assert.strictEqual(f.places.length, 3); assert.deepStrictEqual(f.scenes.map((s) => s.place), [0, 0, 0], 'a scene without a place stays where the story was');
   assert.match(F.placePrompt(f.places[0]), /village house.*No people, no animals/); assert.notStrictEqual(F.placePrompt(f.places[0], 0), F.placePrompt(f.places[0], 1));
   const old = F.readPlan({ ...story(), places: undefined }, { seconds: 15, saved: true }); assert.deepStrictEqual(old.places, []); assert.deepStrictEqual(old.scenes.map((s) => s.place), [-1, -1, -1]);
 });
@@ -231,4 +231,10 @@ test('Latin letters and the apostrophe never come from a Chinese font', () => { 
 test('a plan that lost its last scenes is refused, also the last time; a few scenes less is fine', () => {
   const build = Array.from({ length: 10 }, (x, i) => ({ kind: i ? 'fact' : 'title', seconds: 3, does: 'x', role: 'fact' })), p = story(); assert.throws(() => F.readPlan(p, { seconds: 30, build, last: true }), /too few scenes/);
   const eight = story(); while (eight.scenes.length < 8) eight.scenes.splice(1, 0, { ...eight.scenes[1] }); assert.strictEqual(F.readPlan(eight, { seconds: 30, build }).scenes.length, 8);
+});
+test('a picture of two things that have their own is replaced by those two together', () => {
+  const p = story(); p.pictures = [{ name: 'durian', english: 'durian', draw: 'spiky' }, { name: 'manggis', english: 'mangosteen', draw: 'purple' }, { name: 'race', english: 'race', draw: 'durian and mangosteen side by side' }];
+  p.scenes = [{ kind: 'title', seconds: 3, say: 'a', big: 'a', picture: 2, move: 'enter' }, { kind: 'fact', seconds: 3, say: 'a', big: 'a', picture: 0, with: 2, move: 'chase' }, { kind: 'end', seconds: 3, say: 'a', big: 'a', picture: 1, move: 'jump' }];
+  const f = F.readPlan(p, { seconds: 15 }); assert.deepStrictEqual(f.scenes.map((s) => [s.picture, s.with, s.move]), [[0, 1, 'meet'], [0, 1, 'chase'], [1, -1, 'jump']]);
+  const cats = story(); cats.pictures = [{ name: 'cat', english: 'cat', draw: 'grey' }, { name: 'kitten', english: 'kitten', draw: 'small cat, white' }]; cats.scenes[0].picture = 1; assert.strictEqual(F.readPlan(cats, { seconds: 15 }).scenes[0].picture, 1, 'one word of another picture is no reason');
 });

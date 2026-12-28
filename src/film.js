@@ -98,7 +98,7 @@
           : '- ' + sceneCount(sec) + ' scenes, ' + sec + ' seconds in all. The first scene is "title" and must hook the viewer. The last is "end".\n') +
         (data.what_should_be_different ? '' : '- The user did not say what should be different: keep the original\'s kind of subject, but choose new examples and write everything new.\n') +
         '- "say" is one short complete sentence shown as the caption, at most 12 words. "big" is at most 5 words and does not repeat "say". "small" is at most 6 words or "".\n' +
-        '- "pictures": everything the viewer must SEE, at most ' + MAX_PICS + '. First list who and what the film is about: every character or thing that does something in a "say" has its OWN picture, above all the ones the user names (a mother cat, a kitten and Santa are three pictures; a group that always stays together may be one). A story has 4 to 7 pictures, a top list one for each entry. Never let one picture stand for somebody else. "name" is the object in the asked language, "english" is its English name. "draw" describes only how it looks: true shape, true colours, true texture. No people, faces, brands, logos, known characters or text, and nothing behind or under it: no ground, mat, circle or frame.\n' +
+        '- "pictures": everything the viewer must SEE, at most ' + MAX_PICS + '. First list who and what the film is about: every character or thing that does something in a "say" has its OWN picture, above all the ones the user names (a mother cat, a kitten and Santa are three pictures; a group that always stays together may be one). A story has 4 to 7 pictures, a top list one for each entry. Never let one picture stand for somebody else, and never make a picture of an event or of two things that already have their own ("race", "durian and mangosteen"): put them on the stage together with "with". "name" is the object in the asked language, "english" is its English name. "draw" describes only how it looks: true shape, true colours, true texture. No people, faces, brands, logos, known characters or text, and nothing behind or under it: no ground, mat, circle or frame.\n' +
         '- "places": the 1 to ' + MAX_PLACES + ' empty places where it happens, for example {"draw":"cosy living room of a wooden Malaysian village house at night, open window with palm trees and a full moon"}. Always in English, with the country or time of day when it matters. No people, animals or main things in it. "place" is the position in "places" where the scene happens, or -1. A scene on a roof, on stairs or in the sky has a place that shows it.\n' +
         '- "picture" is the position in "pictures" starting at 0, or -1. It is always the one that "say" is about: when "say" tells what the dog does, it is the dog.\n' +
         '- "move" is what the thing in "picture" does on a small stage, so choose the one that shows what "say" tells. Alone: "enter" walks in, "leave" walks away, "jump" (happy, excited), "fall" drops down from the sky, a tree or a shelf, "roll" rolls in (only round things), "fly" (only what can fly: birds, planes, balloons, magic), "shake" (cold, scared, stuck, angry), "grow", "shrink", "spin", "tip" slips, trips or falls over, "stand" waits. Together with a second thing, whose position in "pictures" goes in "with": "bump" runs into it, "chase" runs after it, "push" pushes it, "meet" both come and talk, "land" drops on top of it. "with" is -1 when there is no second thing. Use different moves, never the same one twice in a row. For "question" and "reveal" use "stand" and -1.\n' +
@@ -125,7 +125,7 @@
     function named(i) { return i >= 0 && film.pictures[i] ? film.pictures[i].english || film.pictures[i].name : 'nothing'; }
     return {
       system: 'You are the editor of a short drawn film. You get its plan as JSON. Correct it and reply with the COMPLETE corrected plan: one JSON object with "title", "look", "pictures", "places" and "scenes", nothing else. Keep the number of scenes, their order, their "kind" and "seconds", and the language. Check each scene:\n' +
-        '1. "picture" (and "with") must be the one that "say" is about. "shows_now" tells what is seen now. If somebody in "say" has no picture, add one to "pictures" (at most ' + MAX_PICS + ') and use it. One picture never stands for somebody else.\n' +
+        '1. "picture" (and "with") must be the one that "say" is about. "shows_now" tells what is seen now. If somebody in "say" has no picture, add one to "pictures" (at most ' + MAX_PICS + ') and use it. One picture never stands for somebody else. A picture of an event, or of two things that have their own picture, is wrong: take it out of the scenes and show those two with "picture" and "with".\n' +
         '2. What the user asked for must really be seen, from the first scene on.\n' +
         '3. "move" must show what "say" tells: running or going away is "leave" or "chase", coming is "enter", falling is "fall" or "tip", flying is "fly", surprise or joy is "jump", fear is "shake", pushing is "push", two who talk is "meet". Allowed: ' + MOVES.join(', ') + '. The five from "bump" on need "with".\n' +
         '4. "place" must be where it happens; add a place if it is missing (at most ' + MAX_PLACES + ').\n' +
@@ -204,11 +204,14 @@
   /** Chinese and Japanese are written without spaces between the words; the free AI puts them there because of "at most 5 words". */
   function joined(v, n) { return clean(v, n * 2).replace(/([\u3040-\u30ff\u3400-\u9fff]) +(?=[\u3040-\u30ff\u3400-\u9fff])/g, '$1').slice(0, n); }
   /** The free AI sometimes leaves the movement out, or repeats it: a scene with a picture moves, never the same way twice in a row, and seldom just stands there. */
-  function stage(scenes) {
+  function stage(scenes, places) {
     var seen = {}, before = '', spare = ['jump', 'enter', 'spin', 'shake', 'fall'], n = 0, last = scenes.length - 1, acts = 0, still = 0;
     // The opening and the ending show the hero too, unless it is a game: there a picture could give an answer away.
     var game = scenes.some(function (s) { return s.kind === 'question'; }), hero = scenes.map(function (s) { return s.picture; }).filter(function (p) { return p >= 0; });
     if (!game && hero.length) [[0, hero[0], 'enter'], [last, hero[hero.length - 1], 'jump']].forEach(function (x) { var s = scenes[x[0]]; if (s && s.picture < 0 && s['with'] < 0 && s.kind !== 'list' && s.kind !== 'number') { s.picture = x[1]; s.move = x[2]; } });
+    // A scene without a place is where the scene before it was: a story does not jump back to an empty stage.
+    var here = scenes.reduce(function (p, s) { return p >= 0 ? p : s.place; }, -1); if (here < 0) here = (places || []).findIndex(function (p) { return p.draw; });
+    scenes.forEach(function (s) { if (s.place >= 0) here = s.place; else s.place = here; });
     var answers = {}; scenes.forEach(function (s) { if (s.kind === 'question' && s.picture >= 0) answers[s.picture] = 1; });
     scenes.forEach(function (s, i) {
       if (game) { s['with'] = -1; if (!i && s.kind !== 'question' && answers[s.picture]) s.picture = -1; } // the opening of a game never shows an answer
@@ -239,6 +242,11 @@
       return y;
     });
     var places = (Array.isArray(p.places) ? p.places : []).slice(0, MAX_PLACES).map(function (x) { var d = clean(x && x.draw, 260); return { draw: o.saved || !FOREIGN.test(d) ? d : '' }; });
+    // "Durian and mangosteen" while both have their own picture: such a picture cannot be cut out well. The scenes show the two themselves.
+    var both = pics.map(function (x, i) {
+      var t = (x.english + ' ' + x.draw).toLowerCase(), own = pics.map(function (y, k) { var n = (y.english || '').toLowerCase(); return k !== i && n.length > 2 && y.draw && new RegExp('\\b' + n.replace(/[^a-z0-9 ]/g, '.') + '\\b').test(t) ? k : -1; }).filter(function (k) { return k >= 0; });
+      return !o.saved && own.length > 1 ? own.slice(0, 2) : null;
+    });
     var scenes = [], build = o.build && o.build.length === p.scenes.length ? o.build : null; // one scene for each of the original's: its kinds and its timing are kept
     var kinds = p.scenes.slice(0, MAX_SCENES).map(function (x, i) {
       if (!x || typeof x !== 'object') return '';
@@ -249,6 +257,8 @@
     if (!o.saved) kinds = kinds.map(function (k, i) { return (k === 'question' && kinds[i + 1] !== 'reveal') || (k === 'reveal' && kinds[i - 1] !== 'question') ? 'fact' : k; });
     p.scenes.slice(0, MAX_SCENES).forEach(function (x, i) {
       if (!x || typeof x !== 'object') return;
+      if (both[x.picture]) x = Object.assign({}, x, { picture: both[x.picture][0], 'with': both[x.picture][1], move: TOGETHER.indexOf(x.move) >= 0 ? x.move : 'meet' });
+      else if (both[x['with']]) x = Object.assign({}, x, { 'with': both[x['with']].filter(function (k) { return k !== x.picture; })[0] });
       var like = build && build[i], kind = kinds[i];
       var s = {
         kind: KINDS.indexOf(kind) >= 0 ? kind : 'fact',
@@ -270,7 +280,7 @@
     });
     // A reply that was cut off loses its last scenes: half a story is worse than asking again.
     if (build === null && o.build && scenes.length < o.build.length * 0.7) throw new Error('The AI sent too few scenes. Press Write again.');
-    if (!o.saved) stage(scenes); // a film saved before there was movement opens as it was
+    if (!o.saved) stage(scenes, places); // a film saved before there was movement opens as it was
     if (scenes.length < (o.saved ? 1 : 3)) throw new Error('The AI sent too few scenes. Press Write again.');
     var film = {
       v: 1, title: clean(p.title, 90) || 'My video', seconds: sec, aspect: (o.aspect || p.aspect) === '16:9' ? '16:9' : '9:16',
