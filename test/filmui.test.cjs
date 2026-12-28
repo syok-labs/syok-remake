@@ -155,7 +155,7 @@ test('a busy picture maker is asked for the same picture again; a picture that c
 test('a picture on a murky background is asked for once more, still free, and kept only when nothing better comes', async () => {
   const go = async (o) => { const t = rig(o); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); t.q('.rmk-fmake').click(); await wait(); await wait(); await wait(); const m = t.calls.filter((c) => c.p === '/v1/media').map((c) => c.b); assert.ok(m.every((b) => b.freeOnly === true)); return { t, asked: m.map((b) => b.prompt), got: t.make.got.pics.filter(Boolean) }; };
   let n = 0, r = await go({ pic: () => ({ w: 1, h: 1, murky: ++n === 1, n }) }); // the second one is fine
-  assert.strictEqual(r.asked.length, 2); assert.match(r.asked[1], /^Bright colourful cartoon sticker of ONE /); assert.strictEqual(r.got[0].n, 2);
+  assert.strictEqual(r.asked.length, 2); assert.match(r.asked[1], /^Bright colourful cartoon sticker of a single /); assert.strictEqual(r.got[0].n, 2);
   n = 0; r = await go({ pic: () => ({ w: 1, h: 1, murky: true, n: ++n }) }); assert.strictEqual(r.asked.length, 2, 'only once more'); assert.strictEqual(r.got.length, 1);
   n = 0; r = await go({ pic: () => { if (++n > 1) throw new Error('x'); return { w: 1, h: 1, murky: true, n }; } }); assert.strictEqual(r.asked.length, 3); assert.strictEqual(r.got[0].n, 1, 'the first one is used after all'); assert.doesNotMatch(r.t.status(), /could not be made/);
 });
