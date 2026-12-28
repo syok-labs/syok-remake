@@ -1,0 +1,114 @@
+const { test } = require('node:test');
+const assert = require('node:assert');
+const { JSDOM } = require('jsdom');
+const RF = require('../src/realfilm.js'), F = require('../src/film.js'), UI = require('../src/filmui.js'), O = require('../src/orders.js'), R = require('../src/linkreader.js');
+const PIC = 'data:image/jpeg;base64,QUJD', wait = (n) => new Promise((r) => setTimeout(r, n || 40));
+const FILM = '/v1/effects/modal/h3/film', err = (status, data) => Object.assign(new Error((data && (data.message || data.error)) || 'x'), { status, data: data || {} });
+const mk = (n, sec) => ({ title: 'Cats', aspect: '9:16', look: 'pop', seconds: sec, pictures: [], scenes: Array.from({ length: n }, (_, i) => ({ kind: 'fact', say: 'Words ' + i + '.', big: 'Big ' + i, picture: -1, start: sec * i / n, end: sec * (i + 1) / n })) });
+const jobId = (n) => ('000000000000000' + n).slice(-16);
+
+/** The real screen with a made-up Modal: nothing in here can reach the internet. */
+function rig(o) {
+  o = o || {}; const dom = new JSDOM('<body><input id="l"><p id="s" hidden></p><div id="h"></div></body>'), doc = dom.window.document; global.document = doc; dom.window.HTMLMediaElement.prototype.pause = () => {};
+  global.URL.createObjectURL = () => 'blob:x'; global.URL.revokeObjectURL = () => {};
+  doc.createElement = ((c) => function (k) { const e = c.call(doc, k); if (k === 'canvas') { e.getContext = () => ({ fillRect() {}, drawImage() {} }); e.toDataURL = () => PIC; } return e; })(doc.createElement);
+  const calls = [], saved = [], made = [], n = o.scenes || 6; let sent = 0, polls = 0;
+  const story = { title: 'Cats', look: 'pop', pictures: [{ name: 'cat', draw: 'orange cat' }], scenes: Array.from({ length: n }, (_, i) => ({ kind: o.quiz && i === 1 ? 'question' : o.quiz && i === 2 ? 'reveal' : 'fact', seconds: 5, say: 'The cat does thing ' + i + '.', big: 'Part ' + i, picture: 0 })) };
+  const api = async (p, x) => {
+    const form = x && x.body instanceof Blob, b = x && x.body && !form ? JSON.parse(x.body) : {}; calls.push({ p, b, x, form: form ? await x.body.text() : '' });
+    if (o.api) { const r = await o.api(p, b, calls); if (r !== undefined) return r; }
+    if (p === '/v1/keys/free-only') return { ok: true, chat: true, pictures: true };
+    if (p === '/v1/chat') { const s = b.messages[0].content; if (b.image) return { text: '{"people":false,"words":false}' }; if (/realistic film of exactly/.test(s)) { const k = JSON.parse(b.messages[1].content).clips.length; return { text: JSON.stringify({ looks: [], shots: Array.from({ length: k }, (_, i) => ({ photo: 'An orange cat with white paws on a wooden table, shot ' + i, action: 'The cat lifts one paw slowly, still camera' })) }) }; } return { text: JSON.stringify(story) }; }
+    if (p === '/v1/media') return { url: PIC };
+    if (/mask\/where/.test(p)) throw err(404, { error: 'Unknown job.' });
+    if (p === FILM) return { job: jobId(++sent), state: 'queued' };
+    if (/\/status\//.test(p)) return { kind: 'film', swap: { state: ++polls % 2 ? 'generating' : 'done' } };
+    if (/\/save\//.test(p)) return { file: { url: 'https://r.example/m/' + p.slice(-16) + '.mp4' } };
+    throw new Error('no route ' + p);
+  };
+  const make = { SIZES: { '9:16': [1080, 1920], '16:9': [1920, 1080] }, NOT_ABLE: 'no', canMake: async () => ({}), canSound: async () => true, preparePicture: async () => ({ w: 1, h: 1 }), preparePlace: async () => null, decodeSound: async () => ({ sampleRate: 10, getChannelData: () => new Float32Array(50) }),
+    makeVideo: async (f, pics, d) => { made.push({ f, d }); return { blob: new Blob(['v']), hasSound: true, poster: PIC }; } };
+  const real = Object.assign({}, RF, { crop: async () => PIC, openReel: async (b) => ({ vids: b, close() {} }) }), q = (s) => doc.querySelector(s);
+  const ui = UI.mount(q('#h'), { api, link: q('#l'), status: q('#s'), reader: R, film: F, make, real: o.noReal ? null : real, muxer: {}, pause: 1, sleep: async () => {}, fetch: async (u) => { if (o.gone && o.gone(u)) return { ok: false }; return { ok: true, blob: async () => new Blob(['c']) }; }, langs: ['English'], orders: O,
+    saveOrder: async (x) => { if (o.noStore) return null; saved.push(JSON.parse(JSON.stringify(x))); return x; }, saveVideo: async () => ({ fid: 'v' + (saved.length), url: 'https://r.example/v.mp4', size: 5, name: 'a.mp4' }), dropVideo: async (f) => { calls.push({ p: 'drop ' + f }); } });
+  const t = { q, ui, calls, saved, made, film: () => calls.filter((c) => c.p === FILM), step: () => q('[data-step]:not([hidden])').getAttribute('data-step'), status: () => q('#s').textContent, real: () => saved.at(-1).film.real,
+    words: async () => { q('.rmk-fchange').value = 'a cat has a busy day'; q('.rmk-flen').value = String(o.len || 30); q('.rmk-fwrite').click(); await wait(); assert.strictEqual(t.step(), '2', t.status()); },
+    pick: async () => { q('.rmk-fhow input[value="real"]').click(); await wait(5); }, tick: () => { q('.rmk-foutside').checked = true; q('.rmk-fread').checked = true; }, press: async (s, ms) => { q(s).click(); await wait(ms); } };
+  return t;
+}
+
+test('prices are the approved ones and are never rounded down', () => {
+  assert.strictEqual(RF.price(1), 'up to about $0.18'); assert.strictEqual(RF.price(5), 'up to about $0.90'); assert.strictEqual(RF.price(6), 'up to about $1.10');
+  for (let n = 1; n <= 6; n++) assert.ok(parseFloat(RF.price(n).split('$')[1]) >= n * RF.EACH - 1e-9);
+});
+test('every scene lies under exactly one clip, at most six clips; games and long films are refused with a reason', () => {
+  for (let n = 1; n <= 16; n++) for (const sec of [15, 30]) { const f = mk(n, sec), ids = RF.pick(f); assert.ok(ids.length <= Math.min(6, sec / 5) && ids[0] === 0 && ids.every((x, i) => !i || x > ids[i - 1]) && ids.at(-1) < n); const g = RF.filmOf(f, { ids, shots: ids.map(() => ({ state: 'done' })) }); assert.strictEqual(g.scenes.length, n); assert.strictEqual(RF.spans(g).length, ids.length); assert.ok(Math.abs(g.seconds - sec) < 0.05); }
+  const quiz = mk(6, 30); quiz.scenes[2].kind = 'question'; assert.strictEqual(RF.pick(quiz), null); assert.match(RF.why(quiz), /guessing/); assert.match(RF.why(mk(8, 45)), /30 seconds/);
+});
+test('a plan with a person, not in English or with too few clips is refused; every prompt says no people', () => {
+  const ok = { photo: 'An orange cat with white paws on a table', action: 'The cat lifts one paw' }, plan = (s) => JSON.stringify({ shots: s });
+  assert.strictEqual(RF.readPlan('Sure: ' + plan([ok, ok]), 2).length, 2);
+  for (const w of ['a man', 'two women', 'a small child', 'a crowd', 'Santa Claus']) assert.throws(() => RF.readPlan(plan([{ photo: ok.photo + ' beside ' + w, action: ok.action }]), 1), /person/, w);
+  assert.throws(() => RF.readPlan(plan([{ photo: '\u4e00\u53ea\u6a58\u732b\u5728\u6728\u684c\u4e0a\u5b89\u9759\u5730\u5750\u7740\u7b49\u5f85', action: ok.action }]), 1), /English/); assert.throws(() => RF.readPlan(plan([ok]), 2)); assert.throws(() => RF.readPlan('no', 1));
+  assert.match(RF.photoPrompt(ok, true), /No people, no text/); assert.match(RF.clipPrompt(ok), /No people, no speech/);
+});
+test('send() refuses without a press and without the tick about the country, and never sends twice by itself', async () => {
+  let n = 0; const shot = () => ({ photo: 'p', action: 'a cat walks', state: 'wait', job: '', url: '', note: '' }), base = { keep: async () => true, api: async () => { n++; throw err(502, { error: 'Modal took too long' }); } };
+  for (const o of [{}, { paid: true }, { outside: true }, { paid: 1, outside: true }]) await assert.rejects(RF.send(shot(), PIC, Object.assign({}, base, o)), /Nothing was sent/); assert.strictEqual(n, 0);
+  const s = shot(); await RF.send(s, PIC, Object.assign({ paid: true, outside: true }, base)); assert.strictEqual(n, 1, 'one request, no second one'); assert.strictEqual(s.state, 'unsure'); assert.match(s.note, /may have started/);
+  const k = shot(); await assert.rejects(RF.send(k, PIC, Object.assign({ paid: true, outside: true }, base, { keep: async () => false })), /storage.*Nothing was sent/); assert.strictEqual(n, 1); assert.strictEqual(k.state, 'wait');
+  const d = shot(); await RF.send(d, PIC, { paid: true, outside: true, keep: base.keep, api: async () => { throw err(409, { error: 'downloading', message: 'Files are downloading.' }); } }); assert.strictEqual(d.state, 'failed'); assert.match(d.note, /No clip was started/);
+});
+test('the film is saved as "may have started" BEFORE the request leaves, and with its job right after', async () => {
+  const seen = [], s = { photo: 'p', action: 'a cat walks', state: 'wait', job: '', url: '', note: '' };
+  await RF.send(s, PIC, { paid: true, outside: true, keep: async () => { seen.push(s.state); return true; }, api: async () => { seen.push('request'); return { job: jobId(7) }; } }); assert.deepStrictEqual(seen, ['unsure', 'request', 'sent']); assert.strictEqual(s.job, jobId(7));
+});
+test('choosing Real footage shows the approved words and prices and sends nothing paid', async () => {
+  const t = rig(); await t.words(); assert.match(t.q('.rmk-fhow').textContent, /How should it look\?.*Drawn film.*Free\. Ready in about 1 to 2 minutes\..*Real footage.*Looks filmed\. Uses your own Modal credit\./); assert.strictEqual(t.q('.rmk-fpay').hidden, true);
+  await t.pick(); const pay = t.q('.rmk-fpay').textContent; for (const w of ['First, 1 test clip (5 seconds)', 'up to about $0.18', 'Whole film: 6 clips, 30 seconds', 'up to about $1.10', 'An estimate, not a bill. Animals, things and places only, no people.', 'I am outside the US, EU, UK and South Korea', 'I have read the price']) assert.ok(pay.includes(w), w);
+  assert.strictEqual(t.q('.rmk-fmake').hidden, true); assert.strictEqual(t.q('.rmk-ftest').textContent, 'Make 1 test clip'); assert.strictEqual(t.q('.rmk-foutside').checked, false); assert.strictEqual(t.q('.rmk-fread').checked, false);
+  await t.press('.rmk-ftest'); assert.match(t.status(), /Tick both boxes/); t.q('.rmk-foutside').checked = true; await t.press('.rmk-ftest'); assert.match(t.status(), /Tick both boxes/); assert.strictEqual(t.film().length, 0);
+});
+test('one press makes exactly one clip; the other five need their own press; then the film is put together', async () => {
+  const t = rig(); await t.words(); await t.pick(); t.tick(); t.q('.rmk-ftest').click(); t.q('.rmk-ftest').click(); await wait(80);
+  assert.strictEqual(t.film().length, 1); assert.strictEqual(t.step(), 'clip'); assert.strictEqual(t.q('.rmk-fch').textContent, 'Your test clip is ready'); assert.strictEqual(t.q('.rmk-fct').textContent, 'Like it? The other 5 clips are made one after another. You can stop after any clip.');
+  assert.strictEqual(t.q('.rmk-frest').textContent, 'Make the other 5 (up to about $0.90)'); assert.strictEqual(t.q('.rmk-fretry').textContent, 'Try this clip again (up to about $0.18)'); assert.strictEqual(t.q('.rmk-fjoin').hidden, true);
+  const f = t.film()[0].form; assert.match(f, /name="territory"\r\n\r\nyes/); assert.match(f, /name="resolution"\r\n\r\n480p/); assert.match(f, /name="length"\r\n\r\n5\r\n/); assert.match(f, /No people/); assert.match(t.film()[0].x.headers['Content-Type'], /^multipart\/form-data; boundary=/);
+  await wait(60); assert.strictEqual(t.film().length, 1, 'nothing follows by itself'); await t.press('.rmk-frest', 250);
+  assert.strictEqual(t.film().length, 6); assert.strictEqual(t.step(), '3'); assert.strictEqual(t.q('.rmk-ftitle').textContent, 'Cats'); assert.strictEqual(t.made.length, 1); assert.strictEqual(t.made[0].f.scenes.length, 6); assert.strictEqual(typeof t.made[0].d.frame, 'function'); assert.match(t.status(), /clips used your own Modal credit/); assert.doesNotMatch(t.status(), /Only free plans/); assert.strictEqual(t.q('.rmk-fmore').hidden, true);
+  for (const c of t.calls.filter((x) => x.p === '/v1/media')) { assert.strictEqual(c.b.freeOnly, true); assert.strictEqual(c.b.maker, 'builtin'); } for (const c of t.calls.filter((x) => x.p === '/v1/chat')) assert.strictEqual(c.x.headers['X-Syok-Mode'], 'free');
+});
+test('Stop: the clip on its way is kept, no other one is sent, and the ready ones can become a film for free', async () => {
+  let t; t = rig({ api: (p, b, calls) => { if (/\/status\//.test(p) && calls.filter((c) => c.p === FILM).length === 3) t.q('.rmk-fstop').click(); } }); await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 80); await t.press('.rmk-frest', 250);
+  assert.strictEqual(t.film().length, 3); assert.strictEqual(t.step(), 'clip'); assert.match(t.status(), /3 of 6 clips are ready/); assert.strictEqual(t.q('.rmk-frest').textContent, 'Make the other 3 (up to about $0.55)'); assert.strictEqual(t.q('.rmk-fjoin').textContent, 'Make the film from these 3 (free)');
+  assert.strictEqual(t.q('.rmk-fnums').children.length, 3); await t.press('.rmk-fjoin', 80); assert.strictEqual(t.film().length, 3); assert.strictEqual(t.made[0].f.scenes.length, 3); assert.strictEqual(t.step(), '3');
+});
+test('a clip that may have started ends the row; only its own button with the price sends another', async () => {
+  const t = rig({ api: (p, b, calls) => { if (p === FILM && calls.filter((c) => c.p === FILM).length === 2) throw err(502, { error: 'Modal took too long to answer' }); } }); await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 80); await t.press('.rmk-frest', 150);
+  assert.strictEqual(t.film().length, 2); assert.match(t.q('.rmk-fch').textContent, /Clip 2 may have started/); assert.match(t.q('.rmk-fcn').textContent, /not sent again by itself/); assert.strictEqual(t.real().shots[1].state, 'unsure'); await t.press('.rmk-fretry', 80); assert.strictEqual(t.film().length, 3); assert.strictEqual(t.real().shots[1].state, 'done');
+});
+test('what stops it before anything is paid: not connected, country, no storage, a person in the picture, no plan', async () => {
+  const no = async (o, re) => { const t = rig(o); await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 120); assert.strictEqual(t.film().length, 0); assert.match(t.status(), re); assert.strictEqual(t.step(), '2'); assert.strictEqual(t.q('.rmk-ftest').disabled, false); return t; };
+  const a = await no({ api: (p) => { if (/mask\/where/.test(p)) throw err(400, { error: 'no_key', message: 'x' }); } }, /Connect Modal first/); assert.strictEqual(a.q('.rmk-fconn a').getAttribute('href'), '/app/?page=providers');
+  await no({ api: (p) => { if (/mask\/where/.test(p)) throw err(451, { error: 'territory' }); } }, /not available where you are/); await no({ noStore: true }, /storage could not save.*Nothing was sent/);
+  const p = await no({ api: (p, b) => (p === '/v1/chat' && b.image ? { text: '{"people":true,"words":false}' } : undefined) }, /kept showing a person/); assert.strictEqual(p.calls.filter((c) => c.p === '/v1/media').length, 4);
+  await no({ api: (p, b) => (p === '/v1/chat' && /realistic film/.test(b.messages[0].content) ? { text: 'A man walks' } : undefined) }, /usable plan/);
+});
+test('a page that was closed: the saved film finds its clip again without a new send', async () => {
+  const t = rig(); await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 80); const o = JSON.parse(JSON.stringify(t.saved.find((x) => x.film.real && x.film.real.shots[0].state === 'sent'))); assert.ok(o);
+  const t2 = rig(); assert.strictEqual(t2.ui.open(O.parse(JSON.stringify(o))), true); await wait(80); assert.strictEqual(t2.film().length, 0); assert.strictEqual(t2.step(), 'clip'); assert.strictEqual(t2.q('.rmk-fch').textContent, 'Your test clip is ready');
+  await t2.press('.rmk-frest'); assert.match(t2.status(), /Tick both boxes/); assert.strictEqual(t2.film().length, 0, 'the ticks are asked again');
+});
+test('a filmed video is never replaced by the free drawn one, and its picture is not used as a drawn thing', async () => {
+  const t = rig({ len: 15, scenes: 5 }); await t.words(); await t.pick(); t.tick(); assert.match(t.q('.rmk-fpay').textContent, /3 clips, 15 seconds.*\$0\.55/); await t.press('.rmk-ftest', 80); await t.press('.rmk-frest', 200); assert.strictEqual(t.step(), '3'); const id = t.saved.at(-1).id; assert.ok(t.saved.at(-1).video); assert.strictEqual(t.saved.at(-1).frames[0].atSeconds, 200);
+  t.q('.rmk-fwords').click(); t.q('.rmk-fhow input[value="drawn"]').click(); assert.strictEqual(t.q('.rmk-fmake').hidden, false); await t.press('.rmk-fmake', 200); assert.notStrictEqual(t.saved.at(-1).id, id); assert.ok(!t.calls.some((c) => /^drop/.test(c.p))); assert.strictEqual(t.film().length, 3);
+});
+test('a clip gone from the storage is fetched from Modal again for free; saved data is checked', async () => {
+  let gone = true; const t = rig({ gone: () => gone && !(gone = false) }); await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 100); assert.strictEqual(t.film().length, 1); assert.strictEqual(t.calls.filter((c) => /\/save\//.test(c.p)).length, 2);
+  const f = mk(6, 30), s = (x) => Object.assign({ photo: 'p', action: 'a', state: 'done', job: jobId(1), url: 'https://a.b/c.mp4' }, x); assert.strictEqual(RF.readSaved({ ids: [1], shots: [s()] }, f), null); assert.strictEqual(RF.readSaved({ ids: [0, 9], shots: [s(), s()] }, f), null);
+  const bad = RF.readSaved({ ids: [0, 3], shots: [s({ url: 'javascript:alert(1)' }), s({ state: 'sent', job: '../x' })] }, f); assert.strictEqual(bad.shots[0].url, ''); assert.strictEqual(bad.shots[0].state, 'sent'); assert.strictEqual(bad.shots[1].job, ''); assert.strictEqual(bad.shots[1].state, 'unsure');
+});
+test('games keep only the drawn film, and a page without this part looks as before', async () => {
+  const t = rig({ quiz: true }); await t.words(); assert.strictEqual(t.q('.rmk-fhow input[value="real"]').disabled, true); assert.match(t.q('.rmk-fwhy').textContent, /guessing games/); await t.press('.rmk-fmake', 80); assert.strictEqual(t.q('.rmk-fhow input[value="real"]').disabled, true);
+  const o = rig({ noReal: true }); await o.words(); assert.strictEqual(o.q('.rmk-fhow').hidden, true); assert.strictEqual(o.q('.rmk-fmake').hidden, false);
+});
