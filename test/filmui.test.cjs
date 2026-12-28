@@ -235,3 +235,8 @@ test('own clip: opening another film takes it off; a missing clip and an old Syo
   const say = async (m, status) => (await R.watchClip(FID, async () => { throw Object.assign(new Error(m), { status }); })).error;
   assert.match(await say('This clip is not in your storage any more. Add it again.', 404), /Add it again/); assert.match(await say('Not found', 404), /update first/); assert.match(await say('That is not a YouTube video link.', 400), /update first/); assert.match(await say('Your free Google Gemini share is used up for now.', 429), /used up/);
 });
+test('own clip: an .m4v goes in as MP4, an .avi is refused before saving, and a clip whose film was not saved can still be removed', async () => {
+  const kinds = [], t = own({ saveVideo: async (id, f) => { kinds.push(f.type); return { fid: FID }; }, saveOrder: async () => null }), m4v = new Blob(['x'], { type: 'video/x-m4v' }), avi = new Blob(['x'], { type: 'video/x-msvideo' }); Object.defineProperty(m4v, 'name', { value: 'a.m4v' }); Object.defineProperty(avi, 'name', { value: 'a.avi' });
+  add(t, avi); assert.match(t.status(), /Save it as an MP4/); add(t, m4v); await wait(); assert.deepStrictEqual(kinds, ['video/mp4']);
+  t.q('.rmk-fwrite').click(); await wait(); await wait(); assert.strictEqual(t.step(), '2'); t.q('.rmk-fnew').click(); assert.deepStrictEqual(t.dropped, [FID]);
+});

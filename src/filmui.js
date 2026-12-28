@@ -268,7 +268,10 @@
       var name = String(file.name || 'clip').slice(0, 80);
       if (!/^video\//.test(file.type) && !/\.(mp4|mov|m4v|webm)$/i.test(file.name || '')) { say('That is not a video. Choose an MP4, MOV or WebM clip.'); return Promise.resolve(); }
       if (file.size > 90 * 1024 * 1024) { say('That clip is over 90 MB. Use a shorter or smaller copy.'); return Promise.resolve(); }
-      if (!/^video\//.test(file.type)) file = new Blob([file], { type: /\.mov$/i.test(file.name) ? 'video/quicktime' : /\.webm$/i.test(file.name) ? 'video/webm' : 'video/mp4' });
+      if (!/^video\/(mp4|webm|quicktime)$/.test(file.type)) { // the storage and Google know these three; an .m4v is an MP4
+        var kind = (/\.(mp4|mov|m4v|webm)$/i.exec(file.name || '') || [])[1]; if (!kind) { say('This kind of video cannot be read. Save it as an MP4 and add it again.'); return Promise.resolve(); }
+        file = new Blob([file], { type: /mov/i.test(kind) ? 'video/quicktime' : /webm/i.test(kind) ? 'video/webm' : 'video/mp4' });
+      }
       dropMine(); var m = mine = { id: deps.orders.newId(Date.now(), Math.random()), fid: '', name: name, used: false, going: null };
       say('Saving your clip to your Syok storage\u2026');
       m.going = deps.saveVideo(m.id, file).then(function (v) {
@@ -282,7 +285,7 @@
     function dropMine() { var m = mine; mine = null; if (m && !m.used) forget(m.fid); drawMine(); }
     function watchMine() {
       var m = mine, key = 'clip:' + m.fid; if (watched[key]) return Promise.resolve(watched[key]);
-      return inTime(function () { return deps.reader.watchClip(m.fid, deps.api); }, 200000).then(function (w) { if (w.ok) watched[key] = w; return w; }, function () { return { ok: false, error: 'Google Gemini did not finish watching in time.' }; });
+      return inTime(function () { return deps.reader.watchClip(m.fid, deps.api); }, 240000).then(function (w) { if (w.ok) watched[key] = w; return w; }, function () { return { ok: false, error: 'Google Gemini did not finish watching in time.' }; });
     }
     /** The prompt enhancer: a free AI fills in what a short wish leaves open. Never stops the work; without an answer the wish goes on as it is. */
     function clearer(o) {
@@ -335,7 +338,8 @@
           if (my !== seq || !f) return;
           film = f; order = null; real = null; bytes = {}; now = 0; rows(); source(o); loadVoices(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
           if (own) { if (!own.used) nextId = own.id; own.used = true; } // the first film written from a clip owns it: deleting that film deletes the clip
-          var kept = store(); nextId = ''; return kept;
+          var first = own && nextId, kept = store(); nextId = ''; if (own) flush();
+          return kept.then(function (x) { if (first && !x) own.used = false; return x; }); // no film was saved: the clip is still free to be removed
         });
       }).catch(function (e) { if (my !== seq) return; lock(false); say('The words could not be written: ' + msg(e) + ' Nothing was charged.'); }).then(function () { if (my === seq) writing = false; });
     }
