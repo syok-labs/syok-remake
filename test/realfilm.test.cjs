@@ -112,3 +112,8 @@ test('games keep only the drawn film, and a page without this part looks as befo
   const t = rig({ quiz: true }); await t.words(); assert.strictEqual(t.q('.rmk-fhow input[value="real"]').disabled, true); assert.match(t.q('.rmk-fwhy').textContent, /guessing games/); await t.press('.rmk-fmake', 80); assert.strictEqual(t.q('.rmk-fhow input[value="real"]').disabled, true);
   const o = rig({ noReal: true }); await o.words(); assert.strictEqual(o.q('.rmk-fhow').hidden, true); assert.strictEqual(o.q('.rmk-fmake').hidden, false);
 });
+test('a send without any answer ends as "may have started"; when the answer comes late its job is still written down', async () => {
+  let late; const kept = [], s = { photo: 'p', action: 'a cat walks', state: 'wait', job: '', url: '', note: '' }; let n = 0;
+  await RF.send(s, PIC, { paid: true, outside: true, limit: 20, keep: async () => { kept.push(s.state); return true; }, api: () => { n++; return new Promise((ok) => { late = ok; }); } }); assert.strictEqual(s.state, 'unsure'); assert.strictEqual(n, 1);
+  late({ job: jobId(9) }); await wait(10); assert.strictEqual(s.state, 'sent'); assert.strictEqual(s.job, jobId(9)); assert.strictEqual(kept.at(-1), 'sent');
+});

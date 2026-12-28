@@ -14,10 +14,11 @@
   function fileName(t) { return (String(t).replace(/[^\w .-]+/g, '').trim().slice(0, 50) || 'My video') + '.mp4'; }
 
   /** A free AI that is slow must not leave the page waiting for minutes. Nothing is heard from a request that was given up. */
-  function inTime(ask, ms) {
+  var SLOW = 'The free picture maker took too long.';
+  function inTime(ask, ms, words) {
     var t, c = new AbortController();
     return Promise.race([ask(c.signal), new Promise(function (ok, bad) {
-      t = setTimeout(function () { var e = new Error('The free AI took too long. Press Write my version to try again.'); e.status = 408; bad(e); c.abort(); }, ms);
+      t = setTimeout(function () { var e = new Error(words || 'The free AI took too long. Press Write my version to try again.'); e.status = 408; bad(e); c.abort(); }, ms);
     })]).finally(function () { clearTimeout(t); });
   }
   /** The words, from the user's free AI connections only. One more try when the reply is not usable or does not come: the free AIs count
@@ -269,7 +270,7 @@
           function get(tries) {
             var saved = pics[key];
             if (!saved && !free) { if (!job.place) missed++; return Promise.resolve(); }
-            return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', maker: job.place ? 'builtin' : undefined, prompt: job.place ? F.placePrompt(spec, other) : F.picturePrompt(spec, other) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }, function (e) { e.no = refused(e); return new Promise(function (ok, bad) { setTimeout(function () { e.busy = !e.no; bad(e); }, tries > 0 && !e.no ? deps.pause || 2500 : 0); }); }))
+            return (saved ? Promise.resolve(saved) : inTime(function (signal) { return deps.api('/v1/media', { method: 'POST', signal: signal, body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', maker: job.place ? 'builtin' : undefined, prompt: job.place ? F.placePrompt(spec, other) : F.picturePrompt(spec, other) }) }); }, 90000, SLOW).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }, function (e) { e.no = refused(e); return new Promise(function (ok, bad) { setTimeout(function () { e.busy = !e.no; bad(e); }, tries > 0 && !e.no ? deps.pause || 2500 : 0); }); }))
               .then(function (src) { return (job.place ? K.preparePlace(src) : K.preparePicture(src, ink, null, F.screenOf(spec))).then(function (x) {
                 if (x.murky && !saved && !spare && tries > 0 && !signal.aborted) { spare = { src: src, x: x }; other++; return get(tries - 1); }
                 pics[key] = src; into[k] = x;
@@ -405,7 +406,7 @@
       function one(left, bad) {
         if (stopping) return Promise.reject(Object.assign(new Error('Stopped.'), { name: 'AbortError' }));
         if (!left) return Promise.reject(new Error(bad || 'The free picture makers did not answer. Nothing was sent to Modal.'));
-        return deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: film.aspect, maker: 'builtin', prompt: RF.photoPrompt(shot, tall) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }).then(function (src) { return RF.crop(src, tall, host.ownerDocument); }).then(function (pic) {
+        return inTime(function (signal) { return deps.api('/v1/media', { method: 'POST', signal: signal, body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: film.aspect, maker: 'builtin', prompt: RF.photoPrompt(shot, tall) }) }); }, 60000, SLOW).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }).then(function (src) { return RF.crop(src, tall, host.ownerDocument); }).then(function (pic) {
           return freeChat({ maxTokens: 1500, temperature: 0, messages: [{ role: 'system', content: RF.LOOK_AT.system }, { role: 'user', content: RF.LOOK_AT.user }], image: pic, images: [pic] }, 40000).then(RF.readLook, function () { return ''; }).then(function (seen) {
             if (!seen) return pic;
             return one(left - 1, seen === 'people' ? 'The start pictures kept showing a person, and real footage is for animals, things and places. Nothing was sent to Modal. Change the words and try again.' : 'The start pictures kept showing lettering. Nothing was sent to Modal. Press the button again to try once more.');

@@ -83,7 +83,7 @@
 
   /** Free: asks only the router. -> { ok } or { ok: false, why, text }. "where" is no job, so Modal is never called. */
   function ready(api) {
-    return api(BASE + 'mask/where').then(function () { return { ok: true }; }, function (e) {
+    return within(api(BASE + 'mask/where'), 30000).then(function () { return { ok: true }; }, function (e) {
       if (e && (e.status === 451 || e.code === 'territory')) return { ok: false, why: 'territory', text: TERRITORY };
       if (e && e.data && e.data.error === 'no_key') return { ok: false, why: 'key', text: 'Connect Modal first: one press on the Providers page.' };
       if (e && e.status === 404 && e.data && /unknown job/i.test(e.data.error)) return { ok: true };
@@ -92,6 +92,8 @@
   }
 
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  /** A request that never answers must not freeze the page. */
+  function within(p, ms) { var t; return Promise.race([p, new Promise(function (ok, bad) { t = setTimeout(function () { bad(Object.assign(new Error('No answer came in time.'), { status: 0 })); }, ms); })]).finally(function () { clearTimeout(t); }); }
   function text(e, or) { return String((e && e.message) || or || 'Something went wrong.').slice(0, 220); }
   var MAYBE = 'No clear answer came, so this clip may have started on your Modal account. It is not sent again by itself. Look at Modal, or press Try this clip again to pay for a new one.';
 
@@ -105,7 +107,10 @@
     shot.state = 'unsure'; shot.job = ''; shot.url = ''; shot.note = MAYBE; // kept first: when the page closes during the send, nobody can say whether it started
     return Promise.resolve(o.keep()).then(function (kept) {
       if (!kept) { Object.keys(was).forEach(function (k) { shot[k] = was[k]; }); throw Object.assign(new Error('Your Syok storage could not save this film, and the clips are kept there. Nothing was sent and nothing was charged.'), { unsent: true }); }
-      return o.api(BASE + 'film', { method: 'POST', body: f.body, headers: { 'Content-Type': f.type } }); }).then(function (r) {
+      var turn = shot.turn = (shot.turn || 0) + 1, asked = o.api(BASE + 'film', { method: 'POST', body: f.body, headers: { 'Content-Type': f.type } }), over = false;
+      // An answer after the time limit still counts: the clip is paid, so its job is written down.
+      asked.then(function (r) { if (over && shot.turn === turn && shot.state === 'unsure' && r && JOB.test(r.job || '')) { shot.state = 'sent'; shot.job = r.job; shot.note = 'This clip did start. Press Check again: that is free.'; o.keep(); } }, function () { /* said below */ });
+      return within(asked, o.limit || 120000).catch(function (e) { over = true; throw e; }); }).then(function (r) {
       if (!r || !JOB.test(r.job || '')) return; // stays "unsure"
       shot.state = 'sent'; shot.job = r.job; shot.note = '';
     }, function (e) {
@@ -122,14 +127,14 @@
     function end(state, note) { shot.state = state; shot.note = note || ''; return Promise.resolve(o.keep()).then(function () { return shot; }); }
     function later(note) { shot.note = note; return Promise.resolve(o.keep()).then(function () { return shot; }); } // still "sent": can be read again
     function save(left) {
-      return o.api(BASE + 'save/' + shot.job, { method: 'POST', body: '{}' }).then(function (r) {
+      return within(o.api(BASE + 'save/' + shot.job, { method: 'POST', body: '{}' }), 120000).then(function (r) {
         var u = r && r.file && r.file.url; if (!/^https:\/\/[^\s"'<>]+$/.test(u || '')) throw new Error('Your storage did not give a link.');
         shot.url = u; return end('done');
       }).catch(function (e) { return left > 0 ? wait(4000).then(function () { return save(left - 1); }) : later('The clip is ready on Modal but could not be copied to your storage (' + text(e) + '). Press Check again: that is free.'); });
     }
     function step() {
       if (++n > 720) return later('This clip takes very long. Press Check again later: that is free.'); // an hour
-      return o.api(BASE + 'status/' + shot.job).then(function (s) {
+      return within(o.api(BASE + 'status/' + shot.job), 90000).then(function (s) {
         var w = s && s.kind === 'film' && s.swap; if (!w) throw new Error('The answer could not be read.');
         misses = 0;
         if (w.state === 'done') return save(2);
