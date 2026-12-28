@@ -544,9 +544,9 @@
     var M = u * 0.075, capH = H * (tall ? 0.13 : 0.17), capY = H - capH - (tall ? H * 0.085 : u * 0.06);
     var top = tall ? H * 0.09 : u * 0.07, inA = i === 0 ? 1 : easeOut(a / 0.4); // the first frame is the thumbnail, so its words are there from the start
     // Areas: words on top and the picture under them (tall), or side by side (wide).
-    var hasArt = !!pic || s.kind === 'question';
-    var words = tall ? { x: M, y: top, w: W - 2 * M, h: H * (hasArt ? 0.22 : 0.5) } : { x: M, y: top, w: hasArt ? W * 0.44 : W - 2 * M, h: capY - top - u * 0.03 };
-    var art = tall ? { x: M, y: top + words.h + H * 0.02, w: W - 2 * M, h: capY - (top + words.h) - H * 0.05 } : { x: W * 0.52, y: top, w: W * 0.42, h: capY - top - u * 0.03 };
+    var hasArt = !!pic || s.kind === 'question', wide = who && pics.places && pics.places[s.place]; // a drawn place gets more room
+    var words = tall ? { x: M, y: top, w: W - 2 * M, h: H * (wide ? 0.18 : hasArt ? 0.22 : 0.5) } : { x: M, y: top, w: hasArt ? W * 0.44 : W - 2 * M, h: capY - top - u * 0.03 };
+    var art = tall ? { x: wide ? M * 0.5 : M, y: top + words.h + H * 0.02, w: W - (wide ? M : 2 * M), h: capY - (top + words.h) - H * (wide ? 0.025 : 0.05) } : { x: W * 0.52, y: top, w: W * 0.42, h: capY - top - u * 0.03 };
     if (!hasArt && tall) { words.y = H * 0.16; }
     var acx = art.x + art.w / 2, acy = art.y + art.h / 2, asz = Math.min(art.w, art.h) * 0.84;
 

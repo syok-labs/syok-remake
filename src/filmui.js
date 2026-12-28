@@ -242,9 +242,11 @@
       (f.places || []).forEach(function (p, k) { if (p.draw && f.scenes.some(function (s) { return s.place === k && s.move; })) jobs.push({ k: k, spec: p, key: 'place|' + p.draw, place: true }); });
       var need = jobs.some(function (j) { return !pics[j.key]; });
       return (need ? askFree(deps.api).then(function (a) { return a.pictures; }) : Promise.resolve(true)).then(draw);
-      function draw(free) { return jobs.reduce(function (p, job, n, all) {
-        return p.then(function () {
-          if (signal.aborted) return;
+      function draw(free) {
+        var at = 0, all = jobs; // two at a time: a film has up to ten pictures, and each takes about ten seconds
+        function next() { return at < jobs.length && !signal.aborted ? one(jobs[at], at++).then(next) : Promise.resolve(); }
+        return Promise.all([next(), next()]).then(function () { return { list: shown, missed: missed, total: Object.keys(used).length, plan: !free }; });
+        function one(job, n) {
           var spec = job.spec, key = job.key, k = job.k, into = job.place ? shown.places : shown;
           if (free) say('Drawing picture ' + (n + 1) + ' of ' + all.length + ' (free)\u2026');
           var spare = null; // a picture on a dull background is hard to cut out cleanly: ask once more, and keep it only for when nothing better comes
@@ -252,7 +254,7 @@
           function get(tries) {
             var saved = pics[key];
             if (!saved && !free) { if (!job.place) missed++; return Promise.resolve(); }
-            return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', prompt: job.place ? F.placePrompt(spec, other) : F.picturePrompt(spec, other) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }, function (e) { e.no = refused(e); return new Promise(function (ok, bad) { setTimeout(function () { e.busy = !e.no; bad(e); }, tries > 0 && !e.no ? deps.pause || 2500 : 0); }); }))
+            return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', maker: job.place ? 'builtin' : undefined, prompt: job.place ? F.placePrompt(spec, other) : F.picturePrompt(spec, other) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }, function (e) { e.no = refused(e); return new Promise(function (ok, bad) { setTimeout(function () { e.busy = !e.no; bad(e); }, tries > 0 && !e.no ? deps.pause || 2500 : 0); }); }))
               .then(function (src) { return (job.place ? K.preparePlace(src) : K.preparePicture(src, ink, null, F.screenOf(spec))).then(function (x) {
                 if (x.murky && !saved && !spare && tries > 0 && !signal.aborted) { spare = { src: src, x: x }; other++; return get(tries - 1); }
                 pics[key] = src; into[k] = x;
@@ -260,8 +262,8 @@
               .catch(function (e) { delete pics[key]; if (!e.busy) other++; var left = e.no && more-- > 0 ? tries : tries - 1; if (left >= 0 && !signal.aborted) return get(left); if (spare) { pics[key] = spare.src; into[k] = spare.x; } else if (!job.place) missed++; });
           }
           return get(job.place ? 1 : 2);
-        });
-      }, Promise.resolve()).then(function () { return { list: shown, missed: missed, total: Object.keys(used).length, plan: !free }; }); }
+        }
+      }
     }
     /** Did a picture maker refuse the words themselves? Then the same words will never work. */
     function refused(e) { try { return /nsfw|\b8007\b|content.?policy|safety (filter|system)/i.test(JSON.stringify((e.data && e.data.attempts) || '')); } catch (x) { return false; } }
