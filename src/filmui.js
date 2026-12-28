@@ -21,17 +21,20 @@
   }
   /** The words, from the user's free AI connections only. One more try when the reply is not usable or does not come: the free AIs count
       requests by the minute, so when the first one was full, the second try is usually answered in seconds. */
+  /** Room for the reply. Without it a free AI stops at about 3,000 tokens, thinking included, in the middle of a long film. More than this
+      and Groq's free plan (8,000 a minute, the question included) refuses the request. */
+  var ROOM = 4500;
   function writePlan(api, film, o, slow) {
     var p = film.planPrompt(o), wait = o.wait || [45000, 100000];
     function ask(extra, ms, last) {
       return inTime(function (signal) {
-        return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', temperature: 0.5, messages: [{ role: 'system', content: p.system + extra }, { role: 'user', content: p.user }] }) });
+        return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', maxTokens: ROOM, temperature: 0.5, messages: [{ role: 'system', content: p.system + extra }, { role: 'user', content: p.user }] }) });
       }, ms).then(function (r) { return film.readPlan(String((r && r.text) || ''), Object.assign({}, o, { last: last })); });
     }
     /** One more free look at a story, to correct who is shown, how it moves and the spelling. Without a usable answer the first plan stays. */
     function checked(first) {
       var c = film.checkPrompt && film.checkPrompt(first, o); if (!c || o.check === false) return first;
-      return inTime(function (signal) { return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', temperature: 0.3, messages: [{ role: 'system', content: c.system }, { role: 'user', content: c.user }] }) }); }, 45000)
+      return inTime(function (signal) { return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', maxTokens: ROOM, temperature: 0.3, messages: [{ role: 'system', content: c.system }, { role: 'user', content: c.user }] }) }); }, 45000)
         .then(function (r) { var now = film.readPlan(String((r && r.text) || ''), Object.assign({}, o, { last: false })); return film.better(first, now) ? now : first; }).catch(function () { return first; });
     }
     return ask('', wait[0]).catch(function (e) {

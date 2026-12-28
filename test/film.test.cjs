@@ -228,3 +228,7 @@ test('the second look: it is told what each scene shows, never for a game, and i
   const less = story(); less.pictures.pop(); assert.strictEqual(F.better(f, F.readPlan(less, { seconds: 15 })), false); const short = story(); short.scenes.push(short.scenes[1]); assert.strictEqual(F.better(f, F.readPlan(short, { seconds: 15 })), false);
 });
 test('Latin letters and the apostrophe never come from a Chinese font', () => { const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/film.js'), 'utf8'), l = /px Inter[^']*/.exec(src)[0]; assert.ok(l.indexOf('Segoe UI') > 0 && l.indexOf('Arial') < l.indexOf('PingFang') && l.indexOf('Arial') < l.indexOf('YaHei')); });
+test('a plan that lost its last scenes is refused, also the last time; a few scenes less is fine', () => {
+  const build = Array.from({ length: 10 }, (x, i) => ({ kind: i ? 'fact' : 'title', seconds: 3, does: 'x', role: 'fact' })), p = story(); assert.throws(() => F.readPlan(p, { seconds: 30, build, last: true }), /too few scenes/);
+  const eight = story(); while (eight.scenes.length < 8) eight.scenes.splice(1, 0, { ...eight.scenes[1] }); assert.strictEqual(F.readPlan(eight, { seconds: 30, build }).scenes.length, 8);
+});
