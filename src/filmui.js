@@ -21,9 +21,9 @@
   }
   /** The words, from the user's free AI connections only. One more try when the reply is not usable or does not come: the free AIs count
       requests by the minute, so when the first one was full, the second try is usually answered in seconds. */
-  /** Room for the reply. Without it a free AI stops at about 3,000 tokens, thinking included, in the middle of a long film. More than this
+  /** Room for the reply. Without it a free AI stops at about 3,000 tokens, thinking included, in the middle of a long film (4,400 were used for ten scenes). More than this
       and Groq's free plan (8,000 a minute, the question included) refuses the request. */
-  var ROOM = 4500;
+  var ROOM = 5000;
   function writePlan(api, film, o, slow) {
     var p = film.planPrompt(o), wait = o.wait || [45000, 100000];
     function ask(extra, ms, last) {
