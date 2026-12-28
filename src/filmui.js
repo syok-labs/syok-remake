@@ -437,16 +437,26 @@
     function freeChat(body, ms) {
       return inTime(function (signal) { return deps.api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify(Object.assign({ bare: true, privateChat: true, suits: 'general' }, body)) }); }, ms).then(function (r) { return String((r && r.text) || ''); });
     }
+    function askPlan(p, n) {
+      var usable = null; // complete, only not as good as asked: better than nothing when the free AI does not answer again
+      function ask(extra, left) {
+        return freeChat({ maxTokens: ROOM, temperature: 0.5, messages: [{ role: 'system', content: p.system + extra }, { role: 'user', content: p.user }] }, left ? 60000 : 100000).then(function (t) { return RF.readPlan(t, n, p.about); }).catch(function (e) {
+          if (e && e.shots) usable = e.shots;
+          if (!left || (e && e.status && e.status !== 408)) { if (usable) return usable; throw e; } return ask('\nYour last reply could not be used: ' + msg(e) + ' Send only the complete JSON object, in English, without any person.', left - 1);
+        });
+      }
+      return ask('', 2);
+    }
+    /** "Try this clip again" gets new words first, or the same fault would be paid for twice. The old words stay when no new ones come. */
+    function planAgain(i) {
+      say(name(i) + ': planning it in another way (free)\u2026'); var f = film, s = real.shots[i];
+      return askPlan(RF.againPrompt(film, real, i), 1).then(function (x) { if (film === f && real && real.shots[i] === s) { s.photo = x[0].photo; s.action = x[0].action; } }, function () { /* the old words stay */ });
+    }
     /** What each clip shows, written once by a free AI, before anything is paid. */
     function planClips() {
       if (real) return Promise.resolve();
       var ids = RF.pick(film), p = RF.planPrompt(film, ids, (last && last.o) || {}), f = film;
-      function ask(extra, left) {
-        return freeChat({ maxTokens: ROOM, temperature: 0.5, messages: [{ role: 'system', content: p.system + extra }, { role: 'user', content: p.user }] }, left ? 60000 : 100000).then(function (t) { return RF.readPlan(t, ids.length); }).catch(function (e) {
-          if (!left || (e && e.status && e.status !== 408)) throw e; return ask('\nYour last reply could not be used: ' + msg(e) + ' Send only the complete JSON object, in English, without any person.', left - 1);
-        });
-      }
-      return ask('', 2).then(function (shots) { if (film === f) real = { ids: ids, shots: shots.map(function (s) { return { photo: s.photo, action: s.action, state: 'wait', job: '', url: '', note: '' }; }) }; });
+      return askPlan(p, ids.length).then(function (shots) { if (film === f) real = { ids: ids, shots: shots.map(function (s) { return { photo: s.photo, action: s.action, state: 'wait', job: '', url: '', note: '' }; }) }; });
     }
     /** A free start picture without people or lettering: up to four tries. */
     function startPicture(shot) {
@@ -493,7 +503,7 @@
       if (q('[data-step="2"]').hidden) step(2); say('Tick both boxes first: where you are, and that you have read the price. Nothing was sent.'); q(q('.rmk-foutside').checked ? '.rmk-fread' : '.rmk-foutside').focus(); return false;
     }
     /** Everything that can be checked for free is checked before the first cent. */
-    function pay(list) {
+    function pay(list, again) {
       if (busy || !film || !RF) return Promise.resolve();
       if (!ticked()) return Promise.resolve();
       return working(function () {
@@ -506,7 +516,7 @@
         }).then(function (able) { if (!able) throw new Error(K.NOT_ABLE); return askFree(deps.api); }).then(function (a) {
           if (!a.pictures) throw new Error('Picture making is not part of your Syok plan, and every clip starts from a picture. Nothing was sent.');
           if (!real) say('Planning the clips (free)\u2026'); return planClips();
-        }).then(function () { return sendRow(list()); }).then(function () {
+        }).then(function () { return again ? planAgain(list()[0]) : null; }).then(function () { return sendRow(list()); }).then(function () {
           var s = real.shots[now]; if (s.state !== 'done' || s.note) return s.note || 'Stopped. Nothing more was sent.';
           if (ready() === real.shots.length && real.shots.length > 1) return join();
           return stopping ? 'Stopped. ' + ready() + ' of ' + real.shots.length + ' clips are ready.' : real.shots.length > 1 ? 'Your clip is ready. Watch it before you decide about the rest.' : 'Your clip is ready.';
@@ -563,7 +573,7 @@
     wire('.rmk-fhow', 'change', function (e) { if (e.target.name !== uid + 'h') return; drawHow(); say(chosen() ? 'Real footage starts with 1 test clip. Read the price, tick both boxes, then press ' + q('.rmk-ftest').textContent + '. Nothing is spent before that.' : 'Check the words, then press Make the video.'); });
     wire('.rmk-ftest', 'click', function () { takeEdits(); if (real && real.shots.some(function (s) { return s.state !== 'wait'; })) { showClips(); return; } return pay(function () { return [0]; }); });
     wire('.rmk-frest', 'click', function () { return pay(function () { return real.shots.map(function (s, i) { return i; }).filter(function (i) { return real.shots[i].state === 'wait'; }); }); });
-    wire('.rmk-fretry', 'click', function () { var i = now; return pay(function () { return [i]; }); });
+    wire('.rmk-fretry', 'click', function () { var i = now; return pay(function () { return [i]; }, true); });
     wire('.rmk-fnums', 'click', function (e) { var b = e.target.closest('[data-clip]'); if (b && !busy) { now = +b.getAttribute('data-clip'); showClips(); } });
     wire('.rmk-fcheck', 'click', checkClip); wire('.rmk-fjoin', 'click', function () { if (!busy) return working(join); });
     wire('.rmk-fdrawn', 'click', function () { step(2); pickHow('drawn'); say('Press Make the video for the free drawn film. Your clips stay with this film.'); });
