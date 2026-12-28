@@ -91,6 +91,13 @@
     });
   }
 
+  /** Are MiniMax H3's film files on the user's Modal account? true, false (one download, the first time only) or null (no answer). No graphics card. */
+  function filesThere(api) {
+    return within(api(BASE + 'health'), 60000).then(function (h) { return h && h.film && typeof h.film.ready === 'boolean' ? h.film.ready : null; }, function () { return null; });
+  }
+  var LOADING = 'First time only: Modal is downloading the film model\u2019s files (about 23 GB) to your account. No clip was started and no graphics card was used. Press the button again in about half an hour. You can close this page: this film stays open for you.';
+  var FIRST = 'First time only: Modal must download the film model\u2019s files first (about 23 GB, about half an hour, no graphics card). The button starts that if it has not started yet; when the files are there, press it again for the clip.';
+
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   /** A request that never answers must not freeze the page. */
   function within(p, ms) { var t; return Promise.race([p, new Promise(function (ok, bad) { t = setTimeout(function () { bad(Object.assign(new Error('No answer came in time.'), { status: 0 })); }, ms); })]).finally(function () { clearTimeout(t); }); }
@@ -122,6 +129,10 @@
       shot.state = 'sent'; shot.job = r.job; shot.note = '';
     }, function (e) {
       if (e && e.unsent) throw e;
+      if (e && e.status === 409 && e.data && e.data.weights === 'downloading') { // nothing was made: the clip simply still has to be sent
+        Object.keys(was).forEach(function (k) { shot[k] = was[k]; }); if (shot.state === 'failed' || shot.state === 'unsure') { shot.state = 'wait'; shot.note = ''; }
+        return keepWell(o).then(function () { throw Object.assign(new Error(LOADING), { unsent: true, loading: true }); });
+      }
       var st = e && e.status;
       if (st === 451) { shot.state = 'failed'; shot.note = TERRITORY + ' Nothing was sent.'; }
       else if (st >= 400 && st < 500 && st !== 408) { shot.state = 'failed'; shot.note = text(e) + ' No clip was started.'; }
@@ -161,6 +172,7 @@
     return { made: real.made === true, ids: ids, shots: real.shots.map(function (x) {
       x = x || {}; var s = { photo: clean(x.photo, 420), action: clean(x.action, 300), state: STATES.indexOf(x.state) >= 0 ? x.state : 'wait', job: JOB.test(x.job || '') ? x.job : '', url: /^https:\/\/[^\s"'<>]{1,400}$/.test(x.url || '') ? x.url : '', note: clean(x.note, 260) };
       var od = x.old; if (od && JOB.test(od.job || '') && /^https:\/\/[^\s"'<>]{1,400}$/.test(od.url || '')) s.old = { job: od.job, url: od.url };
+      if (s.state === 'failed' && !s.job && !s.old) { s.state = 'wait'; s.note = ''; } // refused before anything was made
       if (s.state === 'done' && !s.url) s.state = s.job ? 'sent' : 'wait'; if (s.state === 'sent' && !s.job) s.state = 'unsure'; return s;
     }) };
   }
@@ -226,5 +238,5 @@
     f.lines.forEach(function (l, i) { var yy = top + (i + 0.5) * f.lh; ctx.strokeText(l, W / 2, yy); ctx.fillText(l, W / 2, yy); });
   }
 
-  return { EACH: EACH, SECONDS: SECONDS, MAX_SHOTS: MAX_SHOTS, TICK: TICK, TERRITORY: TERRITORY, price: price, pick: pick, why: why, shotOf: shotOf, spans: spans, crop: crop, LOOK_AT: LOOK_AT, readLook: readLook, openReel: openReel, draw: draw, planPrompt: planPrompt, readPlan: readPlan, photoPrompt: photoPrompt, clipPrompt: clipPrompt, form: form, ready: ready, send: send, follow: follow, readSaved: readSaved, filmOf: filmOf };
+  return { EACH: EACH, SECONDS: SECONDS, MAX_SHOTS: MAX_SHOTS, TICK: TICK, TERRITORY: TERRITORY, price: price, pick: pick, why: why, shotOf: shotOf, spans: spans, crop: crop, LOOK_AT: LOOK_AT, readLook: readLook, openReel: openReel, draw: draw, planPrompt: planPrompt, readPlan: readPlan, photoPrompt: photoPrompt, clipPrompt: clipPrompt, form: form, ready: ready, filesThere: filesThere, FIRST: FIRST, LOADING: LOADING, send: send, follow: follow, readSaved: readSaved, filmOf: filmOf };
 });
