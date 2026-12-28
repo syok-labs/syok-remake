@@ -83,10 +83,10 @@
         '<select class="rmk-flen" aria-label="Length">' + opts([['', 'Length: auto']].concat(F.LENGTHS.map(function (n) { return [String(n), n + ' s']; })), '') + '</select>' +
         '<select class="rmk-flang" aria-label="Language">' + opts(LANGS.map(function (l) { return [l, l]; }), lang) + '</select>' +
         '<button type="button" class="rmk-btn rmk-primary rmk-fwrite">Write my version</button></div>' +
-        '<p class="rmk-note">Free: with a YouTube link, your free Google Gemini connection first watches the video to learn how it is built. Then your free AI connections write new words. The new video is drawn from scratch, with no people and no words or pictures from the original.</p>' +
+        '<p class="rmk-note">Free: with a YouTube link or your own clip, your free Google Gemini connection first watches the video to learn how it is built. Then your free AI connections write new words. The new video is drawn from scratch, with no people and no words or pictures from the original.</p>' +
       '</section>' +
       '<section class="rmk-fcard" data-step="2" aria-label="Step 2 of 3: check the words" hidden>' +
-        '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><p class="rmk-fhelp rmk-fsrc" hidden></p><div class="rmk-frows"></div>' +
+        '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><p class="rmk-fhelp rmk-fsrc" hidden></p><p class="rmk-fhelp rmk-fidea" hidden></p><div class="rmk-frows"></div>' +
         '<div class="rmk-fvoicebox"><label class="rmk-flabel" for="' + uid + 'v">Voice</label><select class="rmk-fvoice" id="' + uid + 'v"></select>' +
         '<input type="file" class="rmk-fsound" accept="audio/*" aria-label="Your sound file" hidden><p class="rmk-note rmk-fvnote"></p></div>' +
         '<fieldset class="rmk-fhow" hidden><legend>How should it look?</legend><div class="rmk-fcards">' +
@@ -109,7 +109,11 @@
         '<div class="rmk-fmore"><label class="rmk-flabel" for="' + uid + 'l">Try another look</label><div class="rmk-frow"><select class="rmk-flook2" id="' + uid + 'l">' + opts(Object.keys(F.LOOKS).map(function (k) { return [k, F.LOOKS[k].label]; }), '') + '</select><button type="button" class="rmk-btn rmk-fredo">Make it</button></div></div></div></div></section>' +
       '<div class="rmk-fprog" hidden><progress max="1" value="0" aria-label="Making the video"></progress><button type="button" class="rmk-btn rmk-sm rmk-fstop">Stop</button></div>';
     var q = function (s) { return host.querySelector(s); }, st = deps.status;
-    var lk = q('.rmk-flink'); lk.innerHTML = '<label class="rmk-flabel" for="' + esc(deps.link.id) + '">Post link</label>'; lk.appendChild(deps.link); deps.link.placeholder = 'Paste a post link (optional)';
+    var lk = q('.rmk-flink'); lk.innerHTML = '<label class="rmk-flabel" for="' + esc(deps.link.id) + '">Post link</label>'; lk.insertAdjacentHTML('beforeend', '<div class="rmk-fref"><button type="button" class="rmk-btn rmk-fplus" aria-label="Add your own clip as the original" title="Add your own clip">+</button></div>' +
+      '<input type="file" class="rmk-fclipin" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm" aria-label="Your own clip" hidden>' +
+      '<div class="rmk-fmine" hidden><span class="rmk-fmname"></span><button type="button" class="rmk-btn rmk-sm rmk-fmoff" aria-label="Remove your clip">Remove</button></div><p class="rmk-note rmk-fmnote" hidden></p>');
+    q('.rmk-fref').appendChild(deps.link); var canClip = !!(deps.saveVideo && deps.orders && deps.orders.newId && deps.reader && deps.reader.watchClip); q('.rmk-fplus').hidden = !canClip;
+    deps.link.placeholder = canClip ? 'Paste a link, or + your own clip' : 'Paste a post link (optional)';
     host.appendChild(st); st.hidden = false;
 
     function say(t) { st.textContent = t; }
@@ -205,7 +209,7 @@
     }
     function store(extra) {
       if (!deps.orders || !deps.saveOrder || !film) return Promise.resolve(null);
-      order = deps.orders.makeFilm(Object.assign({ id: order && order.id, createdAt: order && order.createdAt, link: last && last.link, film: real ? Object.assign({}, film, { real: real }) : film, frames: order ? order.frames : [], video: order && order.video }, extra || {}), Date.now(), Math.random());
+      order = deps.orders.makeFilm(Object.assign({ id: order ? order.id : nextId, createdAt: order && order.createdAt, link: last && last.link, film: real ? Object.assign({}, film, { real: real }) : film, frames: order ? order.frames : [], video: order && order.video }, extra || {}), Date.now(), Math.random());
       var o = order; if (!o) return Promise.resolve(null);
       saving++; tail = tail.then(function () { return deps.saveOrder(o); }).catch(function () { return null; }).then(function (x) { saving--; if (o === order) filmKept = !!x; return x; }); mark(); // one after another: two saves of one film at once could remove each other's file
       return tail;
@@ -215,7 +219,7 @@
     function shown() { var el = host.querySelector('[data-step]:not([hidden])'); return el ? el.getAttribute('data-step') : '1'; }
     function nowOpen() {
       var w = { v: 1, id: film && order ? order.id : '', step: shown(), link: deps.link.value.trim().slice(0, 2000), change: q('.rmk-fchange').value.slice(0, 4000), len: q('.rmk-flen').value, shape: q('.rmk-fshape').value, look: q('.rmk-flook').value, lang: q('.rmk-flang').value,
-        how: chosen() ? 'real' : 'drawn', voice: VO && q('.rmk-fvoice').value !== 'file' ? q('.rmk-fvoice').value : '', making: !!busy && !real, words: null };
+        how: chosen() ? 'real' : 'drawn', voice: VO && q('.rmk-fvoice').value !== 'file' ? q('.rmk-fvoice').value : '', making: !!busy && !real, words: null, clip: mine && mine.fid ? { id: mine.id, fid: mine.fid, name: mine.name, used: mine.used } : null };
       if (film) w.words = film.scenes.map(function (s, i) { function v(k, n) { var el = host.querySelector('.rmk-frows [data-i="' + i + '"][data-k="' + k + '"]' + (n == null ? '' : '[data-n="' + n + '"]')); return el ? el.value.slice(0, 200) : ''; } return { big: v('big'), say: v('say'), items: (s.items || []).map(function (x, n) { return v('item', n); }) }; });
       return w;
     }
@@ -232,6 +236,7 @@
     function restore(got) {
       if (armed || busy || writing || film) { arm(); return false; } // the user has already started something here
       var w = got && got.open, o = got && got.order; arm(); if (!w) return false;
+      var c = w.clip; if (canClip && !mine && c && /^[rob][a-f0-9]{32}$/.test(c.fid || '') && /^r[a-z0-9]{6,20}$/.test(c.id || '')) { mine = { id: c.id, fid: c.fid, name: String(c.name || 'clip').slice(0, 80), used: c.used === true, going: null }; drawMine(); }
       function put(sel, v) { var el = q(sel); if (typeof v === 'string' && Array.prototype.some.call(el.options, function (x) { return x.value === v; })) el.value = v; }
       if (o && o.film && !(w.step === '3' && o.video && !(Date.now() - w.at < 36e5))) { // a finished video from earlier stays under All tasks
         wantVoice = String(w.voice || ''); if (!api.open(o, true)) return false;
@@ -248,12 +253,42 @@
         if (busy == null && real && real.shots[now].state === 'sent') checkClip();
         return true;
       }
-      if (!(w.step === '3' && o) && (w.link || w.change)) { // before the words, or the film itself could not be saved
+      if (!(w.step === '3' && o) && (w.link || w.change || mine)) { // before the words, or the film itself could not be saved
         put('.rmk-flen', w.len); put('.rmk-fshape', w.shape); put('.rmk-flook', w.look); put('.rmk-flang', w.lang); q('.rmk-fchange').value = String(w.change || '').slice(0, 4000); deps.link.value = String(w.link || '').slice(0, 2000); say('Opened where you left off.'); return true;
       }
       return false;
     }
 
+    // ---------- the user's own clip as the original: kept in their own storage, watched by their own Google Gemini ----------
+    var mine = null, nextId = ''; // mine: { id (of the film it will belong to), fid, name, used, going (a promise while it is being saved) }
+    var FREE_NOTE = 'Kept in your own Syok storage. When you press Write my version, your own Google Gemini watches it to learn only how it is built, and the copy at Google is deleted right after. On Google\u2019s free plan Google may use what it sees to improve its products, so nothing private. With a link as well, your clip is the one that is followed.';
+    function drawMine() { q('.rmk-fmine').hidden = q('.rmk-fmnote').hidden = !mine; if (!mine) return; q('.rmk-fmname').textContent = 'Your clip: ' + mine.name + (mine.going ? ' (saving\u2026)' : ''); q('.rmk-fmnote').textContent = FREE_NOTE; }
+    function takeClip(file) {
+      if (!file || busy || writing) return Promise.resolve();
+      var name = String(file.name || 'clip').slice(0, 80);
+      if (!/^video\//.test(file.type) && !/\.(mp4|mov|m4v|webm)$/i.test(file.name || '')) { say('That is not a video. Choose an MP4, MOV or WebM clip.'); return Promise.resolve(); }
+      if (file.size > 90 * 1024 * 1024) { say('That clip is over 90 MB. Use a shorter or smaller copy.'); return Promise.resolve(); }
+      if (!/^video\//.test(file.type)) file = new Blob([file], { type: /\.mov$/i.test(file.name) ? 'video/quicktime' : /\.webm$/i.test(file.name) ? 'video/webm' : 'video/mp4' });
+      dropMine(); var m = mine = { id: deps.orders.newId(Date.now(), Math.random()), fid: '', name: name, used: false, going: null };
+      say('Saving your clip to your Syok storage\u2026');
+      m.going = deps.saveVideo(m.id, file).then(function (v) {
+        m.going = null; m.fid = v.fid; if (mine !== m) { forget(v.fid); return; } // removed while it was on its way
+        arm(); mark(); drawMine(); if (!writing) say('Your clip is ready. Say what should be different, then press Write my version.');
+      }, function (e) { m.going = null; if (mine !== m) return; mine = null; drawMine(); say('Your clip could not be saved: ' + msg(e)); });
+      drawMine(); return m.going;
+    }
+    function forget(fid) { if (fid && deps.dropVideo) Promise.resolve(deps.dropVideo(fid)).catch(function () { /* stays in the storage */ }); }
+    /** Taken off the screen. A clip no film was written from is deleted; one with a film stays with that film. */
+    function dropMine() { var m = mine; mine = null; if (m && !m.used) forget(m.fid); drawMine(); }
+    function watchMine() {
+      var m = mine, key = 'clip:' + m.fid; if (watched[key]) return Promise.resolve(watched[key]);
+      return inTime(function () { return deps.reader.watchClip(m.fid, deps.api); }, 200000).then(function (w) { if (w.ok) watched[key] = w; return w; }, function () { return { ok: false, error: 'Google Gemini did not finish watching in time.' }; });
+    }
+    /** The prompt enhancer: a free AI fills in what a short wish leaves open. Never stops the work; without an answer the wish goes on as it is. */
+    function clearer(o) {
+      var p = F.enhancePrompt && F.enhancePrompt(o); if (!p) return Promise.resolve();
+      return freeChat({ maxTokens: 1500, temperature: 0.6, messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }] }, 25000).then(function (t) { o.brief = F.readBrief(t); }, function () { /* the user's own words are enough */ });
+    }
     /** How the original is built. One video is watched once: Write again uses the same notes. Never stops the work. */
     function watch(link) {
       if (watched[link]) return Promise.resolve(watched[link]);
@@ -261,17 +296,22 @@
     }
     /** Step 2 says what was followed, so it can be compared with the original. */
     function source(o) {
+      var idea = q('.rmk-fidea'); idea.hidden = !(o && o.brief); idea.textContent = o && o.brief ? 'Your idea, made clearer for the writer: ' + o.brief : '';
       var n = o && film && film.follows ? o.notes : null, el = q('.rmk-fsrc'); el.hidden = !n;
       el.textContent = n ? 'Built like the original (' + (n.format ? n.format + ', ' : '') + n.scenes.length + ' parts in ' + Math.round(n.seconds) + ' s): yours has ' + film.scenes.length + ' parts in ' + film.seconds + ' s, in the same order and with a similar rhythm.' + (film.scenes.length < n.scenes.length ? ' Some parts were joined or left out to fit.' : '') : '';
     }
 
     function write() {
       var link = deps.link.value.trim(), change = q('.rmk-fchange').value.trim(), my = ++seq;
-      if (!link && change.length < 8) { say('Paste a link, or describe the video you want in the box.'); q('.rmk-fchange').focus({ preventScroll: true }); bring(st); return Promise.resolve(); }
+      if (!link && !mine && change.length < 8) { say('Paste a link, or describe the video you want in the box.'); q('.rmk-fchange').focus({ preventScroll: true }); bring(st); return Promise.resolve(); }
       var o = { change: change, seconds: +q('.rmk-flen').value || 30, aspect: q('.rmk-fshape').value, look: q('.rmk-flook').value, language: q('.rmk-flang').value };
-      var plan = link && deps.reader ? deps.reader.readPlan(link, {}) : null, tube = !!plan && plan.ok && plan.platform === 'youtube';
-      arm(); lock(true); writing = true; say(tube ? 'Your free Google Gemini is watching the original (usually under a minute)\u2026' : link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026'); bring(st);
-      return askFree(deps.api).then(function () { return link && deps.reader ? Promise.all([deps.reader.readYouTube(link, deps.api), tube ? watch(plan.canonicalUrl) : { ok: false, error: '' }]) : [{ ok: false }, { ok: false, error: '' }]; }).then(function (both) {
+      var plan = link && deps.reader ? deps.reader.readPlan(link, {}) : null, tube = !!plan && plan.ok && plan.platform === 'youtube', own = mine;
+      arm(); lock(true); writing = true; say(own ? (own.going ? 'Saving your clip first\u2026' : 'Your own Google Gemini is watching your clip (usually under a minute)\u2026') : tube ? 'Your free Google Gemini is watching the original (usually under a minute)\u2026' : link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026'); bring(st);
+      return askFree(deps.api).then(function () { return own && own.going; }).then(function () {
+        if (own && mine !== own) throw new Error('Your clip could not be saved. Add it again, or write without it.');
+        if (own) say('Your own Google Gemini is watching your clip (usually under a minute)\u2026');
+        return Promise.all([link && deps.reader ? deps.reader.readYouTube(link, deps.api) : { ok: false }, own ? watchMine() : tube ? watch(plan.canonicalUrl) : { ok: false, error: '' }]);
+      }).then(function (both) {
         var r = both[0], w = both[1];
         if (my !== seq) return;
         if (w.ok) {
@@ -279,19 +319,23 @@
           o.notes = w.notes; o.build = F.follow(w.notes, o.seconds);
           if (!o.build) w = { ok: false, error: '' }; // nothing to follow in it
         }
-        if (link && !r.ok && !w.ok) {
+        if (own && !w.ok) {
+          if (change.length < 8 && !r.ok) { say('Your clip could not be watched. ' + (w.error ? w.error + ' ' : '') + 'Describe the video in the box, then press Write my version. Nothing was charged.'); lock(false); q('.rmk-fchange').focus(); return; }
+          o.note = 'Your clip could not be watched, so this uses only your description. ' + (w.error ? w.error + ' ' : '');
+        } else if (link && !r.ok && !w.ok) {
           // Only YouTube titles can be read for free. Any other link still works from the user's own words.
           if (change.length < 8) { say((plan && plan.platform === 'youtube' ? r.error + ' ' : 'This link cannot be read for free. ') + 'Describe the video in the box, then press Write my version. Nothing was charged.'); lock(false); q('.rmk-fchange').focus(); return; }
           o.note = 'The link itself could not be read, so this uses only your description. ';
         }
         if (r.ok) o.title = r.title;
-        if (tube && r.ok && !w.ok) o.note = 'How the video is built could not be read, so this follows only its title. ' + (w.error ? w.error + ' ' : '');
+        if (!own && tube && r.ok && !w.ok) o.note = 'How the video is built could not be read, so this follows only its title. ' + (w.error ? w.error + ' ' : '');
         last = { link: plan && plan.canonicalUrl && /^https:/.test(plan.canonicalUrl) ? plan.canonicalUrl : '', o: o };
         say((w.ok ? 'Watched it: ' + (w.notes.format || 'done') + '. ' : r.ok ? 'Found: \u201C' + r.title + '\u201D. ' : o.note || '') + 'Writing your version (free, usually under a minute)\u2026');
-        return writePlan(deps.api, F, o, function () { if (my === seq) say('The free AI is slow right now. Trying once more\u2026'); }).then(function (f) {
-          if (my !== seq) return;
+        return clearer(o).then(function () { return my === seq ? writePlan(deps.api, F, o, function () { if (my === seq) say('The free AI is slow right now. Trying once more\u2026'); }) : null; }).then(function (f) {
+          if (my !== seq || !f) return;
           film = f; order = null; real = null; bytes = {}; now = 0; rows(); source(o); loadVoices(); step(2); lock(false); say((o.note || '') + 'Your words are ready. Check them, then press Make the video.');
-          return store();
+          if (own) { if (!own.used) nextId = own.id; own.used = true; } // the first film written from a clip owns it: deleting that film deletes the clip
+          var kept = store(); nextId = ''; return kept;
         });
       }).catch(function (e) { if (my !== seq) return; lock(false); say('The words could not be written: ' + msg(e) + ' Nothing was charged.'); }).then(function () { if (my === seq) writing = false; });
     }
@@ -583,7 +627,10 @@
     wire('.rmk-fwords', 'click', function () { rows(); step(2); say('Change the words, then press Make the video.'); });
     wire('.rmk-fredo', 'click', function () { film.look = q('.rmk-flook2').value; make(); });
     wire('.rmk-fdown', 'click', function () { unsaved = false; });
-    wire('.rmk-fnew', 'click', function () { unsaved = false; film = null; order = null; last = null; real = null; bytes = {}; now = 0; deps.link.value = ''; q('.rmk-fchange').value = ''; step(1); say(''); deps.link.focus(); });
+    wire('.rmk-fplus', 'click', function () { q('.rmk-fclipin').click(); });
+    wire('.rmk-fclipin', 'change', function () { var f = this.files && this.files[0]; this.value = ''; return takeClip(f); });
+    wire('.rmk-fmoff', 'click', function () { dropMine(); arm(); mark(); say('Your clip was removed.'); });
+    wire('.rmk-fnew', 'click', function () { unsaved = false; film = null; order = null; last = null; real = null; bytes = {}; now = 0; deps.link.value = ''; q('.rmk-fchange').value = ''; dropMine(); step(1); say(''); deps.link.focus(); });
     deps.link.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); q('.rmk-fchange').focus(); } });
 
     var api = {
@@ -594,7 +641,7 @@
       open: function (o, quiet) {
         if (busy || writing) { say('Something is still being made. Please wait or press Stop first.'); return false; }
         try { film = F.readPlan(o.film, { seconds: o.film.seconds, aspect: o.film.aspect, look: o.film.look, saved: true }); } catch (e) { say(msg(e)); return false; }
-        order = o; filmKept = true; last = { link: o.link, o: {} }; q('.rmk-flen').value = String(film.seconds); q('.rmk-fshape').value = film.aspect; deps.link.value = o.link || '';
+        if (!quiet) dropMine(); order = o; filmKept = true; last = { link: o.link, o: {} }; q('.rmk-flen').value = String(film.seconds); q('.rmk-fshape').value = film.aspect; deps.link.value = o.link || '';
         (o.frames || []).forEach(function (f) { var at = f.atSeconds, s = film.pictures[at], pl = (film.places || [])[at - 100]; if (pl) pics['place|' + pl.draw] = f.src; if (s) pics[s.name + '|' + s.draw] = f.src; });
         real = RF ? RF.readSaved(o.film.real, film) : null; bytes = {}; now = 0;
         if (real) for (var i = 0; i < real.shots.length; i++) if (real.shots[i].state !== 'wait') { now = i; if (real.shots[i].state === 'sent') break; }
@@ -606,7 +653,7 @@
       linkArrived: function () { if (!busy && !writing) { step(1); say('Your link is in the box. Say what should be different, then press Write my version.'); q('.rmk-fchange').focus(); } },
       busy: function () { return !!busy; },
       /** A finished video that is neither in the user's storage nor downloaded yet: it goes when the page goes. */
-      unsaved: function () { return unsaved; }
+      unsaved: function () { return unsaved || !!(mine && mine.going); }
     };
     return api;
   }
