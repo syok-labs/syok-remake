@@ -21,18 +21,27 @@
   }
   /** The words, from the user's free AI connections only. One more try when the reply is not usable or does not come: the free AIs count
       requests by the minute, so when the first one was full, the second try is usually answered in seconds. */
+  /** Room for the reply. Without it a free AI stops at about 3,000 tokens, thinking included, in the middle of a long film (4,400 were used for ten scenes). More than this
+      and Groq's free plan (8,000 a minute, the question included) refuses the request. */
+  var ROOM = 5000;
   function writePlan(api, film, o, slow) {
     var p = film.planPrompt(o), wait = o.wait || [45000, 100000];
     function ask(extra, ms, last) {
       return inTime(function (signal) {
-        return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', temperature: 0.5, messages: [{ role: 'system', content: p.system + extra }, { role: 'user', content: p.user }] }) });
+        return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', maxTokens: ROOM, temperature: 0.5, messages: [{ role: 'system', content: p.system + extra }, { role: 'user', content: p.user }] }) });
       }, ms).then(function (r) { return film.readPlan(String((r && r.text) || ''), Object.assign({}, o, { last: last })); });
+    }
+    /** One more free look at a story, to correct who is shown, how it moves and the spelling. Without a usable answer the first plan stays. */
+    function checked(first) {
+      var c = film.checkPrompt && film.checkPrompt(first, o); if (!c || o.check === false) return first;
+      return inTime(function (signal) { return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', maxTokens: ROOM, temperature: 0.3, messages: [{ role: 'system', content: c.system }, { role: 'user', content: c.user }] }) }); }, 45000)
+        .then(function (r) { var now = film.readPlan(String((r && r.text) || ''), Object.assign({}, o, { last: false })); return film.better(first, now) ? now : first; }).catch(function () { return first; });
     }
     return ask('', wait[0]).catch(function (e) {
       if (e && e.status && e.status !== 408) throw e; // the service said no: asking again would not help
       if (e && e.status) { if (slow) slow(); return ask('', wait[1], true); }
       return ask('\nYour last reply could not be used' + (/English/.test(String(e && e.message)) ? ': "english" and "draw" were not in English' : '') + '. Do not ask anything. Send only the complete JSON object.', wait[1], true);
-    });
+    }).then(checked);
   }
 
   /** Asked before anything runs. Only an up-to-date personal router, which honours "free only" for words AND pictures, says yes.
@@ -226,30 +235,35 @@
     }
 
     function getPictures(f, signal) {
-      var used = {}, ink = F.LOOKS[f.look].ink, missed = 0, shown = [];
+      var used = {}, ink = F.LOOKS[f.look].ink, missed = 0, shown = [], jobs; shown.places = [];
       f.scenes.forEach(function (s) { if (s.picture >= 0) used[s.picture] = 1; if (s['with'] >= 0) used[s['with']] = 1; });
-      var need = Object.keys(used).some(function (k) { return !pics[f.pictures[k].name + '|' + f.pictures[k].draw]; });
+      // The things first, then the places behind them: without a place there is still the plain stage.
+      jobs = Object.keys(used).map(function (k) { return { k: k, spec: f.pictures[k], key: f.pictures[k].name + '|' + f.pictures[k].draw }; });
+      (f.places || []).forEach(function (p, k) { if (p.draw && f.scenes.some(function (s) { return s.place === k && s.move; })) jobs.push({ k: k, spec: p, key: 'place|' + p.draw, place: true }); });
+      var need = jobs.some(function (j) { return !pics[j.key]; });
       return (need ? askFree(deps.api).then(function (a) { return a.pictures; }) : Promise.resolve(true)).then(draw);
-      function draw(free) { return Object.keys(used).reduce(function (p, k, n, all) {
-        return p.then(function () {
-          if (signal.aborted) return;
-          var spec = f.pictures[k], key = spec.name + '|' + spec.draw;
+      function draw(free) {
+        var at = 0, all = jobs; // two at a time: a film has up to ten pictures, and each takes about ten seconds
+        function next() { return at < jobs.length && !signal.aborted ? one(jobs[at], at++).then(next) : Promise.resolve(); }
+        return Promise.all([next(), next()]).then(function () { return { list: shown, missed: missed, total: Object.keys(used).length, plan: !free }; });
+        function one(job, n) {
+          var spec = job.spec, key = job.key, k = job.k, into = job.place ? shown.places : shown;
           if (free) say('Drawing picture ' + (n + 1) + ' of ' + all.length + ' (free)\u2026');
           var spare = null; // a picture on a dull background is hard to cut out cleanly: ask once more, and keep it only for when nothing better comes
           var other = 0, more = 2; // other words after a picture that could not be used, or words that were refused (that costs nothing: two extra tries); a busy picture maker is asked the same again
           function get(tries) {
             var saved = pics[key];
-            if (!saved && !free) { missed++; return Promise.resolve(); }
-            return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', prompt: F.picturePrompt(spec, other) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }, function (e) { e.no = refused(e); return new Promise(function (ok, bad) { setTimeout(function () { e.busy = !e.no; bad(e); }, tries > 0 && !e.no ? deps.pause || 2500 : 0); }); }))
-              .then(function (src) { return K.preparePicture(src, ink).then(function (x) {
+            if (!saved && !free) { if (!job.place) missed++; return Promise.resolve(); }
+            return (saved ? Promise.resolve(saved) : deps.api('/v1/media', { method: 'POST', body: JSON.stringify({ kind: 'image', freeOnly: true, raw: true, aspect: '1:1', maker: job.place ? 'builtin' : undefined, prompt: job.place ? F.placePrompt(spec, other) : F.picturePrompt(spec, other) }) }).then(function (r) { return toBlob(String((r && r.url) || ''), deps.fetch); }, function (e) { e.no = refused(e); return new Promise(function (ok, bad) { setTimeout(function () { e.busy = !e.no; bad(e); }, tries > 0 && !e.no ? deps.pause || 2500 : 0); }); }))
+              .then(function (src) { return (job.place ? K.preparePlace(src) : K.preparePicture(src, ink, null, F.screenOf(spec))).then(function (x) {
                 if (x.murky && !saved && !spare && tries > 0 && !signal.aborted) { spare = { src: src, x: x }; other++; return get(tries - 1); }
-                pics[key] = src; shown[k] = x;
+                pics[key] = src; into[k] = x;
               }); })
-              .catch(function (e) { delete pics[key]; if (!e.busy) other++; var left = e.no && more-- > 0 ? tries : tries - 1; if (left >= 0 && !signal.aborted) return get(left); if (spare) { pics[key] = spare.src; shown[k] = spare.x; } else missed++; });
+              .catch(function (e) { delete pics[key]; if (!e.busy) other++; var left = e.no && more-- > 0 ? tries : tries - 1; if (left >= 0 && !signal.aborted) return get(left); if (spare) { pics[key] = spare.src; into[k] = spare.x; } else if (!job.place) missed++; });
           }
-          return get(2);
-        });
-      }, Promise.resolve()).then(function () { return { list: shown, missed: missed, total: Object.keys(used).length, plan: !free }; }); }
+          return get(job.place ? 1 : 2);
+        }
+      }
     }
     /** Did a picture maker refuse the words themselves? Then the same words will never work. */
     function refused(e) { try { return /nsfw|\b8007\b|content.?policy|safety (filter|system)/i.test(JSON.stringify((e.data && e.data.attempts) || '')); } catch (x) { return false; } }
@@ -260,7 +274,11 @@
         var c = document.createElement('canvas'), k = Math.min(1, 560 / Math.max(p.w, p.h)); c.width = Math.round(p.w * k) + 40; c.height = Math.round(p.h * k) + 40;
         var g = c.getContext('2d'); g.fillStyle = p.back || '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(p.image, 20, 20, c.width - 40, c.height - 40);
         return { atSeconds: i, src: c.toDataURL('image/jpeg', 0.9) };
-      }).filter(Boolean);
+      }).concat((list.places || []).map(function (p, i) { // places are kept behind the pictures: 100 and on
+        if (!p) return null;
+        var c = document.createElement('canvas'), k = Math.min(1, 720 / Math.max(p.w, p.h)); c.width = Math.round(p.w * k); c.height = Math.round(p.h * k); c.getContext('2d').drawImage(p.image, 0, 0, c.width, c.height);
+        return { atSeconds: 100 + i, src: c.toDataURL('image/jpeg', 0.85) };
+      })).filter(Boolean);
     }
 
     /** A phone turns its screen off after half a minute, which stops the work: keep it on until the video is ready. */
@@ -336,7 +354,7 @@
         if (busy || writing) { say('Something is still being made. Please wait or press Stop first.'); return false; }
         try { film = F.readPlan(o.film, { seconds: o.film.seconds, aspect: o.film.aspect, look: o.film.look, saved: true }); } catch (e) { say(msg(e)); return false; }
         order = o; last = { link: o.link, o: {} }; q('.rmk-flen').value = String(film.seconds); q('.rmk-fshape').value = film.aspect; deps.link.value = o.link || '';
-        (o.frames || []).forEach(function (f) { var s = film.pictures[f.atSeconds]; if (s) pics[s.name + '|' + s.draw] = f.src; });
+        (o.frames || []).forEach(function (f) { var at = f.atSeconds, s = film.pictures[at], pl = (film.places || [])[at - 100]; if (pl) pics['place|' + pl.draw] = f.src; if (s) pics[s.name + '|' + s.draw] = f.src; });
         rows(); source(null); loadVoices(); step(2); say('Opened. Change the words, then press Make the video.'); return true;
       },
       linkArrived: function () { if (!busy && !writing) { step(1); say('Your link is in the box. Say what should be different, then press Write my version.'); q('.rmk-fchange').focus(); } },
