@@ -75,13 +75,20 @@
     if (shots.some(function (x) { return PERSON.test(x.photo + ' ' + x.action); })) throw new Error('There was a person in the plan. Real footage shows animals, things and places only.');
     // Somebody who moves but is not in the start picture would appear out of nothing.
     if (about) shots.forEach(function (x, k) { about.forEach(function (l) { (l || []).forEach(function (a) { if (shows(x.action, [a]) && !shows(x.photo, [a])) throw Object.assign(new Error('In clip ' + (k + 1) + ' the action has ' + a + ', but the photo does not show it.'), { shots: shots }); }); }); });
+    if (about) shots.forEach(function (x, k) { about.forEach(function (l) { (l || []).forEach(function (n) {
+      var w = head(n); if (!w || ANIMAL.test(w) && !/\b(fried|grilled|roast\w*|cooked|dried|toy|plush)\b/i.test(n)) return;
+      if (new RegExp('\\b' + w + 's?\\b[^.;]{0,40}\\b(slides?|sliding|rolls?|rolling|falls?|falling|drops?|dropping|tumbles?|bounces?|topples?|flies)\\b', 'i').test(x.action)) throw Object.assign(new Error('In clip ' + (k + 1) + ' ' + n + ' moves by itself, which cannot be filmed. Show it already lying there, together with an animal that walks up to it and sniffs it; the animal is in the photo too.'), { shots: shots });
+    }); }); });
     if (about) shots.forEach(function (x, k) { if (!shows(x.photo, about[k])) throw Object.assign(new Error('Clip ' + (k + 1) + ' must show ' + about[k].join(' or ') + ', because its sentences are about that.'), { shots: shots }); });
     return shots;
   }
+  var ANIMAL = /^(cat|kitten|dog|puppy|bird|chick|chicken|hen|rooster|duck|duckling|rabbit|bunny|mouse|hamster|fox|bear|panda|tiger|lion|monkey|horse|pony|cow|calf|goat|sheep|lamb|pig|piglet|elephant|frog|turtle|tortoise|squirrel|owl|parrot|penguin|otter|seal|fish|snake|lizard|deer|wolf|raccoon|hedgehog)$/;
+  /** The last word of a name says what it is: "small orange kitten" -> kitten. */
+  function head(name) { var w = String(name).toLowerCase().split(/[^a-z]+/).filter(function (x) { return x.length > 2; }); return w.length ? w[w.length - 1].replace(/s$/, '') : ''; }
   /** Does the photograph name at least one of the things the clip is about? */
   function shows(photo, about) {
     if (!about || !about.length) return true; var t = ' ' + String(photo).toLowerCase() + ' ';
-    return about.some(function (a) { var w = a.toLowerCase().split(/[^a-z]+/).filter(function (x) { return x.length > 2; }); return !w.length || t.indexOf(w[w.length - 1].replace(/s$/, '')) >= 0; });
+    return about.some(function (a) { var w = head(a); return !w || t.indexOf(w) >= 0; });
   }
   /** One clip again, in other words: the same animals, a new picture and movement. */
   function againPrompt(film, real, k) {
