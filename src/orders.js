@@ -155,6 +155,32 @@
       });
     });
   }
+  /* What was open, in one small file in the user's own storage: a reload, a crash or another computer goes on from there.
+     Its name never looks like a remake's, so it is not a row under All tasks. */
+  var OPEN_RE = /^Open now(?: \(\d+\))?\.json$/, openFid = '';
+  function saveOpen(apiRaw, what, leaving) {
+    var body = JSON.stringify(what); if (body.length > 60000) return Promise.resolve(false); // the most a browser still sends while the page goes
+    return Promise.resolve(apiRaw('/v1/store/files?folder=' + encodeURIComponent(FOLDER) + '&name=' + encodeURIComponent('Open now.json'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: !!leaving })).then(function (r) {
+      return r && r.ok ? r.json() : null;
+    }).then(function (j) {
+      var old = openFid; if (!j || !j.file) return false; openFid = j.file.id;
+      return old && old !== openFid ? Promise.resolve(drop(apiRaw, old)).then(function () { return true; }, function () { return true; }) : true;
+    });
+  }
+  /* -> { open, order }: what was open, and its remake when there is one. null when there is nothing. */
+  function readOpen(apiRaw, fetchFn) {
+    return allFiles(apiRaw).then(function (all) {
+      var mine = all.filter(function (f) { return f && f.kind !== 'folder' && f.folder === FOLDER && OPEN_RE.test(f.name || '') && /^https:\/\//.test(f.url || ''); }).sort(function (a, b) { return num(b.createdAt) - num(a.createdAt); });
+      if (!mine.length) return null;
+      openFid = mine[0].id; mine.slice(1).forEach(function (f) { Promise.resolve(drop(apiRaw, f.id)).catch(function () {}); });
+      return Promise.resolve(fetchFn(mine[0].url)).then(function (r) { return r && r.ok ? r.text() : ''; }).then(function (t) {
+        var w = null; try { w = JSON.parse(t); } catch (e) { w = null; } if (!w || typeof w !== 'object' || w.v !== 1) return null;
+        var f = all.filter(function (x) { var m = x && x.kind !== 'folder' && x.folder === FOLDER && NAME_RE.exec(x.name || ''); return m && m[2] === w.id && /^https:\/\//.test(x.url || ''); }).sort(function (a, b) { return num(b.createdAt) - num(a.createdAt); })[0];
+        if (!f) return { open: w, order: null };
+        return Promise.resolve(fetchFn(f.url)).then(function (r) { return r && r.ok ? r.text() : ''; }).then(function (x) { var o = parse(x); return { open: w, order: o && o.id === w.id ? o : null }; });
+      });
+    });
+  }
   function drop(apiRaw, fid) { return Promise.resolve(apiRaw('/v1/store/files/' + encodeURIComponent(fid), { method: 'DELETE' })); }
   /* the order's own files and its video; the video goes first, so a failed delete leaves the order there to try again */
   function remove(apiRaw, id) {
@@ -167,6 +193,6 @@
       });
     });
   }
-  return { FOLDER: FOLDER, VIDEO_FOLDER: VIDEO_FOLDER, saveVideo: saveVideo, drop: drop, make: make, makeFilm: makeFilm, withPlan: withPlan, parse: parse, clean: clean, statusLabel: statusLabel, thumb: thumb, frameFor: frameFor,
+  return { saveOpen: saveOpen, readOpen: readOpen, FOLDER: FOLDER, VIDEO_FOLDER: VIDEO_FOLDER, saveVideo: saveVideo, drop: drop, make: make, makeFilm: makeFilm, withPlan: withPlan, parse: parse, clean: clean, statusLabel: statusLabel, thumb: thumb, frameFor: frameFor,
     fileName: fileName, clock: clock, videoId: videoId, list: list, save: save, remove: remove };
 });

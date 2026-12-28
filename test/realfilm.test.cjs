@@ -30,6 +30,7 @@ function rig(o) {
     makeVideo: async (f, pics, d) => { made.push({ f, d }); return { blob: new Blob(['v']), hasSound: true, poster: PIC }; } };
   const real = Object.assign({}, RF, { crop: async () => PIC, openReel: async (b) => ({ vids: b, close() {} }) }), q = (s) => doc.querySelector(s);
   const ui = UI.mount(q('#h'), { api, link: q('#l'), status: q('#s'), reader: R, film: F, make, real: o.noReal ? null : real, muxer: {}, pause: 1, sleep: async () => {}, fetch: async (u) => { if (o.gone && o.gone(u)) return { ok: false }; return { ok: true, blob: async () => new Blob(['c']) }; }, langs: ['English'], orders: O,
+    saveOpen: o.keep ? async (w) => { if (o.keep.slow) await wait(o.keep.slow); if (o.keep.fail) return false; o.keep.open = JSON.parse(JSON.stringify(w)); return true; } : undefined,
     saveOrder: async (x) => { if (o.noStore) return null; saved.push(JSON.parse(JSON.stringify(x))); return x; }, saveVideo: async () => ({ fid: 'v' + (saved.length), url: 'https://r.example/v.mp4', size: 5, name: 'a.mp4' }), dropVideo: async (f) => { calls.push({ p: 'drop ' + f }); } });
   const t = { q, ui, calls, saved, made, film: () => calls.filter((c) => c.p === FILM), step: () => q('[data-step]:not([hidden])').getAttribute('data-step'), status: () => q('#s').textContent, real: () => saved.at(-1).film.real,
     words: async () => { q('.rmk-fchange').value = 'a cat has a busy day'; q('.rmk-flen').value = String(o.len || 30); q('.rmk-fwrite').click(); await wait(); assert.strictEqual(t.step(), '2', t.status()); },
@@ -127,4 +128,38 @@ test('trying a ready clip again never loses the paid one: refused, unclear or fa
 test('no answer from the check for people: nothing is sent; saved words with a person are refused at the send itself', async () => {
   for (const bad of [() => { throw err(402, { error: 'plan' }); }, () => ({ text: 'looks nice' })]) { const t = rig({ api: (p, b) => (p === '/v1/chat' && b.image ? bad() : undefined) }); await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 120); assert.strictEqual(t.film().length, 0); assert.match(t.status(), /check for people.*nothing was sent/); }
   let n = 0; await assert.rejects(RF.send({ photo: 'A man and a small child', action: 'They walk', state: 'wait' }, PIC, { paid: true, outside: true, keep: async () => true, api: async () => { n++; } }), /person.*Nothing was sent/); assert.strictEqual(n, 0);
+});
+const back = (k, saved) => ({ open: JSON.parse(JSON.stringify(k.open)), order: O.parse(JSON.stringify(saved.filter((x) => x.id === k.open.id).at(-1) || null)) });
+test('a reload brings the same screen back: typed words, Real footage, the length; the ticks are asked again', async () => {
+  const k = {}, t = rig({ keep: k }); await t.words(); const el = t.q('.rmk-frows [data-i="1"][data-k="say"]'); el.value = 'My own sentence.'; el.dispatchEvent(new el.ownerDocument.defaultView.Event('input', { bubbles: true })); await t.pick(); await wait(60);
+  assert.strictEqual(k.open.words[1].say, 'My own sentence.'); assert.strictEqual(k.open.how, 'real'); const t2 = rig({ keep: {} }); assert.strictEqual(t2.ui.restore(back(k, t.saved)), true); await wait();
+  assert.strictEqual(t2.step(), '2'); assert.strictEqual(t2.q('.rmk-frows [data-i="1"][data-k="say"]').value, 'My own sentence.'); assert.strictEqual(t2.q('.rmk-fhow input[value="real"]').checked, true); assert.strictEqual(t2.q('.rmk-fchange').value, 'a cat has a busy day'); assert.strictEqual(t2.q('.rmk-foutside').checked, false); assert.match(t2.status(), /Opened where you left off/); assert.strictEqual(t2.film().length, 0);
+});
+test('a reload before the words are written keeps the description; nothing open means an empty page; typing first wins', async () => {
+  const k = {}, t = rig({ keep: k }), c = t.q('.rmk-fchange'); c.value = 'a dog learns to surf'; c.dispatchEvent(new c.ownerDocument.defaultView.Event('input', { bubbles: true })); await wait(20); assert.strictEqual(k.open.id, '');
+  const t2 = rig(); assert.strictEqual(t2.ui.restore(back(k, [])), true); assert.strictEqual(t2.q('.rmk-fchange').value, 'a dog learns to surf'); assert.strictEqual(t2.step(), '1'); assert.strictEqual(rig().ui.restore(null), false);
+  const t3 = rig(), d = t3.q('.rmk-fchange'); d.value = 'new idea'; d.dispatchEvent(new d.ownerDocument.defaultView.Event('input', { bubbles: true })); assert.strictEqual(t3.ui.restore(back(k, [])), false); assert.strictEqual(d.value, 'new idea');
+});
+test('a reload while a paid clip is being made finds it again and sends nothing; a finished film shows its video', async () => {
+  const k = {}, t = rig({ keep: k, len: 15, scenes: 5 }); await t.words(); await t.pick(); t.tick(); await t.press('.rmk-ftest', 100); const sent = t.saved.find((x) => x.film.real && x.film.real.shots[0].state === 'sent');
+  const t2 = rig(); assert.strictEqual(t2.ui.restore({ open: Object.assign({}, k.open, { id: sent.id }), order: O.parse(JSON.stringify(sent)) }), true); await wait(80); assert.strictEqual(t2.step(), 'clip'); assert.strictEqual(t2.q('.rmk-fch').textContent, 'Your test clip is ready'); assert.strictEqual(t2.film().length, 0);
+  await t.press('.rmk-frest', 250); await wait(40); assert.strictEqual(k.open.step, '3'); const t3 = rig(); t3.ui.restore(back(k, t.saved)); await wait(); assert.strictEqual(t3.step(), '3'); assert.strictEqual(t3.q('.rmk-fvideo').getAttribute('src'), 'https://r.example/v.mp4');
+  const old = back(k, t.saved); old.open.at = Date.now() - 2 * 36e5; const t4 = rig(); assert.strictEqual(t4.ui.restore(old), false); assert.strictEqual(t4.step(), '1');
+});
+test('the film files are not on Modal yet: said before the press; the press starts no clip and leaves Make 1 test clip', async () => {
+  const t = rig({ api: (p) => { if (/h3\/health$/.test(p)) return { film: { ready: false } }; if (p === FILM) throw err(409, { weights: 'downloading', message: 'x' }); } }); await t.words(); await t.pick(); await wait(); assert.match(t.q('.rmk-fconn').textContent, /First time only.*23 GB/); assert.strictEqual(t.q('.rmk-fconn').hidden, false);
+  t.tick(); await t.press('.rmk-ftest', 120); assert.strictEqual(t.film().length, 1); assert.strictEqual(t.step(), '2'); assert.match(t.status(), /No clip was started.*half an hour/); assert.strictEqual(t.q('.rmk-ftest').textContent, 'Make 1 test clip'); assert.strictEqual(t.real().shots[0].state, 'wait');
+  const f = mk(6, 30), s = { photo: 'p', action: 'a', state: 'failed', job: '', url: '', note: 'files' }; assert.strictEqual(RF.readSaved({ ids: [0], shots: [s] }, f).shots[0].state, 'wait');
+});
+test('the note of what is open is one file in the user\'s own storage, never a row under All tasks', async () => {
+  const files = [], texts = {}; let n = 0; const raw = async (p, x) => { if (x && x.method === 'PUT') { const f = { id: 'f' + ++n, name: decodeURIComponent(/name=([^&]*)/.exec(p)[1]), folder: O.FOLDER, url: 'https://r.example/' + n, createdAt: n }; files.push(f); texts[f.url] = x.body; return { ok: true, json: async () => ({ file: f }) }; } if (x && x.method === 'DELETE') { files.splice(files.findIndex((f) => p.endsWith(f.id)), 1); return { ok: true }; } return { ok: true, json: async () => ({ files: files.slice() }) }; }, get = async (u) => ({ ok: true, text: async () => texts[u] });
+  const order = O.makeFilm({ film: mk(3, 15) }, Date.now(), 0.5); await O.save(raw, order); for (let i = 0; i < 4; i++) await O.saveOpen(raw, { v: 1, id: order.id, step: '2', change: 'v' + i });
+  assert.strictEqual(files.length, 2); assert.strictEqual((await O.list(raw, get)).length, 1); const got = await O.readOpen(raw, get); assert.strictEqual(got.open.change, 'v3'); assert.strictEqual(got.order.id, order.id);
+});
+test('safe to leave only when the storage has confirmed it; an older note never covers a newer film; a film that was not saved leaves the description', async () => {
+  const type = (t, v) => { const el = t.q('.rmk-frows [data-i="0"][data-k="say"]'); el.value = v; el.dispatchEvent(new el.ownerDocument.defaultView.Event('input', { bubbles: true })); };
+  const k = { slow: 60 }, t = rig({ keep: k }); await t.words(); await wait(200); assert.strictEqual(t.ui.safe(), true); type(t, 'Slow words.'); assert.strictEqual(t.ui.safe(), false); await wait(20); assert.strictEqual(t.ui.safe(), false, 'still on its way'); await wait(150); assert.strictEqual(t.ui.safe(), true);
+  k.fail = true; type(t, 'Never stored.'); await wait(150); assert.strictEqual(t.ui.safe(), false);
+  const b = back(k, t.saved); b.open.at = b.order.updatedAt - 1; const t2 = rig(); t2.ui.restore(b); assert.strictEqual(t2.q('.rmk-frows [data-i="0"][data-k="say"]').value, b.order.film.scenes[0].say);
+  const k3 = {}, t3 = rig({ keep: k3, noStore: true }); await t3.words(); await wait(60); assert.strictEqual(t3.ui.safe(), false); const t4 = rig(); assert.strictEqual(t4.ui.restore({ open: k3.open, order: null }), true); assert.strictEqual(t4.step(), '1'); assert.strictEqual(t4.q('.rmk-fchange').value, 'a cat has a busy day');
 });

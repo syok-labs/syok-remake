@@ -121,7 +121,7 @@
       if (n !== 3) { try { q('.rmk-fvideo').pause(); } catch (e) { /* no video yet */ } }
       if (n !== 'clip') { try { q('.rmk-fclip').pause(); } catch (e) { /* no clip yet */ } }
       if (n === 2) drawHow();
-      bring(q('.rmk-fsteps'));
+      bring(q('.rmk-fsteps')); mark();
     }
     function lock(on) { Array.prototype.forEach.call(host.querySelectorAll('.rmk-fcard button, .rmk-fcard select, .rmk-fcard textarea, .rmk-fcard input'), function (b) { b.disabled = on; }); deps.link.disabled = on; if (!on && RF) drawHow(); }
     function rows() {
@@ -153,6 +153,7 @@
       if (src('fish') && src('fish').connected) a.push(['fish', 'Fish Audio: free model, personal use only']);
       if (src('speechma') && src('speechma').connected) a.push(['speechma', 'Speechma: your paid plan']);
       a.push(['file', 'My own sound file']);
+      if (wantVoice && a.some(function (x) { return x[0] === wantVoice; })) { was = wantVoice; wantVoice = ''; sel.setAttribute('data-picked', '1'); }
       sel.innerHTML = opts(a, a.some(function (x) { return x[0] === was; }) ? was : a[0][0]); voiceNote();
     }
     function voiceNote() {
@@ -205,7 +206,52 @@
     function store(extra) {
       if (!deps.orders || !deps.saveOrder || !film) return Promise.resolve(null);
       order = deps.orders.makeFilm(Object.assign({ id: order && order.id, createdAt: order && order.createdAt, link: last && last.link, film: real ? Object.assign({}, film, { real: real }) : film, frames: order ? order.frames : [], video: order && order.video }, extra || {}), Date.now(), Math.random());
-      return order ? deps.saveOrder(order) : Promise.resolve(null);
+      var o = order; if (!o) return Promise.resolve(null);
+      saving++; tail = tail.then(function () { return deps.saveOrder(o); }).catch(function () { return null; }).then(function (x) { saving--; if (o === order) filmKept = !!x; return x; }); mark(); // one after another: two saves of one film at once could remove each other's file
+      return tail;
+    }
+    // ---------- what is open, kept in the user's own storage: nothing is lost by a reload ----------
+    var tail = Promise.resolve(), armed = false, timer = 0, wantVoice = '', lastOpen = '', noted = '', notes = Promise.resolve(), saving = 0, filmKept = false; // noted: what the storage has confirmed
+    function shown() { var el = host.querySelector('[data-step]:not([hidden])'); return el ? el.getAttribute('data-step') : '1'; }
+    function nowOpen() {
+      var w = { v: 1, id: film && order ? order.id : '', step: shown(), link: deps.link.value.trim().slice(0, 2000), change: q('.rmk-fchange').value.slice(0, 4000), len: q('.rmk-flen').value, shape: q('.rmk-fshape').value, look: q('.rmk-flook').value, lang: q('.rmk-flang').value,
+        how: chosen() ? 'real' : 'drawn', voice: VO && q('.rmk-fvoice').value !== 'file' ? q('.rmk-fvoice').value : '', making: !!busy && !real, words: null };
+      if (film) w.words = film.scenes.map(function (s, i) { function v(k, n) { var el = host.querySelector('.rmk-frows [data-i="' + i + '"][data-k="' + k + '"]' + (n == null ? '' : '[data-n="' + n + '"]')); return el ? el.value.slice(0, 200) : ''; } return { big: v('big'), say: v('say'), items: (s.items || []).map(function (x, n) { return v('item', n); }) }; });
+      return w;
+    }
+    /** Something changed: write it down a moment later, or at once when the page goes. */
+    function mark() { if (!armed || !deps.saveOpen) return; clearTimeout(timer); timer = setTimeout(function () { flush(false); }, deps.pause || 1200); }
+    function flush(leaving) {
+      if (!armed || !deps.saveOpen) return; clearTimeout(timer); timer = 0;
+      var w = nowOpen(), s = JSON.stringify(w); if (s === lastOpen) return; lastOpen = s; w.at = Date.now();
+      function put() { return Promise.resolve(deps.saveOpen(w, leaving)).then(function (ok) { if (ok) noted = s; else if (lastOpen === s) lastOpen = ''; }, function () { if (lastOpen === s) lastOpen = ''; }); }
+      if (leaving) put(); else notes = notes.then(put); // one after another, so a late answer never puts an older note on top; when the page goes there is no time to wait
+    }
+    function arm() { armed = true; }
+    /** Puts everything back as it was. got: { open, order } from the storage. */
+    function restore(got) {
+      if (armed || busy || writing || film) { arm(); return false; } // the user has already started something here
+      var w = got && got.open, o = got && got.order; arm(); if (!w) return false;
+      function put(sel, v) { var el = q(sel); if (typeof v === 'string' && Array.prototype.some.call(el.options, function (x) { return x.value === v; })) el.value = v; }
+      if (o && o.film && !(w.step === '3' && o.video && !(Date.now() - w.at < 36e5))) { // a finished video from earlier stays under All tasks
+        wantVoice = String(w.voice || ''); if (!api.open(o, true)) return false;
+        last.o = { change: String(w.change || ''), language: String(w.lang || '') };
+        put('.rmk-flook', w.look); put('.rmk-flang', w.lang); q('.rmk-fchange').value = String(w.change || '').slice(0, 4000); deps.link.value = String(w.link || o.link || '').slice(0, 2000);
+        if (w.at >= o.updatedAt && Array.isArray(w.words) && w.words.length === film.scenes.length) { w.words.forEach(function (x, i) { var s = film.scenes[i]; ['big', 'say'].forEach(function (k) { if (x && typeof x[k] === 'string') s[k] = x[k].slice(0, k === 'big' ? 60 : 140); }); (s.items || []).forEach(function (it, n) { if (x && x.items && typeof x.items[n] === 'string') s.items[n] = x.items[n].slice(0, 40); }); }); rows(); }
+        if (w.how === 'real' || w.how === 'drawn') pickHow(w.how);
+        if (w.step === '1') step(1);
+        else if (w.step === '3' && o.video) { show(o.video.url, undefined, { film: Object.assign({}, film, { footage: !!(real && real.made) }), parts: [] }, (o.frames[0] || {}).src);
+          deps.fetch(o.video.url).then(function (r) { if (!r.ok) throw new Error('gone'); return r.blob(); }).then(function (b) { if (order === o && shown() === '3') { url = URL.createObjectURL(b); q('.rmk-fdown').href = url; } }).catch(function () { /* the button opens the saved video itself */ });
+        }
+        else if (w.step === '2') step(2);
+        if (!busy) say((w.making && w.step === '2' ? 'The page was closed while the video was being made. Everything else is still here: press Make the video to start again.' : 'Opened where you left off.') + (w.step === '1' ? '' : ' For a new one, press ' + (w.step === '3' ? 'Make another' : 'Back') + '.'));
+        if (busy == null && real && real.shots[now].state === 'sent') checkClip();
+        return true;
+      }
+      if (!(w.step === '3' && o) && (w.link || w.change)) { // before the words, or the film itself could not be saved
+        put('.rmk-flen', w.len); put('.rmk-fshape', w.shape); put('.rmk-flook', w.look); put('.rmk-flang', w.lang); q('.rmk-fchange').value = String(w.change || '').slice(0, 4000); deps.link.value = String(w.link || '').slice(0, 2000); say('Opened where you left off.'); return true;
+      }
+      return false;
     }
 
     /** How the original is built. One video is watched once: Write again uses the same notes. Never stops the work. */
@@ -224,7 +270,7 @@
       if (!link && change.length < 8) { say('Paste a link, or describe the video you want in the box.'); q('.rmk-fchange').focus({ preventScroll: true }); bring(st); return Promise.resolve(); }
       var o = { change: change, seconds: +q('.rmk-flen').value || 30, aspect: q('.rmk-fshape').value, look: q('.rmk-flook').value, language: q('.rmk-flang').value };
       var plan = link && deps.reader ? deps.reader.readPlan(link, {}) : null, tube = !!plan && plan.ok && plan.platform === 'youtube';
-      lock(true); writing = true; say(tube ? 'Your free Google Gemini is watching the original (usually under a minute)\u2026' : link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026'); bring(st);
+      arm(); lock(true); writing = true; say(tube ? 'Your free Google Gemini is watching the original (usually under a minute)\u2026' : link ? 'Reading the link (free)\u2026' : 'Writing your version (free)\u2026'); bring(st);
       return askFree(deps.api).then(function () { return link && deps.reader ? Promise.all([deps.reader.readYouTube(link, deps.api), tube ? watch(plan.canonicalUrl) : { ok: false, error: '' }]) : [{ ok: false }, { ok: false, error: '' }]; }).then(function (both) {
         var r = both[0], w = both[1];
         if (my !== seq) return;
@@ -321,7 +367,8 @@
         if (!able) throw new Error(K.NOT_ABLE);
         return getPictures(film, ctl.signal);
       }).then(function (g) {
-        got = g; return ctl.signal.aborted ? { film: film, parts: [], note: '', paid: false } : getVoice(film);
+        got = g; if (!ctl.signal.aborted && deps.saveOpen) store({ frames: keepPictures(got.list) }); // the pictures are kept as soon as they exist
+        return ctl.signal.aborted ? { film: film, parts: [], note: '', paid: false } : getVoice(film);
       }).then(function (x) {
         vo = x; if (ctl.signal.aborted) { var ab = new Error('Stopped.'); ab.name = 'AbortError'; throw ab; } say('Making the video in this browser\u2026 keep this page open.');
         return K.makeVideo(vo.film, got.list, { film: F, muxer: deps.muxer, voice: vo.parts }, function (x) { q('progress').value = x; }, ctl.signal);
@@ -383,6 +430,7 @@
       return RF.ready(deps.api).then(function (c) {
         conn = c.why === 'other' ? null : c; box.hidden = c.ok; box.textContent = c.ok ? '' : c.text + ' ';
         if (c.why === 'key') { var a = host.ownerDocument.createElement('a'); a.href = '/app/?page=providers'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open Providers (new tab)'; box.appendChild(a); conn = null; }
+        if (c.ok) RF.filesThere(deps.api).then(function (there) { if (there === false && chosen()) { box.hidden = false; box.textContent = RF.FIRST; } });
         return c;
       });
     }
@@ -509,6 +557,9 @@
     }
     function wire(sel, ev, fn) { q(sel).addEventListener(ev, fn); }
     wire('.rmk-fwrite', 'click', write); wire('.rmk-fagain', 'click', write); wire('.rmk-fback', 'click', function () { step(1); say(''); });
+    ['input', 'change'].forEach(function (ev) { host.addEventListener(ev, function () { arm(); mark(); }); deps.link.addEventListener(ev, function () { arm(); mark(); }); });
+    // A finished edit also goes into the film itself, so All tasks has the same words.
+    wire('.rmk-frows', 'change', function () { if (busy || !film) return; takeEdits(); store(); });
     wire('.rmk-fhow', 'change', function (e) { if (e.target.name !== uid + 'h') return; drawHow(); say(chosen() ? 'Real footage starts with 1 test clip. Read the price, tick both boxes, then press ' + q('.rmk-ftest').textContent + '. Nothing is spent before that.' : 'Check the words, then press Make the video.'); });
     wire('.rmk-ftest', 'click', function () { takeEdits(); if (real && real.shots.some(function (s) { return s.state !== 'wait'; })) { showClips(); return; } return pay(function () { return [0]; }); });
     wire('.rmk-frest', 'click', function () { return pay(function () { return real.shots.map(function (s, i) { return i; }).filter(function (i) { return real.shots[i].state === 'wait'; }); }); });
@@ -525,17 +576,21 @@
     wire('.rmk-fnew', 'click', function () { unsaved = false; film = null; order = null; last = null; real = null; bytes = {}; now = 0; deps.link.value = ''; q('.rmk-fchange').value = ''; step(1); say(''); deps.link.focus(); });
     deps.link.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); q('.rmk-fchange').focus(); } });
 
-    return {
+    var api = {
+      restore: restore, flush: function () { if (timer) flush(true); }, arm: arm,
+      /** true when everything on this screen is already written down: leaving loses nothing. */
+      safe: function () { return !!(armed && deps.saveOpen && !timer && !saving && (!film || filmKept) && noted && noted === JSON.stringify(nowOpen())); },
       /** Opens a film saved earlier, with its words and pictures. */
-      open: function (o) {
+      open: function (o, quiet) {
         if (busy || writing) { say('Something is still being made. Please wait or press Stop first.'); return false; }
         try { film = F.readPlan(o.film, { seconds: o.film.seconds, aspect: o.film.aspect, look: o.film.look, saved: true }); } catch (e) { say(msg(e)); return false; }
-        order = o; last = { link: o.link, o: {} }; q('.rmk-flen').value = String(film.seconds); q('.rmk-fshape').value = film.aspect; deps.link.value = o.link || '';
+        order = o; filmKept = true; last = { link: o.link, o: {} }; q('.rmk-flen').value = String(film.seconds); q('.rmk-fshape').value = film.aspect; deps.link.value = o.link || '';
         (o.frames || []).forEach(function (f) { var at = f.atSeconds, s = film.pictures[at], pl = (film.places || [])[at - 100]; if (pl) pics['place|' + pl.draw] = f.src; if (s) pics[s.name + '|' + s.draw] = f.src; });
         real = RF ? RF.readSaved(o.film.real, film) : null; bytes = {}; now = 0;
         if (real) for (var i = 0; i < real.shots.length; i++) if (real.shots[i].state !== 'wait') { now = i; if (real.shots[i].state === 'sent') break; }
         rows(); source(null); loadVoices(); step(2); pickHow(real ? 'real' : 'drawn'); say('Opened. Change the words, then press Make the video.');
-        if (real && real.shots[now].state !== 'wait') { showClips(); say('Opened with its clips.'); if (real.shots[now].state === 'sent') checkClip(); }
+        if (real && real.shots[now].state !== 'wait') { showClips(); say('Opened with its clips.'); if (real.shots[now].state === 'sent' && !quiet) checkClip(); }
+        if (!quiet) { arm(); mark(); }
         return true;
       },
       linkArrived: function () { if (!busy && !writing) { step(1); say('Your link is in the box. Say what should be different, then press Write my version.'); q('.rmk-fchange').focus(); } },
@@ -543,6 +598,7 @@
       /** A finished video that is neither in the user's storage nor downloaded yet: it goes when the page goes. */
       unsaved: function () { return unsaved; }
     };
+    return api;
   }
   return { mount: mount, writePlan: writePlan, askFree: askFree, fileName: fileName };
 });

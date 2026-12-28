@@ -384,7 +384,7 @@
       box.appendChild(h1); box.appendChild(hostEl); col.insertBefore(box, col.firstChild);
       filmUI = UI.mount(hostEl, { api: deps.api, link: linkEl, status: st, reader: rd, film: FM, make: MK, real: deps.realFilm || W.SyokRemakeRealFilm, muxer: MX, voice: deps.filmVoice || W.SyokRemakeFilmVoice, langs: LANGS, lang: function () { return scriptLang(); },
         fetch: deps.fetch || (W.fetch && W.fetch.bind(W)), orders: real && deps.apiRaw ? om : null,
-        saveOrder: function (o) { return saveOrder(o); },
+        saveOrder: function (o) { return saveOrder(o); }, saveOpen: real && deps.apiRaw && om && om.saveOpen ? function (w, leaving) { return om.saveOpen(deps.apiRaw, w, leaving); } : null,
         saveVideo: real && deps.apiRaw && om ? function (id, blob) { return om.saveVideo(deps.apiRaw, id, blob); } : null,
         dropVideo: function (fid) { return om.drop(deps.apiRaw, fid); } });
     }
@@ -1439,6 +1439,7 @@
     on(app, 'input', function (e) { if (e.target.closest('.rmk-frows')) editedLine = e.target; });
     function busy() {
       if (uploading > 0 || (filmUI && (filmUI.busy() || (filmUI.unsaved && filmUI.unsaved()))) || (shotUI && shotUI.busy && shotUI.busy())) return true;
+      if (filmUI && filmUI.safe && filmUI.safe()) return false; /* written down in the user's storage */
       var change = q('.rmk-fchange'); if (!change) return false;
       var step = q('.rmk-film [data-step]:not([hidden])'); step = step ? step.getAttribute('data-step') : '1';
       if (step === '3') return false; /* the video is made and safe (see unsaved above): its words are saved */
@@ -1450,7 +1451,14 @@
     if (!location.hash) { try { history.replaceState(null, '', '#/remake'); } catch (e) { location.hash = '#/remake'; } }
     route();
     loadOrders();
-    takePendingLink();
+    if (filmUI && filmUI.flush) window.addEventListener('pagehide', function () { if (filmUI) filmUI.flush(); });
+    if (!takePendingLink()) comeBack(); else if (filmUI && filmUI.arm) filmUI.arm();
+
+    /* After a reload the film that was open is opened again, from the user's own storage. */
+    function comeBack() {
+      if (!filmUI || !filmUI.restore || !real || !deps.apiRaw || !ordersMod || !ordersMod.readOpen) return;
+      ordersMod.readOpen(deps.apiRaw, deps.fetch || window.fetch.bind(window)).then(function (got) { if (filmUI.restore(got) && got.order) curOrder = got.order; }, function () { filmUI.arm(); });
+    }
 
     /* A link typed in the box on the front page (same browser, within the last hour) is put in the box here. Used once,
        and nothing runs by itself. */
@@ -1467,6 +1475,7 @@
       var input = q('.rmk-link');
       input.value = p.u; input.dispatchEvent(new Event('input', { bubbles: true }));
       if (filmUI) filmUI.linkArrived(); else q('[data-panel="remake"] .rmk-status').textContent = 'Your link from the front page is here. Press the arrow to check it. Nothing has run yet.';
+      return true;
     }
 
     return {
