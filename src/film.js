@@ -155,7 +155,7 @@
     return {
       system: 'You are the editor of a short drawn film. You get its plan as JSON. Correct it and reply with the COMPLETE corrected plan: one JSON object with "title", "look", "pictures", "places" and "scenes", nothing else. Keep the number of scenes, their order, their "kind" and "seconds", and the language. Check each scene:\n' +
         '1. "picture" (and "with") must be the one that "say" is about. "shows_now" tells what is seen now. If somebody in "say" has no picture, add one to "pictures" (at most ' + MAX_PICS + ') and use it. One picture never stands for somebody else. A picture of an event, or of two things that have their own picture, is wrong: take it out of the scenes and show those two with "picture" and "with".\n' +
-        '2. What the user asked for must really be seen, from the first scene on.\n' +
+        '2. What the user asked for must really be seen, from the first scene on. Who wins or loses, how it ends, names and numbers are exactly as in "what_the_user_asked": rewrite every scene that says otherwise.\n' +
         '3. "move" must show what "say" tells: running or going away is "leave" or "chase", coming is "enter", falling is "fall" or "tip", flying is "fly", surprise or joy is "jump", fear is "shake", pushing is "push", two who talk is "meet". Allowed: ' + MOVES.join(', ') + '. The five from "bump" on need "with".\n' +
         '4. "place" must be where it happens; add a place if it is missing (at most ' + MAX_PLACES + ').\n' +
         '5. Correct every spelling and grammar mistake. The story must make sense from scene to scene, and the end must be the best moment. If two scenes say almost the same, rewrite one so that the story goes on.\n' +
