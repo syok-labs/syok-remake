@@ -115,7 +115,7 @@
     var plain = walk(false), smooth = walk(true), disc;
     // The smooth cut is for a backdrop that is not white, or for taking off a shadow. If it eats the object (a grey one), stay with the plain cut.
     var r = plain.touch > 0.01 || smooth.share > plain.share * 0.75 ? smooth : plain;
-    disc = screen && fine(r) && inside(r);
+    disc = screen && fine(r) && r.share > 0.4 && inside(r); // a disc or a box is big; a lone frog on white is not
     if (disc) { for (i = 0; i < n; i++) if (!disc.keep[i]) d[i * 4 + 3] = 0; clean(disc.keep, disc.key); return { ok: true, box: disc.box, share: disc.share, back: disc.key.slice(), murky: false }; }
     for (var i = 0; i < n; i++) if (!r.keep[i]) d[i * 4 + 3] = 0;
     // Nothing left, almost everything left, or still running off the edge: no plain background, so it cannot be shown as a shape.

@@ -238,3 +238,7 @@ test('a picture of two things that have their own is replaced by those two toget
   const f = F.readPlan(p, { seconds: 15 }); assert.deepStrictEqual(f.scenes.map((s) => [s.picture, s.with, s.move]), [[0, 1, 'meet'], [0, 1, 'chase'], [1, -1, 'jump']]);
   const cats = story(); cats.pictures = [{ name: 'cat', english: 'cat', draw: 'grey' }, { name: 'kitten', english: 'kitten', draw: 'small cat, white' }]; cats.scenes[0].picture = 1; assert.strictEqual(F.readPlan(cats, { seconds: 15 }).scenes[0].picture, 1, 'one word of another picture is no reason');
 });
+test('a green frog alone on white keeps its skin, and a plan with words where numbers belong is harmless', () => {
+  const N = 120, px = img(N, N, (x, y) => (Math.hypot(x - 60, y - 60) < 34 ? (Math.hypot(x - 60, y - 66) < 14 ? [235, 230, 160] : [60, 160, 60]) : [255, 255, 255])); assert.strictEqual(cutOut(px, N, N, 'green').ok, true); assert.strictEqual(px.data[(60 * N + 32) * 4 + 3], 255);
+  const p = story(); p.scenes[0].with = 'constructor'; p.scenes[1].picture = 'length'; assert.strictEqual(F.readPlan(p, { seconds: 15 }).scenes.length, 3);
+});
