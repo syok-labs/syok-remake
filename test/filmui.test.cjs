@@ -128,7 +128,7 @@ test('an AI that asks a question back is told not to and asked once more; a slow
   n = 0; await assert.rejects(UI.writePlan(() => { n++; const e = new Error('Daily limit'); e.status = 429; return Promise.reject(e); }, F, o), /Daily limit/); assert.strictEqual(n, 1);
 });
 const NOTES = { seconds: 40, format: 'guessing game <b>', hook: 'things go wrong', pattern: 'two rounds', pace: 'fast', tone: 'playful', ending: 'a cheer', scenes: [{ from: 0, to: 4, role: 'hook', what: 'fails to sort' }, { from: 4, to: 24, role: 'question', what: 'asks where it goes' }, { from: 24, to: 40, role: 'answer', what: 'puts it right' }] };
-const sent = (t) => t.calls.filter((c) => c.p === '/v1/chat').map((c) => JSON.parse(c.b.messages[1].content));
+const sent = (t) => t.calls.filter((c) => c.p === '/v1/chat').map((c) => JSON.parse(c.b.messages[1].content)).filter((d) => !d.plan); // without the second looks
 test('a YouTube link is watched first: its build and timing are followed, it is said, and Write again does not watch twice', async () => {
   const t = rig({ notes: NOTES }); t.q('#l').value = 'https://www.youtube.com/shorts/Dk46yv5j2WU?si=x'; t.q('.rmk-fwrite').click(); assert.match(t.status(), /Gemini is watching/); await wait();
   assert.strictEqual(t.step(), '2'); const w = t.calls.filter((c) => /remake\/watch/.test(c.p)); assert.deepStrictEqual(w.map((c) => c.b), [{ link: 'https://www.youtube.com/shorts/Dk46yv5j2WU' }]);
