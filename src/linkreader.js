@@ -144,14 +144,19 @@
   function watchYouTube(link, api) {
     var plan = readPlan(link, {});
     if (!plan.ok || plan.platform !== 'youtube') return Promise.resolve({ ok: false, error: '' });
+    return watchIt({ link: plan.canonicalUrl }, api);
+  }
+  // The same for a clip of the user's own, already in their own storage: only its id is sent.
+  function watchClip(fid, api) { return watchIt({ file: fid }, api); }
+  function watchIt(what, api) {
     return Promise.resolve().then(function () {
-      return api('/v1/effects/remake/watch', { method: 'POST', body: JSON.stringify({ link: plan.canonicalUrl }) });
+      return api('/v1/effects/remake/watch', { method: 'POST', body: JSON.stringify(what) });
     }).then(function (r) {
       if (!r || r.ok !== true || !r.notes || !Array.isArray(r.notes.scenes) || r.notes.scenes.length < 2 || !(r.notes.seconds > 0)) return { ok: false, error: 'Google Gemini did not describe the video in a usable way.' };
       return { ok: true, notes: r.notes };
     }, function (e) {
       var m = msgOf(e) || '';
-      return { ok: false, error: e && e.status === 404 && !/Google/.test(m) ? 'Your Syok needs its update first: open the Syok app once.' : (m || 'Google Gemini did not answer.').slice(0, 200) };
+      return { ok: false, error: (e && e.status === 404 && !/Google|storage/.test(m)) || (what.file && /YouTube/.test(m)) ? 'Your Syok needs its update first: open the Syok app once.' : (m || 'Google Gemini did not answer.').slice(0, 200) };
     });
   }
 
@@ -194,5 +199,5 @@
     }).catch(function () { return no('The video did not arrive completely. Try again, or add the video file yourself (free).'); });
   }
 
-  return { readSocialVideo: readSocialVideo, readFrames: readFrames, readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys, readYouTube: readYouTube, watchYouTube: watchYouTube };
+  return { readSocialVideo: readSocialVideo, readFrames: readFrames, readPlan: readPlan, ROUTES: ROUTES, checkLink: checkLink, saveScraperKey: saveScraperKey, loadKeys: loadKeys, readYouTube: readYouTube, watchYouTube: watchYouTube, watchClip: watchClip };
 });

@@ -7,14 +7,14 @@ const wait = () => new Promise((r) => setTimeout(r, 15));
 function rig(o) {
   o = o || {}; const dom = new JSDOM('<body><input id="l"><p id="s" hidden></p><div id="h"></div></body>'); global.document = dom.window.document;
   global.URL.createObjectURL = () => 'blob:x'; global.URL.revokeObjectURL = () => {}; dom.window.HTMLMediaElement.prototype.pause = () => {};
-  const calls = [], saved = [], videos = [];
-  const api = async (p, x) => { const b = x && x.body ? JSON.parse(x.body) : {}; calls.push({ p, b, h: (x && x.headers) || {} }); if (o.api) { const r = await o.api(p, b, calls); if (r !== undefined) return r; }
+  const calls = [], saved = [], videos = [], wishes = [], dropped = [];
+  const api = async (p, x) => { const b = x && x.body ? JSON.parse(x.body) : {}; if (p === '/v1/chat' && 'wish' in JSON.parse(b.messages[1].content)) { wishes.push({ b, h: x.headers }); return o.wish ? o.wish(b) : { text: 'no' }; } calls.push({ p, b, h: (x && x.headers) || {} }); if (o.api) { const r = await o.api(p, b, calls); if (r !== undefined) return r; }
     if (p === '/v1/chat') { const want = (JSON.parse(b.messages[1].content).build || []).length, full = JSON.parse(JSON.stringify(plan)); while (full.scenes.length < want) full.scenes.splice(1, 0, { kind: 'fact', seconds: 3, say: 'More', big: 'More' }); return { text: JSON.stringify(full) }; } // like a real AI: one scene for each that was asked
      if (p === '/v1/keys/free-only') { if (o.oldRouter) { const e = new Error('Not found'); e.status = 404; throw e; } return { ok: true, chat: true, pictures: !o.noPics, ...(o.voices && !o.noVoiceFlag ? { voices: true } : {}) }; } if (p === '/v1/voice/sources' && o.voices) return o.voices; if (p === '/v1/voice/say') return { source: 'gemini', label: 'Google Gemini', free: true, joined: false, clips: b.lines.map(() => 'data:audio/wav;base64,QUJD'), attempts: [], ...(o.said || {}) }; if (p === '/v1/media') return { url: 'data:image/png;base64,QUJD' }; if (/remake\/read/.test(p)) return { ok: true, title: 'Orig', author: 'A' }; if (/remake\/watch/.test(p)) { if (o.notes) return { ok: true, notes: o.notes }; const e = new Error(o.watchError || 'Not found'); e.status = o.watchError ? 429 : 404; throw e; } return {}; };
   const make = { SIZES: { '9:16': [1080, 1920], '16:9': [1920, 1080] }, NOT_ABLE: 'This browser cannot make the video.', canMake: async () => (o.cannot ? null : {}), preparePlace: async () => ({ w: 1, h: 1, image: {} }), preparePicture: async () => { if (o.badPic) throw new Error('x'); return o.pic ? o.pic() : { w: 1, h: 1 }; }, canSound: async () => !o.mute, decodeSound: async (b) => { if (b === 'bad') throw new Error('x'); const d = new Float32Array(48000 * (o.voiceSeconds || 1)).fill(0.3); return { sampleRate: 48000, numberOfChannels: 1, duration: d.length / 48000, getChannelData: () => d }; }, makeVideo: async (f, pics, dd) => { make.got = { f: JSON.parse(JSON.stringify(f)), pics, voice: dd.voice }; return { blob: { size: 5 }, hasSound: true, poster: make.poster }; } };
   global.document.createElement = ((c) => function (t) { const e = c.call(dom.window.document, t); if (t === 'canvas') { e.getContext = () => ({ fillRect() {}, drawImage() {} }); e.toDataURL = () => 'data:image/jpeg;base64,QUJD'; } return e; })(dom.window.document.createElement);
-  const ui = UI.mount(dom.window.document.getElementById('h'), { api, link: dom.window.document.getElementById('l'), status: dom.window.document.getElementById('s'), reader: R, film: F, make, muxer: {}, pause: 1, voice: o.voices ? V : undefined, fetch: async () => ({ arrayBuffer: async () => 'bytes' }), langs: ['English', 'Bahasa Melayu'], orders: O, saveOrder: o.saveOrder || (async (x) => { saved.push(x); return x; }), saveVideo: o.saveVideo || (async (id) => { videos.push(id); return { fid: 'v1', url: 'https://s.test/v', size: 5 }; }), dropVideo: async () => {} });
-  const q = (s) => dom.window.document.querySelector(s); return { q, ui, calls, saved, videos, make, step: () => q('[data-step]:not([hidden])').getAttribute('data-step'), status: () => q('#s').textContent };
+  const ui = UI.mount(dom.window.document.getElementById('h'), { api, link: dom.window.document.getElementById('l'), status: dom.window.document.getElementById('s'), reader: R, film: F, make, muxer: {}, pause: 1, voice: o.voices ? V : undefined, fetch: async () => ({ arrayBuffer: async () => 'bytes' }), langs: ['English', 'Bahasa Melayu'], orders: O, saveOrder: o.saveOrder || (async (x) => { saved.push(x); return x; }), saveVideo: o.saveVideo || (async (id) => { videos.push(id); return { fid: 'v1', url: 'https://s.test/v', size: 5 }; }), dropVideo: async (f) => { dropped.push(f); } });
+  const q = (s) => dom.window.document.querySelector(s); return { q, ui, wishes, dropped, calls, saved, videos, make, step: () => q('[data-step]:not([hidden])').getAttribute('data-step'), status: () => q('#s').textContent };
 }
 test('nothing runs on opening; every AI call is free-only and every picture call is freeOnly', async () => {
   const t = rig(); await wait(); assert.strictEqual(t.calls.length, 0);
@@ -188,4 +188,55 @@ test('a story gets one free second look; its correction is used, and a bad or fa
 test('a place that cannot be drawn leaves the plain stage and is not called a missing picture', async () => {
   const t = rig({ api: (p, b) => { if (p === '/v1/chat') return { text: JSON.stringify(tale()) }; if (p === '/v1/media' && /background (illustration|painting)/.test(b.prompt)) throw new Error('busy'); } });
   t.q('.rmk-fchange').value = 'cats waiting for Santa'; t.q('.rmk-fwrite').click(); await wait(); await wait(); t.q('.rmk-fmake').click(); for (let i = 0; i < 6; i++) await wait(); assert.strictEqual(t.step(), '3'); assert.ok(!/could not be made/.test(t.status())); assert.strictEqual(t.make.got.pics.places.filter(Boolean).length, 0);
+});
+
+// ---------- the user's own clip as the original, and the prompt enhancer ----------
+const FID = 'r' + 'a'.repeat(32), clipFile = (n, type, size) => ({ name: n || 'my cat.mp4', type: type == null ? 'video/mp4' : type, size: size || 5e6 });
+const add = (t, f) => { const i = t.q('.rmk-fclipin'); Object.defineProperty(i, 'files', { value: [f], configurable: true }); i.dispatchEvent(new (t.q('body').ownerDocument.defaultView.Event)('change')); };
+const own = (o) => rig({ saveVideo: async () => ({ fid: FID, url: 'https://s.test/m/' + FID + '.mp4', size: 5 }), ...o, api: (p, b, c) => { if (/remake\/watch/.test(p)) { if (o && o.unwatched) throw Object.assign(new Error('Google Gemini could not open this clip.'), { status: 422, code: 'video' }); return { ok: true, notes: NOTES }; } return o && o.api ? o.api(p, b, c) : undefined; } });
+test('own clip: saved to the user\'s storage, only its id is sent, its build is followed, and the film owns it', async () => {
+  const t = own(); assert.strictEqual(t.q('.rmk-fplus').hidden, false); assert.strictEqual(t.q('.rmk-fmine').hidden, true); add(t, clipFile()); assert.match(t.q('.rmk-fmname').textContent, /my cat\.mp4 \(saving/); await wait();
+  assert.strictEqual(t.q('.rmk-fmname').textContent, 'Your clip: my cat.mp4'); assert.match(t.q('.rmk-fmnote').textContent, /nothing private/); assert.strictEqual(t.calls.length, 0, 'nothing is watched before the press');
+  t.q('.rmk-fwrite').click(); assert.match(t.status(), /watching your clip/); await wait(); await wait(); assert.strictEqual(t.step(), '2', 'a clip alone is enough');
+  assert.deepStrictEqual(t.calls.filter((c) => /remake\/(watch|read)/.test(c.p)).map((c) => [c.p, c.b]), [['/v1/effects/remake/watch', { file: FID }]]);
+  assert.strictEqual(sent(t)[0].build.length, 8); assert.ok(t.saved.length); t.q('.rmk-fagain').click(); await wait(); await wait(); assert.strictEqual(t.calls.filter((c) => /remake\/watch/.test(c.p)).length, 1, 'watched once');
+  t.q('.rmk-fnew').click(); assert.deepStrictEqual(t.dropped, [], 'it belongs to the saved film now'); assert.strictEqual(t.q('.rmk-fmine').hidden, true);
+});
+test('own clip: a wrong or too big file is refused before saving; Remove and a replacement delete the unused one', async () => {
+  let n = 0; const t = own({ saveVideo: async () => { n++; return { fid: FID }; } }); add(t, clipFile('a.pdf', 'application/pdf')); assert.match(t.status(), /not a video/); add(t, clipFile('a.mp4', 'video/mp4', 9.5e7)); assert.match(t.status(), /over 90 MB/); await wait(); assert.strictEqual(n, 0); assert.strictEqual(t.q('.rmk-fmine').hidden, true);
+  add(t, clipFile()); await wait(); add(t, clipFile('b.mp4')); await wait(); assert.deepStrictEqual(t.dropped, [FID]); assert.match(t.q('.rmk-fmname').textContent, /b\.mp4/); t.q('.rmk-fmoff').click(); assert.strictEqual(t.dropped.length, 2); assert.strictEqual(t.q('.rmk-fmine').hidden, true);
+  let done; const u = own({ saveVideo: () => new Promise((ok) => { done = ok; }) }); add(u, clipFile()); assert.strictEqual(u.ui.unsaved(), true); u.q('.rmk-fmoff').click(); done({ fid: FID }); await wait(); assert.deepStrictEqual(u.dropped, [FID], 'removed while on its way'); assert.strictEqual(u.q('.rmk-fmine').hidden, true);
+});
+test('own clip: pressing Write while it is still being saved waits for it; a failed save says so and nothing is written', async () => {
+  let done; const t = own({ saveVideo: () => new Promise((ok) => { done = ok; }) }); add(t, clipFile()); t.q('.rmk-fwrite').click(); await wait(); assert.strictEqual(t.calls.filter((c) => /watch|chat/.test(c.p)).length, 0); done({ fid: FID }); await wait(); await wait(); assert.strictEqual(t.step(), '2');
+  let bad; const u = own({ saveVideo: () => new Promise((ok, no) => { bad = no; }) }); add(u, clipFile()); u.q('.rmk-fwrite').click(); await wait(); bad(new Error('Storage full.')); await wait(); await wait(); assert.strictEqual(u.step(), '1'); assert.match(u.status(), /could not be saved/); assert.strictEqual(u.q('.rmk-fwrite').disabled, false); assert.strictEqual(u.calls.filter((c) => c.p === '/v1/chat').length, 0);
+});
+test('own clip that cannot be watched: with a description it goes on and says so, without one it asks', async () => {
+  const t = own({ unwatched: true }); add(t, clipFile()); await wait(); t.q('.rmk-fwrite').click(); await wait(); assert.strictEqual(t.step(), '1'); assert.match(t.status(), /could not open this clip.*Describe the video/);
+  t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); await wait(); assert.strictEqual(t.step(), '2'); assert.match(t.status(), /uses only your description/);
+});
+test('own clip: a reload brings it back from the storage', async () => {
+  let open = null; const t = own(), ref = { id: 'rabcdef12', fid: FID, name: 'my cat.mp4', used: false };
+  assert.strictEqual(typeof t.ui.restore, 'function'); open = { v: 1, step: '1', link: '', change: '', clip: ref }; t.ui.restore({ open, order: null }); assert.match(t.q('.rmk-fmname').textContent, /my cat/); t.q('.rmk-fwrite').click(); await wait(); await wait(); assert.strictEqual(t.step(), '2');
+  const u = own(); u.ui.restore({ open: { ...open, clip: { ...ref, fid: '../x' } }, order: null }); assert.strictEqual(u.q('.rmk-fmine').hidden, true);
+});
+test('prompt enhancer: free only, the user\'s own words stay, the brief reaches the writer and is shown', async () => {
+  const brief = 'A brave orange kitten sneaks to the kitchen at midnight to steal a fish, and grandma cat was awake all along.';
+  const t = rig({ wish: () => ({ text: '```json\n' + JSON.stringify({ brief }) + '\n```' }) }); t.q('.rmk-fchange').value = 'kitten steals fish'; t.q('.rmk-fwrite').click(); await wait(); await wait();
+  assert.strictEqual(t.wishes.length, 1); assert.strictEqual(t.wishes[0].h['X-Syok-Mode'], 'free'); assert.strictEqual(t.wishes[0].h['X-Syok-Ceiling'], 'free'); assert.strictEqual(JSON.parse(t.wishes[0].b.messages[1].content).wish, 'kitten steals fish');
+  const d = sent(t)[0]; assert.deepStrictEqual([d.what_should_be_different, d.the_same_wish_made_clearer], ['kitten steals fish', brief]); assert.strictEqual(t.q('.rmk-fchange').value, 'kitten steals fish'); assert.ok(t.q('.rmk-fidea').textContent.includes(brief)); assert.strictEqual(t.q('.rmk-fidea').hidden, false);
+});
+test('prompt enhancer: a failure changes nothing, and without a wish it is not asked', async () => {
+  for (const wish of [() => { throw Object.assign(new Error('Daily limit'), { status: 429 }); }, () => ({ text: 'What do you mean?' })]) { const t = rig({ wish }); t.q('.rmk-fchange').value = 'a quiz about fruits'; t.q('.rmk-fwrite').click(); await wait(); await wait(); assert.strictEqual(t.step(), '2'); assert.ok(!('the_same_wish_made_clearer' in sent(t)[0])); assert.strictEqual(t.q('.rmk-fidea').hidden, true); }
+  const u = rig(); u.q('#l').value = 'https://www.youtube.com/shorts/Dk46yv5j2WU'; u.q('.rmk-fwrite').click(); await wait(); await wait(); assert.strictEqual(u.step(), '2'); assert.strictEqual(u.wishes.length, 0);
+});
+test('own clip: opening another film takes it off; a missing clip and an old Syok each get their own words', async () => {
+  const t = rig(); await go(t); await wait(); const o = O.parse(JSON.stringify(t.saved.at(-1))), u = own(); add(u, clipFile()); await wait(); assert.strictEqual(u.ui.open(o), true); assert.strictEqual(u.q('.rmk-fmine').hidden, true); assert.deepStrictEqual(u.dropped, [FID]);
+  const say = async (m, status) => (await R.watchClip(FID, async () => { throw Object.assign(new Error(m), { status }); })).error;
+  assert.match(await say('This clip is not in your storage any more. Add it again.', 404), /Add it again/); assert.match(await say('Not found', 404), /update first/); assert.match(await say('That is not a YouTube video link.', 400), /update first/); assert.match(await say('Your free Google Gemini share is used up for now.', 429), /used up/);
+});
+test('own clip: an .m4v goes in as MP4, an .avi is refused before saving, and a clip whose film was not saved can still be removed', async () => {
+  const kinds = [], t = own({ saveVideo: async (id, f) => { kinds.push(f.type); return { fid: FID }; }, saveOrder: async () => null }), m4v = new Blob(['x'], { type: 'video/x-m4v' }), avi = new Blob(['x'], { type: 'video/x-msvideo' }); Object.defineProperty(m4v, 'name', { value: 'a.m4v' }); Object.defineProperty(avi, 'name', { value: 'a.avi' });
+  add(t, avi); assert.match(t.status(), /Save it as an MP4/); add(t, m4v); await wait(); assert.deepStrictEqual(kinds, ['video/mp4']);
+  t.q('.rmk-fwrite').click(); await wait(); await wait(); assert.strictEqual(t.step(), '2'); t.q('.rmk-fnew').click(); assert.deepStrictEqual(t.dropped, [FID]);
 });

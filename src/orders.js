@@ -193,6 +193,6 @@
       });
     });
   }
-  return { saveOpen: saveOpen, readOpen: readOpen, FOLDER: FOLDER, VIDEO_FOLDER: VIDEO_FOLDER, saveVideo: saveVideo, drop: drop, make: make, makeFilm: makeFilm, withPlan: withPlan, parse: parse, clean: clean, statusLabel: statusLabel, thumb: thumb, frameFor: frameFor,
+  return { newId: newId, saveOpen: saveOpen, readOpen: readOpen, FOLDER: FOLDER, VIDEO_FOLDER: VIDEO_FOLDER, saveVideo: saveVideo, drop: drop, make: make, makeFilm: makeFilm, withPlan: withPlan, parse: parse, clean: clean, statusLabel: statusLabel, thumb: thumb, frameFor: frameFor,
     fileName: fileName, clock: clock, videoId: videoId, list: list, save: save, remove: remove };
 });
