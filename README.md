@@ -62,6 +62,18 @@ The engine is LTX-2 on the user's own Modal GPU (3 or 5 s clips, about $0.29 eac
 lists*, *Syok Remake shot pictures* and *Syok Remake clips*. Clips are made one by one; this screen does not join them into one film.
 Signed out, the screen works as a planner and sends nothing.
 
+## My avatar
+
+A talking video (never a live one) of the person themselves. They record a short video here and now (there is no upload or link
+for it), after two head moves that a face check in the browser must see; then they type new words (free AI voice) or record them.
+The video is made on their own Modal app, only after two ticks and one press. Screen `src/avatarui.js`, logic `src/avatar.js`, camera
+check `src/avatarcheck.js`. It appears on the workspace layout only, and only when those three files are loaded (before
+`remake-ui.js`, together with `filmvoice.js` and `orders.js`).
+
+The face check is Google's MediaPipe Face Landmarker (Apache 2.0), fetched from jsDelivr and Google's model storage when Record now
+is pressed. No picture leaves the page. The library's own usage report to Google is blocked in the page. The check reads face
+points, so it cannot reliably tell that something is covering the mouth.
+
 ## Tests
 
     node --test test/*.test.cjs test/*.test.mjs

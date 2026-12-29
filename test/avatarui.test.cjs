@@ -1,0 +1,151 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs'), path = require('path');
+const { JSDOM } = require('jsdom');
+const UI = require('../src/avatarui.js'), A = require('../src/avatar.js'), V = require('../src/filmvoice.js'), O = require('../src/orders.js');
+const { storage, router, httpError, audioBuffer, clock, camera } = require('./avatarfakes.cjs');
+
+const tick = async (n) => { for (let i = 0; i < (n || 40); i++) await new Promise((r) => setImmediate(r)); };
+function rig(o) {
+  o = o || {};
+  const dom = new JSDOM('<!doctype html><html lang="en"><body><div id="h"></div></body></html>', { url: 'https://syok-ai.test/syok-remake/workspace/' });
+  const win = dom.window, st = storage(o), rt = router(o.routes), cam = camera(o), c = clock(), saved = [];
+  let n = 0; win.URL.createObjectURL = () => 'blob:t' + (++n); win.URL.revokeObjectURL = () => {};
+  win.HTMLMediaElement.prototype.pause = () => {}; win.HTMLMediaElement.prototype.load = () => {}; win.HTMLMediaElement.prototype.play = async () => {};
+  Object.defineProperty(win.HTMLMediaElement.prototype, 'srcObject', { configurable: true, get() { return this._s; }, set(v) { this._s = v; } });
+  Object.defineProperty(win.HTMLVideoElement.prototype, 'videoWidth', { configurable: true, get: () => 1280 });
+  Object.defineProperty(win.HTMLVideoElement.prototype, 'videoHeight', { configurable: true, get: () => 720 });
+  const ui = UI.mount(win.document.getElementById('h'), Object.assign({ api: rt.api, apiRaw: st.apiRaw, fetch: st.fetch, voice: V, orders: O, saveOrder: async (x) => { saved.push(x); return x; }, getMedia: cam.getMedia, Recorder: cam.Recorder, canType: () => true, loadTracker: cam.loadTracker, now: c.now, later: c.later, clear: c.clear, random: () => 0.1, sleep: async () => {}, decode: async () => audioBuffer(4), lang: () => 'English' }, o.deps));
+  const q = (s) => win.document.querySelector(s);
+  const fire = (s, ev) => q(s).dispatchEvent(new win.Event(ev || 'change', { bubbles: true }));
+  const tickBoth = () => { q('.rmk-av-me').click(); q('.rmk-av-pay').click(); };
+  async function record() {
+    q('.rmk-av-rec').click(); await c.run(800); cam.pose = 'left'; await c.run(500); cam.pose = 'front'; await c.run(300); cam.pose = 'right'; await c.run(500); cam.pose = 'front'; await c.run(6000);
+    q('.rmk-av-done').click(); await c.run(100);
+  }
+  async function words() { q('.rmk-av-text').value = 'Hello my friend, good morning to you.'; fire('.rmk-av-text', 'input'); q('.rmk-av-listen').click(); await tick(); }
+  async function ready() { await ui.shown(true); await record(); q('.rmk-av-use').click(); await words(); }
+  return { win, ui, q, fire, st, rt, cam, c, saved, record, words, ready, tickBoth };
+}
+
+test('opening the screen only reads: health and the note; there is no file box or link box for the video', async () => {
+  const t = rig(); assert.strictEqual(t.rt.calls.length, 0);
+  await t.ui.shown(true);
+  assert.deepStrictEqual(t.rt.calls.map((x) => x.method + ' ' + x.p), ['GET /v1/effects/modal/lips/health']);
+  assert.strictEqual(t.q('input[type=file], input[type=url], input[type=text]'), null);
+  assert.strictEqual(t.q('[data-av="video"] input'), null);
+  assert.match(t.q('[data-av="video"]').textContent, /Only a video of yourself, recorded here and now\./);
+  assert.strictEqual(t.cam.asked.length, 0); assert.strictEqual(t.cam.loads, 0);
+});
+test('the whole way: record, words, two ticks, one press, one request, result', async () => {
+  const t = rig(); await t.ui.shown(true);
+  t.q('.rmk-av-rec').click(); await t.c.run(800);
+  assert.strictEqual(t.q('.rmk-av-prompt').textContent, 'Turn your head to the left'); assert.strictEqual(t.q('.rmk-av-sentence').hidden, true);
+  t.cam.pose = 'left'; await t.c.run(500); t.cam.pose = 'front'; await t.c.run(300); t.cam.pose = 'right'; await t.c.run(500); t.cam.pose = 'front'; await t.c.run(500);
+  assert.strictEqual(t.q('.rmk-av-sentence').hidden, false); assert.ok(A.SENTENCES.en.includes(t.q('.rmk-av-sentence').textContent));
+  assert.strictEqual(t.q('.rmk-av-done').disabled, true); await t.c.run(6000); assert.strictEqual(t.q('.rmk-av-done').disabled, false);
+  t.q('.rmk-av-done').click(); await t.c.run(100);
+  assert.strictEqual(t.cam.live(), 0); assert.strictEqual(t.q('.rmk-av-review').hidden, false); assert.strictEqual(t.ui.busy(), true);
+  t.q('.rmk-av-use').click(); assert.match(t.q('.rmk-av-s1').textContent, /ready/);
+  assert.strictEqual(t.q('.rmk-av-make').disabled, true);
+  await t.words(); assert.match(t.q('.rmk-av-s2').textContent, /ready \(\d/); assert.strictEqual(t.q('.rmk-av-make').disabled, true);
+  t.q('.rmk-av-me').click(); assert.strictEqual(t.q('.rmk-av-make').disabled, true);
+  t.q('.rmk-av-pay').click(); assert.strictEqual(t.q('.rmk-av-make').disabled, false);
+  assert.strictEqual(t.rt.posts().length, 0);
+  t.q('.rmk-av-make').click(); t.q('.rmk-av-make').click(); await tick(80);
+  assert.strictEqual(t.rt.posts().length, 1);
+  assert.strictEqual(t.q('.rmk-av-me').checked, false); assert.strictEqual(t.q('.rmk-av-pay').checked, false);
+  assert.strictEqual(t.q('.rmk-av-result').hidden, false); assert.match(t.q('.rmk-av-result').textContent, /Marked AI/);
+  assert.match(t.q('.rmk-av-before video').getAttribute('src'), /^blob:/); assert.strictEqual(t.q('.rmk-av-after video').getAttribute('src'), t.saved[0].video.url);
+  assert.strictEqual(t.ui.busy(), false);
+  t.q('.rmk-av-change').click();
+  assert.strictEqual(t.q('.rmk-av-text').value, ''); assert.strictEqual(t.q('.rmk-av-result').hidden, true); assert.match(t.q('.rmk-av-s1').textContent, /ready/); assert.strictEqual(t.q('.rmk-av-make').disabled, true);
+});
+test('leaving the screen while recording turns the camera and microphone off', async () => {
+  const t = rig(); await t.ui.shown(true); t.q('.rmk-av-rec').click(); await t.c.run(500); assert.ok(t.cam.live() > 0);
+  await t.ui.shown(false); await t.c.run(500);
+  assert.strictEqual(t.cam.live(), 0); assert.match(t.q('.rmk-av-s1').textContent, /left this screen/); assert.strictEqual(t.q('.rmk-av-stage').hidden, true);
+});
+test('leaving before the camera is allowed still turns it off', async () => {
+  const t = rig(); await t.ui.shown(true); t.q('.rmk-av-rec').click(); await t.ui.shown(false); await t.c.run(500);
+  assert.strictEqual(t.cam.live(), 0);
+});
+test('record my voice: microphone only, and switching back drops it', async () => {
+  const t = rig(); await t.ui.shown(true);
+  t.q('input[value="own"]').click(); t.q('.rmk-av-mic').click(); await t.c.run(3000); assert.strictEqual(t.q('.rmk-av-mic').textContent, 'Stop');
+  t.q('.rmk-av-mic').click(); await t.c.run(100);
+  assert.deepStrictEqual(t.cam.asked, [{ audio: true }]); assert.strictEqual(t.q('.rmk-av-audio').hidden, false); assert.strictEqual(t.cam.live(), 0);
+  t.q('input[value="type"]').click(); assert.strictEqual(t.q('.rmk-av-audio').hidden, true);
+});
+test('too many words: the estimate says so and nothing can be asked', async () => {
+  const t = rig(); await t.ui.shown(true); t.q('.rmk-av-text').value = 'word '.repeat(55); t.fire('.rmk-av-text', 'input');
+  assert.match(t.q('.rmk-av-est').textContent, /too long/); assert.strictEqual(t.q('.rmk-av-listen').disabled, true);
+});
+test('an older Modal app, a missing connection and a first download are each said', async () => {
+  let t = rig({ routes: { health: { film: {} } } }); await t.ready(); t.tickBoth();
+  assert.ok(t.q('.rmk-av-health').textContent.startsWith(A.UPDATE)); assert.strictEqual(t.q('.rmk-av-make').disabled, true);
+  t = rig({ routes: { health: httpError(400, 'no_key') } }); await t.ui.shown(true);
+  assert.match(t.q('.rmk-av-health').textContent, /Connect Modal first/); assert.strictEqual(t.q('.rmk-av-health a').getAttribute('href'), '/app/?page=providers');
+  t = rig({ routes: { health: { lips: { ready: false } } } }); await t.ready(); t.tickBoth();
+  assert.strictEqual(t.q('.rmk-av-health').textContent, A.FIRST); assert.strictEqual(t.q('.rmk-av-make').disabled, false);
+});
+test('outside words are shown as text, never as markup', async () => {
+  const t = rig({ routes: { status: [{ kind: 'lips', check: { state: 'error', message: '<img src=x onerror=alert(1)>' }, swap: { state: 'idle' } }] } });
+  await t.ready(); t.tickBoth(); t.q('.rmk-av-make').click(); await tick(80);
+  assert.match(t.q('.rmk-av-jobtext').textContent, /<img src=x/); assert.strictEqual(t.q('.rmk-av-jobtext img'), null);
+});
+test('after a reload a sent job is found again; Before is simply absent', async () => {
+  const first = rig(); await A.makeStore(first.st.apiRaw, first.st.fetch).write({ v: 1, state: 'done', job: 'abcdef0123456789', at: Date.now(), url: 'https://s.test/out.mp4' });
+  const t = rig({ deps: { apiRaw: first.st.apiRaw, fetch: first.st.fetch } }); await t.ui.shown(true); await tick();
+  assert.strictEqual(t.q('.rmk-av-result').hidden, false); assert.strictEqual(t.q('.rmk-av-before').hidden, true); assert.strictEqual(t.rt.posts().length, 0);
+});
+test('delete needs a second press', async () => {
+  const t = rig(); await t.ready(); t.tickBoth(); t.q('.rmk-av-make').click(); await tick(80);
+  t.q('.rmk-av-delete').click(); assert.ok(!t.rt.calls.some((x) => x.method === 'DELETE'));
+  t.q('.rmk-av-delete').click(); await tick(80);
+  assert.ok(t.rt.calls.some((x) => x.method === 'DELETE')); assert.strictEqual(t.q('.rmk-av-result').hidden, true);
+});
+test('"Before" stays the recording that was sent, and an unsure job can only be forgotten', async () => {
+  let t = rig(); await t.ready(); t.tickBoth(); t.q('.rmk-av-make').click(); await tick(80);
+  const before = t.q('.rmk-av-before video').getAttribute('src');
+  t.q('.rmk-av-change').click(); await t.record(); t.q('.rmk-av-use').click();
+  assert.strictEqual(t.q('.rmk-av-result').hidden, true); assert.strictEqual(t.q('.rmk-av-before video').getAttribute('src'), before);
+  t = rig({ routes: { post: httpError(502, 'x') } }); await t.ready(); t.tickBoth(); t.q('.rmk-av-make').click(); await tick(80);
+  assert.strictEqual(t.q('.rmk-av-drop').textContent, 'Forget this job'); assert.strictEqual(t.q('.rmk-av-jobtext').textContent, A.MAYBE);
+});
+test('signed out, nothing can be sent', async () => {
+  const t = rig({ deps: { api: null, apiRaw: null } }); await t.ui.shown(true); await t.record(); t.q('.rmk-av-use').click(); t.tickBoth();
+  assert.strictEqual(t.q('.rmk-av-make').disabled, true); assert.strictEqual(t.rt.calls.length, 0);
+});
+test('the new files log nothing, count nothing and set no outside text as markup', () => {
+  for (const f of ['avatar.js', 'avatarcheck.js', 'avatarui.js']) {
+    const s = fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
+    assert.ok(!/console\.|sendBeacon|gtag|analytics|localStorage|sessionStorage|indexedDB|popost|tein/i.test(s), f);
+    assert.ok((s.match(/innerHTML/g) || []).length === (f === 'avatarui.js' ? 1 : 0), f);
+  }
+});
+
+/* ---------- the sidebar row ---------- */
+function page(layout, withAvatar) {
+  const dom = new JSDOM('<!doctype html><html lang="en"><body><div id="h"></div></body></html>', { url: 'https://syok-ai.test/', runScripts: 'outside-only' });
+  dom.window.matchMedia = () => ({ matches: false });
+  const load = (f) => dom.window.eval(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'));
+  if (withAvatar) { load('avatarcheck.js'); load('avatar.js'); load('avatarui.js'); }
+  load('remake-ui.js');
+  const ui = dom.window.SyokRemakeUI.mount(dom.window.document.getElementById('h'), { layout });
+  return { dom, ui, rows: () => Array.from(dom.window.document.querySelectorAll('.rmk-nav-btn')).map((b) => b.getAttribute('data-route')) };
+}
+test('the "My avatar" row is there only on the workspace page with the new files loaded', () => {
+  assert.ok(page('workspace', true).rows().includes('avatar'));
+  assert.ok(!page('workspace', false).rows().includes('avatar'));
+  assert.ok(!page(undefined, true).rows().includes('avatar'));
+  assert.deepStrictEqual(page(undefined, false).rows(), page(undefined, true).rows());
+});
+test('the row opens the screen', async () => {
+  const p = page('workspace', true), d = p.dom.window.document;
+  p.dom.window.location.hash = '#/avatar'; await new Promise((r) => setTimeout(r, 30));
+  const panel = d.querySelector('[data-panel="avatar"]');
+  assert.strictEqual(panel.hidden, false); assert.ok(panel.querySelector('.rmk-av-rec'));
+  assert.strictEqual(p.ui.busy(), false); p.ui.destroy();
+});

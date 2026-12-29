@@ -59,7 +59,7 @@
   var NAV_ICONS = { remake: icon('<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>'), shots: icon('<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'),
     starters: icon('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
     assets: icon('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'), inspiration: icon('<path d="M6 4h12v16l-6-4-6 4z"/>'),
-    style: icon('<path d="M6 4h12v16l-6-4-6 4z"/>') };
+    style: icon('<path d="M6 4h12v16l-6-4-6 4z"/>'), avatar: icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>') };
   var PANEL_ICON = icon('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>');
   var TABS = ['Projects', 'Tasks', 'Characters', 'My voices', 'Upload history'];
   var MENU = ['My orders', 'Connections & API keys', 'Language', 'Theme', 'Help'];
@@ -102,6 +102,9 @@
 
     /* ---------- markup ---------- */
     var navList = deps.layout === 'workspace' && typeof window !== 'undefined' && window.SyokExplainerRenderUI && window.SyokExplainerRender ? NAV.concat([['style', 'My style']]) : NAV;
+    /* My avatar (src/avatarui.js) is offered on the workspace page only when its files are loaded */
+    var AvatarUI = deps.layout === 'workspace' && typeof window !== 'undefined' && window.SyokAvatarUI || null, avatarUI = null, avatarHost = null;
+    if (AvatarUI) navList = navList.concat([['avatar', 'My avatar']]);
     var navHtml = navList.map(function (n) {
       return '<button type="button" class="rmk-nav-btn" data-route="' + n[0] + '" title="' + n[1] + '">' + NAV_ICONS[n[0]] + '<span class="rmk-nav-label">' + n[1] + '</span></button>';
     }).join('');
@@ -357,7 +360,7 @@
         var wsKey = q('.rmk-keyform'); if (wsKey) wsOpts.parentNode.insertBefore(wsKey, wsOpts.nextSibling);
       }
       /* My style: the Render panel (free MP4 from a film style on the user's own GitHub Actions; token kept in memory only) */
-      if (navList.length > NAV.length) {
+      if (navList.some(function (n) { return n[0] === 'style'; })) {
         var stPanel = document.createElement('section'); stPanel.className = 'rmk-panel'; stPanel.setAttribute('data-panel', 'style'); stPanel.hidden = true;
         stPanel.setAttribute('aria-labelledby', uid + '-h-style');
         stPanel.innerHTML = '<h1 class="rmk-h1" id="' + uid + '-h-style">My Style</h1>';
@@ -366,6 +369,11 @@
           var rnHost = document.createElement('div'); stPanel.appendChild(rnHost);
           window.SyokExplainerRenderUI.mount(rnHost, { styles: EXS, deps: deps, preselect: new URLSearchParams(location.search).get('style') });
         } catch (e) { /* the panel is optional: the page works without it */ }
+      }
+      if (AvatarUI) {
+        var avPanel = document.createElement('section'); avPanel.className = 'rmk-panel'; avPanel.setAttribute('data-panel', 'avatar'); avPanel.hidden = true;
+        avPanel.setAttribute('aria-label', 'My avatar');
+        avatarHost = document.createElement('div'); avPanel.appendChild(avatarHost); q('.rmk-main').appendChild(avPanel);
       }
       if (wsHome && wsBox) { homeLayout(wsHome, wsOpts); tidyHome(wsHome); }
       if (wsHome) filmHome(wsHome);
@@ -599,7 +607,7 @@
       q('.rmk-tasks-empty').hidden = orders.length > 0;
       moved(); /* a remake's name may have just arrived */
       q('.rmk-inspo-list').innerHTML = orders.map(function (o) {
-        return '<li class="rmk-li">' + orderThumb(o) + '<span class="rmk-li-t">' + esc(o.title) + '<small>' + (o.link ? esc(o.link.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + ' \u00B7 ' + esc(o.platform) : o.film ? 'Your own idea' : 'Your video file') + '</small></span>' +
+        return '<li class="rmk-li">' + orderThumb(o) + '<span class="rmk-li-t">' + esc(o.title) + '<small>' + (o.link ? esc(o.link.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + ' \u00B7 ' + esc(o.platform) : o.film ? 'Your own idea' : o.platform === 'avatar' ? 'My avatar, marked AI' : 'Your video file') + '</small></span>' +
           '<a class="rmk-btn rmk-sm" href="#/task/' + o.id + '" aria-label="Open remake ' + esc(o.title) + '">Open</a></li>';
       }).join('');
       q('.rmk-inspo-empty').hidden = orders.length > 0;
@@ -639,6 +647,14 @@
       w.onclick = function () { var ok = filmUI.open(o); go('remake'); if (ok) curOrder = o; };
       q('.rmk-order-del', info).onclick = function () { deleteOrder(this, o); };
     }
+    /* a video made on My avatar: watch, open, delete */
+    function avatarOrder(o, info, tl) {
+      tl.innerHTML = '';
+      info.innerHTML = '<video class="rmk-order-video" controls playsinline preload="metadata" src="' + esc(o.video.url) + '#t=0.001"></video>' +
+        '<p class="rmk-note">Marked AI. <a href="' + esc(o.video.url) + '" target="_blank" rel="noopener noreferrer">Open your saved video</a>. Anyone you give this web address to can watch it.</p>' +
+        '<p class="rmk-row"><button type="button" class="rmk-btn rmk-order-del">Delete this remake</button></p>';
+      q('.rmk-order-del', info).onclick = function () { deleteOrder(this, o); };
+    }
     function deleteOrder(b, o) {
       if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = 'Press again to delete for good'; return; }
       b.disabled = true;
@@ -658,6 +674,7 @@
       q('#' + uid + '-h-task').textContent = o.title;
       pill.textContent = ordersMod.statusLabel(o); pill.className = 'rmk-pill rmk-task-status ' + (o.status === 'planned' || o.status === 'made' ? 'rmk-pass' : 'rmk-fail');
       if (o.film) { filmOrder(o, info, tl); return; }
+      if (o.platform === 'avatar') { avatarOrder(o, info, tl); return; }
       var th = ordersMod.thumb(o);
       info.innerHTML = (th ? '<img class="rmk-order-cover" alt="" src="' + esc(th) + '">' : '') +
         '<p class="rmk-note">' + (o.author ? 'By ' + esc(o.author) + ' \u00B7 ' : '') + (o.link ? esc(o.platform) : 'Your video file') + (o.durationSec ? ' \u00B7 ' + ordersMod.clock(o.durationSec) + ' long' : '') +
@@ -711,6 +728,7 @@
       });
       if (r.name === 'task') renderTask(r.id);
       if (r.name === 'shots') openShots();
+      if (avatarUI) avatarUI.shown(r.name === 'avatar'); else if (r.name === 'avatar') openAvatar();
       if (sheetClose) sheetClose(); /* Back and Forward leave no pop-up over another page */
       if (modal) modal.close();
       closeDrawer();
@@ -718,6 +736,20 @@
       moved();
     }
     function go(name) { location.hash = '#/' + name; }
+    /* built the first time it is opened; a job sent earlier is then found again in the user's storage */
+    function openAvatar() {
+      if (!AvatarUI || !avatarHost) return;
+      avatarUI = AvatarUI.mount(avatarHost, {
+        api: real ? deps.api : null, apiRaw: real ? deps.apiRaw : null, fetch: deps.fetch, orders: real && deps.apiRaw ? ordersMod : null,
+        voice: deps.filmVoice || window.SyokRemakeFilmVoice, lang: function () { return scriptLang(); },
+        saveOrder: function (o) {
+          var prev = curOrder, saving = saveOrder(o); curOrder = prev; // it must not become the remake being worked on at Home
+          return saving.then(function (sv) { if (!sv) { orders = orders.filter(function (x) { return x.id !== o.id; }); paintOrders(); } return sv; });
+        },
+        removeOrder: function (id) { return ordersMod.remove(deps.apiRaw, id).then(function () { orders = orders.filter(function (x) { return x.id !== id; }); paintOrders(); }); }
+      });
+      avatarUI.shown(true);
+    }
     on(window, 'hashchange', route);
 
     qa('.rmk-nav-btn').forEach(function (b) {
@@ -1438,7 +1470,7 @@
     var editedLine = null;
     on(app, 'input', function (e) { if (e.target.closest('.rmk-frows')) editedLine = e.target; });
     function busy() {
-      if (uploading > 0 || (filmUI && (filmUI.busy() || (filmUI.unsaved && filmUI.unsaved()))) || (shotUI && shotUI.busy && shotUI.busy())) return true;
+      if (uploading > 0 || (filmUI && (filmUI.busy() || (filmUI.unsaved && filmUI.unsaved()))) || (shotUI && shotUI.busy && shotUI.busy()) || (avatarUI && avatarUI.busy())) return true;
       if (filmUI && filmUI.safe && filmUI.safe()) return false; /* written down in the user's storage */
       var change = q('.rmk-fchange'); if (!change) return false;
       var step = q('.rmk-film [data-step]:not([hidden])'); step = step ? step.getAttribute('data-step') : '1';
@@ -1486,6 +1518,7 @@
       destroy: function () {
         if (faceUI) faceUI.destroy();
         if (shotUI) shotUI.destroy();
+        if (avatarUI) avatarUI.destroy();
         if (modal) modal.close();
         cleanups.forEach(function (fn) { fn(); });
         cleanups = [];
