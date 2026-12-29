@@ -113,7 +113,7 @@
       q('.rmk-av-make').disabled = !canMake();
       var h = q('.rmk-av-health');
       h.textContent = !real ? 'Open this on syok-ai.com and sign in to make it.' : health.state === 'wait' ? 'Checking your Modal connection (free)\u2026' : health.text || '';
-      if (health.state === 'key') { var a = doc.createElement('a'); a.href = '/app/?page=providers'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open Providers (new tab)'; h.appendChild(doc.createTextNode(' ')); h.appendChild(a); }
+      if (health.state === 'key' || health.state === 'old') { var a = doc.createElement('a'); a.href = '/app/?page=providers'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open Providers (new tab)'; h.appendChild(doc.createTextNode(' ')); h.appendChild(a); }
       show('.rmk-av-recheck', real && (health.state === 'fail' || health.state === 'key' || health.state === 'old'));
       var need = missing(); text('.rmk-av-need', need.length && !job.active() ? 'Still needed: ' + need.join(', ') + '.' : '');
       var s = view.s; show('.rmk-av-job', s !== 'done' && !!view.text);

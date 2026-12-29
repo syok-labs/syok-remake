@@ -14,7 +14,7 @@
   var MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
   var VISION = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
 
-  var UPDATE = 'Your Modal app needs an update before it can make My avatar videos.';
+  var UPDATE = 'Your Modal app needs an update before it can make My avatar videos. Open Providers, GPU, Modal: press Remove beside Syok Swap (MiniMax H3), then press Connect Modal again.';
   var CONNECT = 'Connect Modal first: one press on the Providers page.';
   var FIRST = 'First time only: about 15 GB of files download to your Modal account, about half an hour.';
   var LOADING = 'Modal is still downloading the files to your account. Nothing was started and no graphics card was used. Press Make my video again later.';
