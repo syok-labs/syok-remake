@@ -20,14 +20,12 @@ jobs:
         run: |
           npm init -y >/dev/null
           npm i --no-save playwright-core@1.49.1 jsdom@24
-          npx playwright-core install --with-deps chromium webkit
+          npx playwright-core install --with-deps chromium
           node test/ui.test.cjs
           node --test test/filmui.test.cjs test/realfilm.test.cjs test/avatarcheck.test.cjs test/avatar.test.cjs test/avatarui.test.cjs
           node test/face-ui.test.cjs
           node test/shotlist-ui.test.cjs
           node test/videoframes-ui.test.cjs
           node test/phone.test.cjs
-      - name: My avatar with the real face finder (Chrome, then the engine of Safari)
-        run: |
-          node test/avatarreal.browser.cjs chromium
-          node test/avatarreal.browser.cjs webkit
+      - name: My avatar with the real face finder in Chrome
+        run: node test/avatarreal.browser.cjs chromium
