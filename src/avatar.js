@@ -69,16 +69,30 @@
     };
     guarded.syokNoReports = true; scope.fetch = guarded;
   }
+  /* The exact files this page may run (npm @mediapipe/tasks-vision 1.5.0, Apache-2.0) and the face model. The browser itself compares
+     each download with its fingerprint and refuses anything else, so a changed file on the other server can never run here. */
+  var PINNED = {
+    code: [VISION + '/vision_bundle.mjs', 'sha256-hBJD+ubodaq8FO4VeO24yj63GKqikUaF3tua0Zil5D4=', 'text/javascript'],
+    loader: [VISION + '/wasm/vision_wasm_internal.js', 'sha256-Z7StZ5RJcSs3EfKXmlgPiTmA4F5szsdMiRSQlDh+2LQ=', 'text/javascript'],
+    engine: [VISION + '/wasm/vision_wasm_internal.wasm', 'sha256-GaUhI/EwEbwQZVbVxA9d7aki4BIg67msypsscpK9ASI=', 'application/wasm'],
+    model: [MODEL, 'sha256-ZBhOIpsmMQe8K4BMZiXbE0H/K7cxh0sLzC/mVE4Lyf8=', 'application/octet-stream']
+  };
+  function pinned(f) {
+    return fetch(f[0], { integrity: f[1], mode: 'cors', credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('A file of the face check did not arrive.'); return r.arrayBuffer(); });
+  }
   /** -> Promise of { detect(video, t) -> list of faces }. The picture never leaves the page. */
   function loadTracker() {
     blockUsageReports(globalThis);
-    if (!trackerLoad) trackerLoad = import(/* a fixed, pinned version */ VISION + '/vision_bundle.mjs').then(function (v) {
-      return v.FilesetResolver.forVisionTasks(VISION + '/wasm').then(function (files) {
-        function make(delegate) { return v.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate: delegate }, runningMode: 'VIDEO', numFaces: 2 }); }
-        return make('GPU').catch(function () { return make('CPU'); });
-      });
-    }).then(function (lm) { return { detect: function (video, t) { return lm.detectForVideo(video, t).faceLandmarks || []; } }; });
-    trackerLoad.catch(function () { trackerLoad = null; }); // the next press tries again
+    if (!trackerLoad) {
+      trackerLoad = Promise.all([pinned(PINNED.code), pinned(PINNED.loader), pinned(PINNED.engine), pinned(PINNED.model)]).then(function (got) {
+        var u = [PINNED.code, PINNED.loader, PINNED.engine].map(function (f, i) { return URL.createObjectURL(new Blob([got[i]], { type: f[2] })); });
+        return import(u[0]).then(function (v) {
+          function make(delegate) { return v.FaceLandmarker.createFromOptions({ wasmLoaderPath: u[1], wasmBinaryPath: u[2] }, { baseOptions: { modelAssetBuffer: new Uint8Array(got[3].slice(0)), delegate: delegate }, runningMode: 'VIDEO', numFaces: 2 }); }
+          return make('GPU').catch(function () { return make('CPU'); });
+        }).finally(function () { u.forEach(function (x) { URL.revokeObjectURL(x); }); });
+      }).then(function (lm) { return { detect: function (video, t) { return lm.detectForVideo(video, t).faceLandmarks || []; } }; });
+      trackerLoad.catch(function () { trackerLoad = null; }); // the next press tries again
+    }
     return trackerLoad;
   }
   var NO_TRACKER = 'The face check could not be loaded, so no video can be recorded. Check your internet connection (an ad blocker can stop it too) and try again.';
@@ -411,6 +425,6 @@
   }
 
   return { BASE: BASE, FOLDER: FOLDER, MIN_VIDEO: MIN_VIDEO, MAX_VIDEO: MAX_VIDEO, MAX_AUDIO: MAX_AUDIO, MAX_CHARS: MAX_CHARS, UPDATE: UPDATE, CONNECT: CONNECT, FIRST: FIRST, LOADING: LOADING, MAYBE: MAYBE, NO_CARD: NO_CARD, NO_TRACKER: NO_TRACKER,
-    MODEL: MODEL, VISION: VISION, LANGS: LANGS, SENTENCES: SENTENCES, defaultLang: defaultLang, sentence: sentence, pickType: pickType, VIDEO_TYPES: VIDEO_TYPES, cameraWords: cameraWords, loadTracker: loadTracker, blockUsageReports: blockUsageReports,
+    MODEL: MODEL, VISION: VISION, PINNED: PINNED, LANGS: LANGS, SENTENCES: SENTENCES, defaultLang: defaultLang, sentence: sentence, pickType: pickType, VIDEO_TYPES: VIDEO_TYPES, cameraWords: cameraWords, loadTracker: loadTracker, blockUsageReports: blockUsageReports,
     record: record, recordVoice: recordVoice, estimate: estimate, wav: wav, speak: speak, health: health, form: form, readRecord: readRecord, makeStore: makeStore, jobs: jobs };
 });

@@ -73,7 +73,9 @@
     if (name === 'right') return y <= 0.32;
     return name === 'up' && y > 0.3 && y < 0.7 && pitch(face) <= base - 0.11;
   }
-  function isFront(face, w, base) { var y = yaw(face, w); return y > 0.4 && y < 0.6 && (base == null || pitch(face) > base - 0.06); }
+  /* Measured on Google's own standard face (canonical_face_model.obj, 55 cm away): 0.64 is a turn of about 8 degrees, 0.68 about 11, and
+     0.11 of look-up about 13. */
+  function isFront(face, w, base) { var y = yaw(face, w); return y > 0.36 && y < 0.64 && (base == null || pitch(face) > base - 0.06); }
 
   /** One looked-at frame at time t (milliseconds, rising). Changes and returns the session's view. phase: front, turn, back, speak or failed. */
   function step(s, faces, w, h, t) {
