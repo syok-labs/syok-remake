@@ -418,7 +418,7 @@
       return gone.then(function (ok) {
         if (!ok) { tell({ s: 'paused', text: 'Modal did not answer, so nothing was deleted. Try again, or press Check again.' }); return false; }
         var copyGone = mine.order && env.orders && env.removeOrder ? Promise.resolve(env.removeOrder(mine.order)).catch(function () {}) : Promise.resolve();
-        return copyGone.then(forget).then(function () { tell({ s: 'none', text: mine.job ? 'Deleted.' : 'The note was removed. If a job did start, it is still on your Modal account.' }); return true; });
+        return copyGone.then(forget).then(function () { tell({ s: 'none', text: mine.job ? 'Deleted. If a temporary copy was made in your own storage, it goes by itself within 3 days.' : 'The note was removed. If a job did start, it is still on your Modal account.' }); return true; });
       });
     }
     return { send: send, follow: follow, restore: restore, remove: remove, view: function () { return view; }, busy: function () { return sending; }, active: function () { return sending || following || view.s === 'running' || view.s === 'paused'; }, record: function () { return rec && copy(); }, close: function () { turn++; following = false; } };

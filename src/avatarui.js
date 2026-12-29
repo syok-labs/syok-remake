@@ -10,7 +10,7 @@
   'use strict';
   if (!A || !C) return null; // without its two other files the screen is not offered
   var TICK_ME = 'This is me, and I am 18 or older. I will not use it to fool anyone.';
-  var COST = 'Runs on your own Modal account. Not measured yet: we expect about US$0.09 to US$0.24 a video. Modal bills you directly.';
+  var COST = 'Runs on your own Modal account. Not measured yet: we expect about US$0.09 to US$0.24 a video, and about US$0.85 at the very most, because it is stopped after 20 minutes. Modal bills you directly.';
   var TICK_COST = 'I accept this cost on my own Modal account.';
   var VOICE_NOTE = 'The free AI voice may read Chinese words in Mandarin. For Cantonese, record your voice.';
 
