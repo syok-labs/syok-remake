@@ -790,3 +790,54 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 /* long style names no longer push the card wider than the screen */
 .rmk-render, .rmk-rn-l { grid-template-columns: minmax(0, 1fr); }
 .rmk-render select { min-width: 0; }
+
+/* ================= My avatar (src/avatarui.js) ================= */
+.rmk-av { max-width: 720px; margin: 0 auto; text-align: left; font-size: 13.5px; }
+.rmk-app.rmk-ws .rmk-av .rmk-h1 { text-align: left; margin: 0 0 6px; }
+.rmk-av-lead { margin: 0 0 16px; color: var(--rmk-muted); }
+.rmk-av .rmk-av-card { margin: 0 0 12px; padding: 14px 16px; }
+.rmk-av-card .rmk-h2 { margin: 0 0 8px; font-size: 16px; }
+.rmk-av-p { margin: 0 0 8px; }
+.rmk-av-fine { margin: 8px 0 0; font-size: 12.5px; color: var(--rmk-muted); }
+.rmk-av-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.rmk-av .rmk-btn { font-size: 13px; min-height: 38px; padding: 7px 14px; }
+.rmk-av-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rmk-av select { min-height: 36px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--rmk-line); border-radius: 8px; background: var(--rmk-panel); color: var(--rmk-text); font: inherit; }
+.rmk-av-start .rmk-av-rec { margin-left: auto; }
+.rmk-av-state { margin: 8px 0 0; color: var(--rmk-text); }
+.rmk-av-state:empty, .rmk-av-need:empty, .rmk-av-hint:empty, .rmk-av-kept:empty, .rmk-av-est:empty { display: none; }
+.rmk-av-need { margin: 8px 0 0; font-size: 12.5px; color: var(--rmk-muted); }
+/* the live picture: mirrored for the person; the recording itself is not mirrored */
+.rmk-av-frame { --av-ratio: 1.7778; position: relative; width: min(100%, calc(52vh * var(--av-ratio))); margin: 0 auto; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+.rmk-av-live { display: block; width: 100%; height: 100%; object-fit: fill; transform: scaleX(-1); }
+.rmk-av-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rmk-av-guide ellipse { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 10 8; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
+.rmk-av-on .rmk-av-guide ellipse { stroke: var(--rmk-accent, #d97757); stroke-dasharray: none; }
+.rmk-av-say { min-height: 62px; margin-top: 10px; text-align: center; }
+.rmk-av-prompt { margin: 0; font-weight: 600; }
+.rmk-av-sentence { margin: 6px 0 0; padding: 8px 12px; border: 1px solid var(--rmk-line); border-radius: 10px; background: var(--rmk-panel-hi); font-size: 13.5px; line-height: 1.6; }
+.rmk-av-hint { margin: 4px 0 0; font-size: 12.5px; color: var(--rmk-muted); }
+.rmk-av-clock { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--rmk-muted); }
+.rmk-av-take { display: block; width: 100%; max-height: 52vh; border-radius: 12px; background: #000; }
+.rmk-av-way, .rmk-av-tick { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.rmk-av-way { margin-right: 12px; }
+.rmk-av-tick { margin: 6px 0; }
+.rmk-av-way input, .rmk-av-tick input { margin: 3px 0 0; flex: none; accent-color: var(--rmk-primary); }
+.rmk-av .rmk-av-text { display: block; margin-top: 8px; resize: vertical; min-height: 76px; font-family: var(--rmk-sans); color: var(--rmk-text); font-size: 13.5px; line-height: 1.45; }
+.rmk-av-typed .rmk-av-listen { margin-left: auto; }
+.rmk-av-est { color: var(--rmk-muted); }
+.rmk-av-over { color: var(--rmk-bad); }
+.rmk-av-audio { display: block; width: 100%; margin-top: 8px; }
+.rmk-av-job { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--rmk-line); border-radius: 10px; background: var(--rmk-panel-hi); }
+.rmk-av-job p { margin: 0; }
+.rmk-av-job.rmk-av-busy .rmk-av-jobtext::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--rmk-accent, #d97757); animation: rmk-av-pulse 1.2s ease-in-out infinite; }
+.rmk-av-job.rmk-av-bad { background: var(--rmk-bad-bg); color: var(--rmk-bad); }
+@keyframes rmk-av-pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .rmk-av-job.rmk-av-busy .rmk-av-jobtext::before { animation: none; } }
+.rmk-av-ai { display: inline-block; margin-left: 6px; padding: 2px 8px; border: 1px solid var(--rmk-line); border-radius: 999px; font: 600 11.5px/1.5 var(--rmk-sans); vertical-align: middle; }
+.rmk-av-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.rmk-av-pair.rmk-av-one { grid-template-columns: minmax(0, 1fr); }
+.rmk-av-pair figure { margin: 0; min-width: 0; }
+.rmk-av-pair figcaption { margin: 0 0 4px; font-weight: 600; }
+.rmk-av-pair video { display: block; width: 100%; max-height: 52vh; border-radius: 10px; background: #000; }
+@media (max-width: 699px) { .rmk-av-pair { grid-template-columns: minmax(0, 1fr); } .rmk-av-start .rmk-av-rec, .rmk-av-make { width: 100%; } .rmk-av-typed .rmk-av-listen { margin-left: 0; } }
