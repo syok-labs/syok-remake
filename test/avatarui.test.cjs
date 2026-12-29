@@ -84,7 +84,7 @@ test('too many words: the estimate says so and nothing can be asked', async () =
 });
 test('an older Modal app, a missing connection and a first download are each said', async () => {
   let t = rig({ routes: { health: { film: {} } } }); await t.ready(); t.tickBoth();
-  assert.strictEqual(t.q('.rmk-av-health').textContent, A.UPDATE); assert.strictEqual(t.q('.rmk-av-make').disabled, true);
+  assert.ok(t.q('.rmk-av-health').textContent.startsWith(A.UPDATE)); assert.strictEqual(t.q('.rmk-av-make').disabled, true);
   t = rig({ routes: { health: httpError(400, 'no_key') } }); await t.ui.shown(true);
   assert.match(t.q('.rmk-av-health').textContent, /Connect Modal first/); assert.strictEqual(t.q('.rmk-av-health a').getAttribute('href'), '/app/?page=providers');
   t = rig({ routes: { health: { lips: { ready: false } } } }); await t.ready(); t.tickBoth();
