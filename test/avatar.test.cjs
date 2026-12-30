@@ -33,12 +33,12 @@ test('the sound is a mono 16-bit WAV of 1 to 15 seconds', async () => {
   const b = A.wav(new Float32Array(48000 * 2).fill(0.5), 48000), v = new DataView(await b.arrayBuffer());
   assert.strictEqual(b.type, 'audio/wav'); assert.strictEqual(v.getUint32(24, true), 24000); assert.strictEqual(b.size, 44 + 2 * 24000 * 2);
 });
-test('typed words: one free-only voice request, Cantonese goes to the voice as Chinese', async () => {
+test('typed words: one free-only voice request, Cantonese is asked for as Cantonese', async () => {
   const rt = router(), env = { api: rt.api, voice: V, decode: async () => audioBuffer(3) };
   const a = await A.speak(env, 'Hello <b> there my friend', 'yue');
   const say = rt.calls.filter((c) => c.p === '/v1/voice/say');
   assert.strictEqual(say.length, 1);
-  assert.deepStrictEqual(JSON.parse(say[0].body), { lines: ['Hello there my friend'], lang: 'zh', source: 'auto', voice: '', freeOnly: true });
+  assert.deepStrictEqual(JSON.parse(say[0].body), { lines: ['Hello there my friend'], lang: 'yue', source: 'auto', voice: '', freeOnly: true });
   assert.strictEqual(a.blob.type, 'audio/wav'); assert.ok(a.seconds >= 1 && a.seconds <= 15);
 });
 test('a voice that is not free, too short, too long or silent is refused; an old router is never asked to speak', async () => {

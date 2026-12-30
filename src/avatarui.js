@@ -12,7 +12,7 @@
   var TICK_ME = 'This is me, and I am 18 or older. I will not use it to fool anyone.';
   var COST = 'Runs on your own Modal account. Not measured yet: we expect about US$0.09 to US$0.24 a video, and about US$0.85 at the very most, because it is stopped after 20 minutes. Modal bills you directly.';
   var TICK_COST = 'I accept this cost on my own Modal account.';
-  var VOICE_NOTE = 'The free AI voice may read Chinese words in Mandarin. For Cantonese, record your voice.';
+  var VOICE_NOTE = 'Cantonese is read by Google\u2019s free voice, a limited number of times a day. When it is used up, record your voice.';
 
   function mount(host, deps) {
     deps = deps || {};
@@ -241,6 +241,19 @@
         health = ready ? h : { state: 'fail', text: 'Your Syok storage could not be read just now, and a video that is already running is noted there.' }; paint();
       });
     }
+    /* The first press only starts the download of the model files. Asked quietly once a minute (free) until they are there; at most 90 minutes. */
+    var waiting = 0;
+    function waitForFiles(n) {
+      clear(waiting); if (gone) return;
+      if (n >= 90) { if (view.text === A.LOADING) { view = { s: 'notice', text: 'The files take longer than usual. Press Make my video again to look: nothing is charged while they are missing.' }; paint(); } return; }
+      waiting = later(function () {
+        A.health(deps.api).then(function (h) {
+          if (gone || job.active() || view.text !== A.LOADING) return;
+          if (h.state !== 'ready') return waitForFiles(n + 1);
+          health = h; view = { s: 'notice', text: 'The files are ready. Tick both boxes again and press Make my video.' }; paint();
+        });
+      }, 60000);
+    }
     on(q('.rmk-av-recheck'), 'click', checkHealth);
     on(q('.rmk-av-make'), 'click', function () {
       if (!canMake()) return;
@@ -248,7 +261,7 @@
       url('before', video.blob); // "Before" is always the recording that was sent for this result
       var sent = job.send(video.blob, audio.blob, go);
       clearTicks(); paint(); // one press, one request: the next one needs both ticks again
-      sent.catch(function (e) { view = { s: 'notice', text: String((e && e.message) || e).slice(0, 220) }; paint(); });
+      sent.then(function () { if (view.text === A.LOADING) waitForFiles(0); }); sent.catch(function (e) { view = { s: 'notice', text: String((e && e.message) || e).slice(0, 220) }; paint(); });
     });
     on(q('.rmk-av-check'), 'click', function () { job.follow(); });
     function twice(b, word, fn) {
@@ -300,7 +313,7 @@
       shown: function (isShown) { if (!isShown) { leave(); return Promise.resolve(); } return health.state === 'ready' ? Promise.resolve() : checkHealth(); },
       /* true when leaving the page now would lose something */
       busy: function () { return !!(cam || mic || job.busy() || ((take || video) && view.s !== 'running' && view.s !== 'done' && view.s !== 'paused')); },
-      destroy: function () { leave(); gone = true; job.close(); listeners.forEach(function (f) { f(); }); Object.keys(urls).forEach(function (k) { url(k, null); }); host.textContent = ''; }
+      destroy: function () { leave(); gone = true; clear(waiting); job.close(); listeners.forEach(function (f) { f(); }); Object.keys(urls).forEach(function (k) { url(k, null); }); host.textContent = ''; }
     };
   }
   return { mount: mount, TICK_ME: TICK_ME, COST: COST, VOICE_NOTE: VOICE_NOTE };
