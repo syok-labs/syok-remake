@@ -164,3 +164,46 @@ test('when the files never come, the page stops asking and says so', async () =>
   await t.ready(); t.tickBoth(); t.q('.rmk-av-make').click(); await tick(80); for (let i = 0; i < 95; i++) { await t.c.run(61000); await tick(3); }
   assert.match(t.q('.rmk-av-jobtext').textContent, /longer than usual/); const n = t.rt.calls.length; await t.c.run(200000); assert.strictEqual(t.rt.calls.length, n); assert.strictEqual(t.rt.posts().length, 1);
 });
+
+/* ---------- made-up presenters ---------- */
+const clips = (o) => { o = o || {}; const asked = []; return { asked, fetch: async (u) => { asked.push(u); if (o.fail) return { ok: false, blob: async () => new Blob([]) }; if (o.wait) await o.wait; return { ok: true, blob: async () => new Blob(['clip'], { type: o.type || 'video/mp4' }) }; } }; };
+test('presenters are not offered, and nothing of them is loaded, unless the page says so', async () => {
+  const t = rig(); await t.ui.shown(true);
+  assert.strictEqual(t.q('.rmk-av-who').hidden, true); assert.strictEqual(t.q('.rmk-av-face'), null);
+});
+test('a presenter: no camera, its own tick text, both ticks and a press before anything is sent, and the clip itself is sent', async () => {
+  const c = clips(), t = rig({ deps: { presenters: true } }), real = t.st.fetch;
+  const u = rig({ deps: { presenters: true, fetch: async (x) => /remake-presenters/.test(x) ? c.fetch(x) : real(x) } });
+  await u.ui.shown(true); u.q('.rmk-av-face').click(); await tick();
+  assert.deepStrictEqual(c.asked, ['/assets/remake-presenters/newsreader-maroon.mp4']);
+  assert.strictEqual(u.cam.asked.length, 0); assert.strictEqual(u.q('.rmk-av-face').getAttribute('aria-pressed'), 'true');
+  assert.match(u.q('.rmk-av-s1').textContent, /presenter is ready/); assert.strictEqual(u.q('.rmk-av-metext').textContent, UI.TICK_MADE_UP); assert.strictEqual(u.ui.busy(), false);
+  await u.words(); assert.strictEqual(u.q('.rmk-av-make').disabled, true); u.q('.rmk-av-make').click(); await tick(); assert.strictEqual(u.rt.posts().length, 0);
+  u.tickBoth(); u.q('.rmk-av-make').click(); await tick(80);
+  assert.strictEqual(u.rt.posts().length, 1); const body = await u.rt.posts()[0].body.text();
+  assert.match(body, /filename="video\.mp4"/); assert.match(body, /clip/); assert.match(body, /name="consent"\r\n\r\nyes/);
+});
+test('going from a presenter to a real recording asks for the real tick again', async () => {
+  const c = clips(), u = rig({ deps: { presenters: true, fetch: c.fetch } }); await u.ui.shown(true);
+  u.q('.rmk-av-face').click(); await tick(); u.tickBoth(); assert.strictEqual(u.q('.rmk-av-me').checked, true);
+  await u.record(); u.q('.rmk-av-use').click();
+  assert.strictEqual(u.q('.rmk-av-me').checked, false); assert.strictEqual(u.q('.rmk-av-metext').textContent, UI.TICK_ME); assert.strictEqual(u.q('.rmk-av-face').getAttribute('aria-pressed'), 'false');
+});
+test('a presenter that does not load, is not a video, or comes too late never becomes the video', async () => {
+  for (const o of [{ fail: true }, { type: 'text/html' }]) {
+    const u = rig({ deps: { presenters: true, fetch: clips(o).fetch } }); await u.ui.shown(true); u.q('.rmk-av-face').click(); await tick();
+    assert.match(u.q('.rmk-av-s1').textContent, /could not be loaded/); assert.match(u.q('.rmk-av-need').textContent, /your video/);
+  }
+  let go; const u = rig({ deps: { presenters: true, fetch: clips({ wait: new Promise((r) => { go = r; }) }).fetch } }); await u.ui.shown(true);
+  u.q('.rmk-av-face').click(); await tick(); await u.record(); u.q('.rmk-av-use').click(); go(); await tick();
+  assert.match(u.q('.rmk-av-s1').textContent, /Your video is ready/); assert.strictEqual(u.q('.rmk-av-metext').textContent, UI.TICK_ME);
+});
+test('every presenter has its picture and its clip in the repository', () => {
+  for (const p of A.PRESENTERS) for (const e of ['.jpg', '.mp4']) assert.ok(fs.statSync(path.join(__dirname, '..', 'assets', 'presenters', p.id + e)).size > 10000, p.id + e);
+});
+test('ticks given while a presenter loads do not count, and a failed load gives the recording back', async () => {
+  let go; let u = rig({ deps: { presenters: true, fetch: clips({ wait: new Promise((r) => { go = r; }) }).fetch } }); await u.ui.shown(true);
+  u.q('.rmk-av-face').click(); await tick(); u.tickBoth(); go(); await tick(); assert.strictEqual(u.q('.rmk-av-me').checked, false); assert.strictEqual(u.q('.rmk-av-pay').checked, false);
+  u = rig({ deps: { presenters: true, fetch: clips({ fail: true }).fetch } }); await u.ui.shown(true); await u.record(); u.q('.rmk-av-use').click(); u.q('.rmk-av-face').click(); await tick();
+  assert.match(u.q('.rmk-av-s1').textContent, /could not be loaded.*still chosen/); assert.ok(!/your video/.test(u.q('.rmk-av-need').textContent)); assert.strictEqual(u.q('.rmk-av-metext').textContent, UI.TICK_ME);
+});

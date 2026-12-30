@@ -786,6 +786,13 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-av-state { margin: 8px 0 0; color: var(--rmk-text); }
 .rmk-av-state:empty, .rmk-av-need:empty, .rmk-av-hint:empty, .rmk-av-kept:empty, .rmk-av-est:empty { display: none; }
 .rmk-av-need { margin: 8px 0 0; font-size: 12.5px; color: var(--rmk-muted); }
+.rmk-av-h3 { margin: 10px 0 2px; font-size: 14px; font-weight: 600; }
+.rmk-av-who > .rmk-av-h3:first-child { margin-top: 0; }
+.rmk-av-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 8px 0 14px; }
+.rmk-av-face { display: flex; flex-direction: column; gap: 6px; max-width: 210px; padding: 0; border: 0; background: none; color: var(--rmk-text); font: 600 13px/1.4 var(--rmk-sans); text-align: left; cursor: pointer; }
+.rmk-av-face img { display: block; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border: 3px solid transparent; border-radius: 12px; }
+.rmk-av-face[aria-pressed="true"] img { border-color: var(--rmk-primary); }
+.rmk-av-face:focus-visible { outline: 2px solid var(--rmk-focus); outline-offset: 3px; border-radius: 12px; }
 /* the live picture: mirrored for the person; the recording itself is not mirrored */
 .rmk-av-frame { --av-ratio: 1.7778; position: relative; width: min(100%, calc(52vh * var(--av-ratio))); margin: 0 auto; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
 .rmk-av-live { display: block; width: 100%; height: 100%; object-fit: fill; transform: scaleX(-1); }
