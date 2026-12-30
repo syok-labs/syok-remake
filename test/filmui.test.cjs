@@ -240,3 +240,9 @@ test('own clip: an .m4v goes in as MP4, an .avi is refused before saving, and a 
   add(t, avi); assert.match(t.status(), /Save it as an MP4/); add(t, m4v); await wait(); assert.deepStrictEqual(kinds, ['video/mp4']);
   t.q('.rmk-fwrite').click(); await wait(); await wait(); assert.strictEqual(t.step(), '2'); t.q('.rmk-fnew').click(); assert.deepStrictEqual(t.dropped, [FID]);
 });
+
+test('a wish for the same man and voice: step 2 says plainly what is not copied and where to go instead', async () => {
+  const t = rig(); t.q('.rmk-fchange').value = 'Same man, same voice, reading the news'; t.q('.rmk-fwrite').click(); await wait();
+  assert.strictEqual(t.q('.rmk-fcannot').hidden, false); assert.match(t.q('.rmk-fcannot').textContent, /never copies a person or a voice.*My avatar/);
+  const u = rig(); u.q('.rmk-fchange').value = 'a quiz about fruits'; u.q('.rmk-fwrite').click(); await wait(); assert.strictEqual(u.q('.rmk-fcannot').hidden, true);
+});

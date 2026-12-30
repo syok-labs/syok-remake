@@ -149,3 +149,13 @@ test('the row opens the screen', async () => {
   assert.strictEqual(panel.hidden, false); assert.ok(panel.querySelector('.rmk-av-rec'));
   assert.strictEqual(p.ui.busy(), false); p.ui.destroy();
 });
+test('the first press starts only the download: the recording stays, and the page says when the files are there', async () => {
+  let there = false;
+  const t = rig({ routes: { health: () => ({ ok: true, lips: { ready: there, seconds: 0 } }), post: () => { throw Object.assign(new Error('x'), { status: 409, data: { weights: 'downloading' } }); } } });
+  await t.ready(); t.tickBoth(); t.q('.rmk-av-make').click(); await tick(80);
+  assert.strictEqual(t.q('.rmk-av-jobtext').textContent, A.LOADING); assert.match(A.LOADING, /your recording stays here/);
+  await t.c.run(61000); await tick(); assert.strictEqual(t.q('.rmk-av-jobtext').textContent, A.LOADING);
+  there = true; await t.c.run(61000); await tick();
+  assert.match(t.q('.rmk-av-jobtext').textContent, /files are ready\. Tick both boxes again/); assert.match(t.q('.rmk-av-s1').textContent, /ready/);
+  assert.strictEqual(t.rt.posts().length, 1, 'nothing is sent by itself'); assert.strictEqual(t.q('.rmk-av-make').disabled, true); t.tickBoth(); assert.strictEqual(t.q('.rmk-av-make').disabled, false);
+});

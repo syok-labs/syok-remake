@@ -17,7 +17,7 @@
   var UPDATE = 'Your Modal app needs an update before it can make My avatar videos. Open Providers, GPU, Modal: press Remove beside Syok Swap (MiniMax H3), then press Connect Modal again.';
   var CONNECT = 'Connect Modal first: one press on the Providers page.';
   var FIRST = 'First time only: about 15 GB of files download to your Modal account, about half an hour.';
-  var LOADING = 'Modal is still downloading the files to your account. Nothing was started and no graphics card was used. Press Make my video again later.';
+  var LOADING = 'Modal is still downloading the files to your account. Nothing was started and no graphics card was used. Keep this page open: your recording stays here, and this page tells you when the files are ready.';
   var MAYBE = 'No clear answer came, so this video may have started on your Modal account. It is not sent again by itself. Look at Modal before you press Make my video again: a second press may be billed twice.';
   var NO_CARD = 'No graphics card time was used: a refused face stops at the face check.';
 
@@ -194,7 +194,7 @@
     if (estimate(line) > MAX_AUDIO) return Promise.reject(new Error('That is too long for 15 seconds. Use fewer words.'));
     return env.api('/v1/keys/free-only').then(function (r) {
       if (!r || r.ok !== true || r.voices !== true) throw new Error('Your Syok router needs its update first. Open the Syok app once, then try again, or record your voice.');
-      return within(env.api('/v1/voice/say', { method: 'POST', body: JSON.stringify({ lines: [line], lang: lang === 'yue' ? 'zh' : lang, source: 'auto', voice: '', freeOnly: true }) }), 120000);
+      return within(env.api('/v1/voice/say', { method: 'POST', body: JSON.stringify({ lines: [line], lang: lang, source: 'auto', voice: '', freeOnly: true }) }), 120000);
     }).then(function (r) {
       if (!r || !Array.isArray(r.clips) || !r.clips.length) throw new Error((r && r.message) || 'No voice came back. You can record your voice.');
       if (r.free !== true) throw new Error('Syok could not confirm that this voice was free.');

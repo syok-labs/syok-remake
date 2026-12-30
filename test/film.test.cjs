@@ -253,3 +253,47 @@ test('prompt enhancer: asks only with a wish, keeps the wish as data, and drops 
   for (const bad of ['', 'What do you mean?', '{"brief":5}', '{"brief":"short"}', '[]', 'null', null]) assert.strictEqual(F.readBrief(bad), '');
   assert.ok(!F.planPrompt({ change: 'a', seconds: 30 }).system.includes('made_clearer')); assert.ok(F.planPrompt({ change: 'a', brief, seconds: 30 }).system.includes('is final'));
 });
+
+const NEWS = 'Same men as attached video, same voice, same posture. Start his newscasting... "Ehem... ehem..." Men says, "Hi, this is your daily updates on 60 seconds" "Today, the minister said he just came back from town." The man is shocked and says, "Wait... that is not the minister..." His disbelief gesture...';
+test('a script: only the words in quotation marks are spoken (a newsreader draft of 29 Dec 2026)', () => {
+  const s = F.scriptOf(NEWS); assert.strictEqual(s.spoken.length, 4); assert.ok(!/shocked/.test(s.spoken.join(' '))); assert.strictEqual(F.enhancePrompt({ change: NEWS }), null, 'a script is not rewritten');
+  for (const plain of ['a cat named "Tom" and a mouse named "Jerry"', 'the rabbit loses', '', null]) assert.strictEqual(F.scriptOf(plain), null);
+  assert.strictEqual(F.scriptOf('says, "Hi, this is sixty seconds, your latest news').spoken.length, 1, 'a forgotten closing mark');
+  const p = F.planPrompt({ change: NEWS, seconds: 30 }), u = JSON.parse(p.user), said = u.build.map((b) => b.say).join(' '); assert.match(p.system, /wrote a SCRIPT/); assert.ok(!F.planPrompt({ change: 'a quiz', seconds: 30 }).system.includes('SCRIPT'));
+  assert.strictEqual(said.replace(/\s+/g, ' '), s.spoken.join(' '), 'every spoken word, in order, and nothing else');
+});
+test('a script is kept line by line, whatever the AI sends: left out, made up or with a direction in it', () => {
+  const want = JSON.parse(F.planPrompt({ change: NEWS, seconds: 30 }).user).build.map((b) => b.say), o = { seconds: 30, change: NEWS };
+  const make = (f) => ({ ...story(), scenes: want.map((w, i) => ({ kind: 'fact', seconds: 3, say: f(w, i), big: 'News', picture: 0 })) });
+  assert.deepStrictEqual(F.readPlan(make((w) => w), o).scenes.map((x) => x.say), want);
+  assert.deepStrictEqual(F.readPlan(make((w, i) => (i === 1 ? 'A chilly winter day.' : i === 2 ? 'Same men, same voice as the video.' : w)), o).scenes.map((x) => x.say), want);
+  const long = make((w) => w); long.scenes.push({ ...long.scenes[0], say: 'Stay tuned for more.' }); assert.strictEqual(F.readPlan(long, o).scenes.length, want.length);
+  const short = make((w) => w); short.scenes.length = 1; assert.throws(() => F.readPlan(short, o), /left lines/); assert.deepStrictEqual(F.readPlan(short, { ...o, last: true }).scenes.map((x) => x.say), want);
+  const named = make((w) => w); named.renamed = 'the minister became Uncle Mango'; named.scenes.forEach((x) => { x.say = ''; }); const said = F.readPlan(named, o).scenes.map((x) => x.say).join(' '); assert.ok(/Uncle Mango said he/.test(said) && !/minister/.test(said));
+  assert.strictEqual(F.checkPrompt(F.readPlan(make((w) => w), o), o), null, 'the second look does not touch a script');
+});
+test('scripts of every size and script are cut without losing a word, and always fit', () => {
+  const zh = '\u4eca\u65e5\u5929\u6c23\u597d\u597d\uff0c\u6211\u54cb\u4e00\u9f4a\u53bb\u98f2\u8336\u3002'.repeat(6), one = 'word '.repeat(90).trim();
+  for (const t of [NEWS, `He says "${zh}"`, `says "${one}"`, 'says "Hello my very good friend today"', `"${'Go! '.repeat(60)}"`]) for (const sec of F.LENGTHS) {
+    const b = F.scriptBuild(F.scriptOf(t), sec), tight = (x) => x.replace(/\s+/g, ''); assert.ok(b.length >= 3 && b.length <= 16, t.slice(0, 20) + b.length); assert.ok(b.every((x) => x.line.length <= 140));
+    if (t !== `"${'Go! '.repeat(60)}"`) assert.strictEqual(tight(b.map((x) => x.line).join('')), tight(F.scriptOf(t).spoken.join('')));
+  }
+  assert.strictEqual(F.scriptSeconds('a cat and a dog'), 0); assert.ok(F.LENGTHS.includes(F.scriptSeconds(NEWS)));
+});
+test('without a script, a direction in a spoken sentence is asked again once, then taken out', () => {
+  const p = story(); p.scenes[1].say = 'Same man as in the attached video, same voice.'; assert.throws(() => F.readPlan(p, { seconds: 15, change: 'a cat reads the news' }), /direction/);
+  assert.ok(F.readPlan(p, { seconds: 15, change: 'a cat reads the news', last: true }).scenes.every((s) => !/same voice/i.test(s.say)));
+  p.scenes[1].say = 'The cat and the dog like the same fish.'; assert.strictEqual(F.readPlan(p, { seconds: 15, change: 'x' }).scenes[1].say, p.scenes[1].say);
+  const old = F.readPlan({ ...story(), scenes: story().scenes.map((s) => ({ ...s, say: 'same voice as before' })) }, { seconds: 15, saved: true }); assert.strictEqual(old.scenes[0].say, 'same voice as before', 'a saved film is never changed');
+});
+test('somebody else\'s face or voice is noticed; a changed name is kept with the film', () => {
+  for (const t of [NEWS, 'use the same person', 'clone his voice', 'the exact same man']) assert.strictEqual(F.wantsPerson(t), true, t);
+  for (const t of ['same guessing game, but with tropical fruits', 'the same story with a cat', '', null]) assert.strictEqual(F.wantsPerson(t), false, String(t));
+  assert.strictEqual(F.readPlan({ ...story(), renamed: 'A B became Minister Mangosteen' }, { seconds: 15 }).renamed, 'A B became Minister Mangosteen'); assert.strictEqual(F.readPlan({ ...story(), renamed: '' }, { seconds: 15 }).renamed, undefined);
+});
+test('made-up names are put in by the page itself, also where the AI forgot them, and nobody is drawn as a person (two live replies, 30 Dec 2026)', () => {
+  const W = 'The man says, "Today, Datuk Seri Real Person said he just came back from town." He says, "Wait... no... that is not Real Person at all, my friends..."', o = { seconds: 15, change: W };
+  const say = JSON.parse(F.planPrompt(o).user).build.map((b) => b.say), f = F.readPlan({ title: 'x', renamed: 'Datuk Seri Real Person became Minister Mangosteen', pictures: [{ name: 'Real Person', english: 'Real Person', draw: 'tall man with glasses and a suit' }, { name: 'owl', english: 'owl', draw: 'owl like a wise man' }], scenes: say.map((x) => ({ say: x, big: 'Real Person?', picture: 0 })) }, o);
+  assert.ok(!/Real Person/i.test(JSON.stringify([f.scenes, f.pictures])), JSON.stringify(f.scenes.map((x) => x.say))); assert.match(f.scenes.map((x) => x.say).join(' '), /Today, Minister Mangosteen said.*not Minister Mangosteen at all/);
+  assert.deepStrictEqual(f.pictures.map((x) => x.draw), ['friendly cartoon bear with glasses and a suit', 'owl like a wise man']);
+});

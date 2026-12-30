@@ -36,13 +36,13 @@
     /** One more free look at a story, to correct who is shown, how it moves and the spelling. Without a usable answer the first plan stays. */
     function checked(first) {
       var c = film.checkPrompt && film.checkPrompt(first, o); if (!c || o.check === false) return first;
-      return inTime(function (signal) { return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', maxTokens: ROOM, temperature: 0.3, messages: [{ role: 'system', content: c.system }, { role: 'user', content: c.user }] }) }); }, 45000)
-        .then(function (r) { var now = film.readPlan(String((r && r.text) || ''), Object.assign({}, o, { last: false })); return film.better(first, now) ? now : first; }).catch(function () { return first; });
+      return inTime(function (signal) { return api('/v1/chat', { method: 'POST', signal: signal, headers: { 'X-Syok-Mode': 'free', 'X-Syok-Ceiling': 'free', 'X-Syok-Skills': 'off' }, body: JSON.stringify({ bare: true, privateChat: true, suits: 'general', maxTokens: ROOM, temperature: 0.3, messages: [{ role: 'system', content: c.system }, { role: 'user', content: c.user }] }) }); }, o.look2 || 25000)
+        .then(function (r) { var now = film.readPlan(String((r && r.text) || ''), Object.assign({}, o, { last: false })); if (first.renamed && !now.renamed) now.renamed = first.renamed; return film.better(first, now) ? now : first; }).catch(function () { return first; });
     }
     return ask('', wait[0]).catch(function (e) {
       if (e && e.status && e.status !== 408) throw e; // the service said no: asking again would not help
       if (e && e.status) { if (slow) slow(); return ask('', wait[1], true); }
-      return ask('\nYour last reply could not be used' + (/English/.test(String(e && e.message)) ? ': "english" and "draw" were not in English' : '') + '. Do not ask anything. Send only the complete JSON object.', wait[1], true);
+      return ask('\nYour last reply could not be used' + (/English/.test(String(e && e.message)) ? ': "english" and "draw" were not in English' : /direction/.test(String(e && e.message)) ? ': a direction for the maker stood in "say" or "big". Only the words in quotation marks are spoken' : '') + '. Do not ask anything. Send only the complete JSON object.', wait[1], true);
     }).then(checked);
   }
 
@@ -86,7 +86,7 @@
         '<p class="rmk-note">Free: with a YouTube link or your own clip, your free Google Gemini connection first watches the video to learn how it is built. Then your free AI connections write new words. The new video is drawn from scratch, with no people and no words or pictures from the original.</p>' +
       '</section>' +
       '<section class="rmk-fcard" data-step="2" aria-label="Step 2 of 3: check the words" hidden>' +
-        '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><p class="rmk-fhelp rmk-fsrc" hidden></p><p class="rmk-fhelp rmk-fidea" hidden></p><div class="rmk-frows"></div>' +
+        '<p class="rmk-fhelp">Change anything you like. For each part, the first box is the big text and the second is the sentence at the bottom. The free AI can get facts wrong, so check them.</p><p class="rmk-fhelp rmk-fsrc" hidden></p><p class="rmk-fhelp rmk-fidea" hidden></p><p class="rmk-fhelp rmk-fcannot" hidden></p><div class="rmk-frows"></div>' +
         '<div class="rmk-fvoicebox"><label class="rmk-flabel" for="' + uid + 'v">Voice</label><select class="rmk-fvoice" id="' + uid + 'v"></select>' +
         '<input type="file" class="rmk-fsound" accept="audio/*" aria-label="Your sound file" hidden><p class="rmk-note rmk-fvnote"></p></div>' +
         '<fieldset class="rmk-fhow" hidden><legend>How should it look?</legend><div class="rmk-fcards">' +
@@ -300,6 +300,10 @@
     /** Step 2 says what was followed, so it can be compared with the original. */
     function source(o) {
       var idea = q('.rmk-fidea'); idea.hidden = !(o && o.brief); idea.textContent = o && o.brief ? 'Your idea, made clearer for the writer: ' + o.brief : '';
+      var no = q('.rmk-fcannot'), t = [];
+      if (F.wantsPerson && F.wantsPerson(q('.rmk-fchange').value)) t.push('Remake never copies a person or a voice from another video, so a drawn character speaks here. To be the presenter yourself, open My avatar in the menu.');
+      if (film && film.renamed) t.push('Real people do not say invented things here, so a name was changed: ' + film.renamed + '.');
+      no.hidden = !t.length; no.textContent = t.join(' ');
       var n = o && film && film.follows ? o.notes : null, el = q('.rmk-fsrc'); el.hidden = !n;
       el.textContent = n ? 'Built like the original (' + (n.format ? n.format + ', ' : '') + n.scenes.length + ' parts in ' + Math.round(n.seconds) + ' s): yours has ' + film.scenes.length + ' parts in ' + film.seconds + ' s, in the same order and with a similar rhythm.' + (film.scenes.length < n.scenes.length ? ' Some parts were joined or left out to fit.' : '') : '';
     }
@@ -330,6 +334,7 @@
           if (change.length < 8) { say((plan && plan.platform === 'youtube' ? r.error + ' ' : 'This link cannot be read for free. ') + 'Describe the video in the box, then press Write my version. Nothing was charged.'); lock(false); q('.rmk-fchange').focus(); return; }
           o.note = 'The link itself could not be read, so this uses only your description. ';
         }
+        if (!+q('.rmk-flen').value && F.scriptSeconds) o.seconds = F.scriptSeconds(change) || o.seconds;
         if (r.ok) o.title = r.title;
         if (!own && tube && r.ok && !w.ok) o.note = 'How the video is built could not be read, so this follows only its title. ' + (w.error ? w.error + ' ' : '');
         last = { link: plan && plan.canonicalUrl && /^https:/.test(plan.canonicalUrl) ? plan.canonicalUrl : '', o: o };
