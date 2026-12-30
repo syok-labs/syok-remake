@@ -143,11 +143,11 @@
         '<small>' + esc(r[1]) + ' · ' + esc(r[2]) + '</small></span><button type="button" class="rmk-btn rmk-sm" aria-label="Remake ' + esc(r[0]) + '">Remake</button></li>';
     }).join('');
 
-    /* true preview = mounted with no deps at all (no api). In app mode the paid steps are the Final test card only
+    /* true preview = mounted with no deps at all (no api). In app mode the only paid step is in My shot list
        (Remake and Approve and release are still preview buttons that send nothing), and it shows the cost first. */
     var isApp = !!(deps.api || deps.apiRaw);
     var PREVIEW_LINE = 'Preview: this is the layout with sample data. Nothing is generated or charged yet.';
-    var APP_LINE = 'Free steps run on their own. Paid steps only run from the Final test card or from My shot list, after you confirm, and the cost is always shown first.';
+    var APP_LINE = 'Free steps run on their own. Paid steps only run from My shot list, after you confirm, and the cost is always shown first.';
     var MARK = '<img class="rmk-mark" src="' + esc(LOGO) + '" alt="" width="24" height="24">';
     var BARLINKS = [['Features', 'features'], ['How it works', 'how'], ['Open source', 'open-source'], ['FAQ', 'faq'], ['Your own keys', 'keys']];
     var SITE = 'https://syok-ai.com/syok-remake';
@@ -263,7 +263,7 @@
               '<p class="rmk-note rmk-keybooknote">Keys for link reading (Apify) and memory (Hindsight) are kept in your Key book (Settings).</p>' +
             '</div>' +
             '<div class="rmk-modes" role="group" aria-label="Mode">' +
-              ['Remake a video', 'Create from an idea', 'Swap the character'].map(function (m, i) { return '<button type="button" class="rmk-chip" data-mode="' + i + '" aria-pressed="' + (i === 0) + '">' + m + '</button>'; }).join('') + '</div>' +
+              ['Remake a video', 'Create from an idea'].map(function (m, i) { return '<button type="button" class="rmk-chip" data-mode="' + i + '" aria-pressed="' + (i === 0) + '">' + m + '</button>'; }).join('') + '</div>' +
             '<p class="rmk-status" role="status" aria-live="polite"></p>' +
             '<div class="rmk-refs" hidden>' +
               '<button type="button" class="rmk-btn rmk-getframes">Get reference frames</button>' +
@@ -281,23 +281,6 @@
                 '<ul class="rmk-list rmk-memnotes" aria-label="Remembered notes"></ul>' +
               '</div>' +
             '</div>' +
-            '<details class="rmk-final">' +
-              '<summary class="rmk-label">Final test (one small paid test)</summary>' +
-              '<p class="rmk-note">Your own short clip and one character picture. Nothing paid runs until you tick the box and press the button.</p>' +
-              '<div class="rmk-final-conn" hidden><p class="rmk-note rmk-final-conn-text" role="status" aria-live="polite"></p>' +
-                '<div class="rmk-row rmk-final-conn-actions" hidden><a class="rmk-btn rmk-sm" href="/app/?lib=syok-swap" target="_blank" rel="noopener">Open Syok Swap (new tab)</a>' +
-                '<button type="button" class="rmk-btn rmk-sm rmk-final-conn-again">Check again</button></div></div>' +
-              '<label class="rmk-field">Your source clip<input type="file" class="rmk-final-clip" accept="video/*"></label>' +
-              '<label class="rmk-field">Character picture<input type="file" class="rmk-final-photo" accept="image/*"></label>' +
-              '<label class="rmk-check"><input type="checkbox" class="rmk-final-wan"> Also make one 5 s Wan 720P clip first (about $0.18)</label>' +
-              '<ul class="rmk-list rmk-final-cost" aria-label="What this costs"></ul>' +
-              '<label class="rmk-check"><input type="checkbox" class="rmk-final-consent"> I understand this spends my own Alibaba and Modal credits. <span class="rmk-final-consent-cost"></span></label>' +
-              '<div class="rmk-row"><button type="button" class="rmk-btn rmk-primary rmk-final-run" disabled>Run the final test</button></div>' +
-              '<p class="rmk-note rmk-final-note" role="status" aria-live="polite"></p>' +
-              '<ul class="rmk-list rmk-final-steps" aria-label="Progress"></ul>' +
-              '<p class="rmk-note rmk-final-err" role="alert"></p>' +
-              '<video class="rmk-final-video" controls playsinline hidden></video>' +
-            '</details>' +
           '</section>' +
           /* own shot list */
           '<section class="rmk-panel" data-panel="shots" aria-labelledby="' + uid + '-h-shots" hidden>' +
@@ -379,7 +362,7 @@
       if (wsHome) filmHome(wsHome);
     }
 
-    /* The three-step film screen (src/filmui.js) replaces the old check, options and Final test controls on the workspace page.
+    /* The three-step film screen (src/filmui.js) replaces the old check and options on the workspace page.
        The link box and status line are MOVED into it, so the trending list, a link from the front page and saved remakes keep using them. */
     function filmHome(home) {
       var W = typeof window !== 'undefined' ? window : {}, UI = deps.filmUI || W.SyokRemakeFilmUI, FM = deps.film || W.SyokRemakeFilm, MK = deps.filmMake || W.SyokRemakeFilmMake, MX = deps.muxer || W.Mp4Muxer;
@@ -387,7 +370,6 @@
       if (!UI || !FM || !MK || !MX || !deps.api) return;
       var col = q('.rmk-hm-main', home) || home, linkEl = q('.rmk-link', home), st = q('.rmk-status', home), h1 = q('.rmk-h1', home);
       Array.prototype.slice.call(col.children).forEach(function (el) { el.hidden = true; });
-      var fin = q('.rmk-final', home); if (fin) fin.classList.add('rmk-gone');
       var box = document.createElement('div'), hostEl = document.createElement('div'); box.className = 'rmk-film-wrap';
       box.appendChild(h1); box.appendChild(hostEl); col.insertBefore(box, col.firstChild);
       filmUI = UI.mount(hostEl, { api: deps.api, link: linkEl, status: st, reader: rd, film: FM, make: MK, real: deps.realFilm || W.SyokRemakeRealFilm, muxer: MX, voice: deps.filmVoice || W.SyokRemakeFilmVoice, langs: LANGS, lang: function () { return scriptLang(); },
@@ -863,7 +845,6 @@
           '<li><span><b>Apify</b><br>Reads TikTok and Instagram links</span><button type="button" class="rmk-btn rmk-sm" data-sheet-apify>Connect here</button></li>' +
           '<li><span><b>Hindsight</b><br>Remembers your past plans (optional)</span><a class="rmk-btn rmk-sm" href="/app/?page=secrets">Open Secrets Manager</a></li>' +
           '<li><span><b>Wan clips</b><br>Paid. Uses your own Qwen (Alibaba) key</span><a class="rmk-btn rmk-sm" href="/app/?page=providers">Open Providers</a></li>' +
-          '<li><span><b>Character swap</b><br>Paid. Uses your own MiniMax H3 app on Modal</span><a class="rmk-btn rmk-sm" href="/app/?lib=syok-swap">Open Syok Swap</a></li>' +
           '<li><span><b>GitHub token</b><br>Free film render. Typed in the Render panel each time, never stored</span></li></ul>' +
           (isApp ? '' : '<p>Sign in first: keys can only be saved to your own account.</p>'));
       } else if (name === 'Language') {
@@ -1063,7 +1044,7 @@
           strip.appendChild(img);
         });
         if (pipe && r.scenes && r.scenes.length) planEl.textContent = 'Clip plan: ' + pipe.describePlan(pipe.planClips(r.scenes, r.frames, {})).text;
-        if (pipe && r.scenes && r.scenes.length) planEl.textContent += ' After each clip: the character swap (Model A; not available in the US, EU, UK or South Korea), then an AI check on 4 points with up to 2 redos, then your Approve.';
+        if (pipe && r.scenes && r.scenes.length) planEl.textContent += ' After each clip: an AI check on 4 points with up to 2 redos, then your Approve.';
         if (tasksMod && r.scenes && r.scenes.length && r.durationSeconds > 0) {
           planEl.textContent += ' ' + tasksMod.describeLength(tasksMod.lengthCheck({ durationSec: r.durationSeconds, scenes: r.scenes }), r.scenes.length);
         }
@@ -1188,61 +1169,6 @@
         if (!r.ok) { memFail(r); return; }
         memStatus.textContent = 'Stored. This used under 1 cent of your Hindsight credit.';
       });
-    });
-    /* ---------- final test card: nothing runs until the button is pressed with both files and the consent box ---------- */
-    var FT = deps.finalTest || (typeof window !== 'undefined' && window.SyokRemakeFinalTest) || null;
-    var finalReady = !!(deps.api && deps.apiRaw && FT);
-    var fClip = q('.rmk-final-clip'), fPhoto = q('.rmk-final-photo'), fWan = q('.rmk-final-wan'), fConsent = q('.rmk-final-consent');
-    var fRun = q('.rmk-final-run'), fNote = q('.rmk-final-note'), fSteps = q('.rmk-final-steps'), fErr = q('.rmk-final-err');
-    var fConsentCost = q('.rmk-final-consent-cost'), fVideo = q('.rmk-final-video'), fCost = q('.rmk-final-cost'), fBusy = false, fDone = false;
-    var fFold = q('.rmk-final'), fConn = q('.rmk-final-conn'), fConnText = q('.rmk-final-conn-text'), fConnActions = q('.rmk-final-conn-actions');
-    var swapReady = false, swapChecking = false;
-    /* Say up front when the swap app is not connected, and keep Run off until the free check passes. */
-    function checkConnection() {
-      if (!finalReady || swapReady || swapChecking || !fFold.open) return;
-      swapChecking = true; fConn.hidden = false; fConnActions.hidden = true; fConnText.textContent = 'Free check: is your swap app connected\u2026';
-      FT.checkSwapReady(deps.api).then(function (c) {
-        swapChecking = false; swapReady = !!c.ok; fConn.hidden = swapReady;
-        if (!c.ok) { fConnText.textContent = 'The test cannot run yet. ' + c.message + ' Nothing was charged.'; fConnActions.hidden = false; }
-        finalButton();
-      });
-    }
-    function finalCost() {
-      fCost.innerHTML = '';
-      fConsentCost.textContent = '';
-      if (!FT) return;
-      var dc = FT.describeCost({ wanResolution: '720P', wanSeconds: 5, includeWan: fWan.checked });
-      fConsentCost.textContent = 'About $' + dc.totalUsd.toFixed(2) + ', I will be stopped at $' + dc.stopLimitUsd.toFixed(2) + '.';
-      dc.lines.forEach(function (t) {
-        var li = document.createElement('li'); li.className = 'rmk-li';
-        var sp = document.createElement('span'); sp.className = 'rmk-li-t'; sp.textContent = t;
-        li.appendChild(sp); fCost.appendChild(li);
-      });
-    }
-    function finalButton() {
-      fRun.disabled = !(finalReady && swapReady && !fBusy && !fDone && fClip.files && fClip.files[0] && fPhoto.files && fPhoto.files[0] && fConsent.checked);
-      fNote.textContent = finalReady ? '' : 'Open this on syok-ai.com to run it';
-    }
-    [fClip, fPhoto, fConsent].forEach(function (el) { on(el, 'change', finalButton); });
-    on(fWan, 'change', function () { finalCost(); });
-    on(fFold, 'toggle', checkConnection);
-    on(q('.rmk-final-conn-again'), 'click', checkConnection);
-    if (typeof document !== 'undefined') on(document, 'visibilitychange', function () { if (!document.hidden) checkConnection(); });
-    finalCost(); finalButton();
-    on(fRun, 'click', function () {
-      if (!finalReady || fBusy || fDone || !fConsent.checked || !fClip.files[0] || !fPhoto.files[0]) return;
-      fBusy = true; fErr.textContent = ''; fSteps.innerHTML = ''; fVideo.hidden = true; finalButton();
-      FT.runFinalTest({ api: deps.api, apiRaw: deps.apiRaw, pipeline: pipe, swap: deps.swap || (typeof window !== 'undefined' && window.SyokRemakeSwap) || null },
-        { clip: fClip.files[0], photo: fPhoto.files[0] },
-        { confirmed: true, includeWan: fWan.checked, wanResolution: '720P', onStage: function (s) {
-          var li = document.createElement('li'); li.className = 'rmk-li';
-          var sp = document.createElement('span'); sp.className = 'rmk-li-t'; sp.textContent = s.text; li.appendChild(sp); fSteps.appendChild(li);
-        } }).then(function (r) {
-        fBusy = false;
-        if (r.ok) { fDone = true; fVideo.src = r.savedUrl; fVideo.hidden = false; }
-        else fErr.textContent = r.error + ' Nothing more was started. Nothing was retried.';
-        finalButton();
-      }, function (e) { fBusy = false; fErr.textContent = String((e && e.message) || e); finalButton(); });
     });
     on(keyForm, 'submit', function (ev) {
       ev.preventDefault();

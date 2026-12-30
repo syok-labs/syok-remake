@@ -23,10 +23,10 @@
     return out;
   }
 
-  // No price is invented here: Alibaba bills the user's own key and the real price is shown by the page before the final test.
+  // No price is invented here: Alibaba bills the user's own key and the real price is shown by the page first.
   function describePlan(jobs) {
     var n = jobs.length;
-    return { clips: n, seconds: n * CLIP_SEC, text: n ? n + ' clip' + (n === 1 ? '' : 's') + ' of ' + CLIP_SEC + ' s (' + (n * CLIP_SEC) + ' s in all). Nothing runs until you confirm the final test.' : 'No clips to make yet.' };
+    return { clips: n, seconds: n * CLIP_SEC, text: n ? n + ' clip' + (n === 1 ? '' : 's') + ' of ' + CLIP_SEC + ' s (' + (n * CLIP_SEC) + ' s in all). Nothing runs until you confirm.' : 'No clips to make yet.' };
   }
 
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }

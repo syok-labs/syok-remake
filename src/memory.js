@@ -1,6 +1,6 @@
 /* Syok Remake memory notes (Hindsight Cloud, through the user's own router route /v1/effects/remake/memory).
  * Reading notes back is cheap. Storing a note spends the user's own Hindsight credit (about 3 cents), so retainNote
- * refuses unless the caller passes confirmed === true, and then makes no call at all (same rule as src/swap.js).
+ * refuses unless the caller passes confirmed === true, and then makes no call at all.
  * Nothing here throws: every failure becomes { ok:false, error }.
  * UMD: CommonJS export in Node, window.SyokRemakeMemory in a browser. */
 (function (root, factory) {

@@ -134,7 +134,7 @@ function findChromium() {
     assert.ok(await btn.isEnabled());
     await page.locator('.rmk-link').fill('');
     assert.ok(await btn.isDisabled());
-    assert.strictEqual(await page.locator('.rmk-modes .rmk-chip').count(), 3);
+    assert.strictEqual(await page.locator('.rmk-modes .rmk-chip').count(), 2);
   });
 
   await step('assets tabs switch and inspiration has 3 saved links', async () => {
@@ -257,17 +257,10 @@ function findChromium() {
     assert.deepStrictEqual(errors, []);
   });
 
-  await step('final test card (preview): collapsed, button disabled, "Open this on syok-ai.com to run it"', async () => {
-    await page.evaluate(() => { location.hash = '#/remake'; });
-    assert.ok(!(await page.locator('details.rmk-final').evaluate((d) => d.open)));
-    assert.ok(/Final test \(one small paid test\)/.test(await page.locator('.rmk-final > summary').innerText()));
-    await page.locator('.rmk-final > summary').click();
-    assert.ok(await page.locator('.rmk-final-run').isDisabled());
-    assert.strictEqual(await page.locator('.rmk-final-note').innerText(), 'Open this on syok-ai.com to run it');
-    assert.strictEqual(await page.locator('.rmk-final-clip').getAttribute('accept'), 'video/*');
-    assert.strictEqual(await page.locator('.rmk-final-photo').getAttribute('accept'), 'image/*');
-    assert.ok(!(await page.locator('.rmk-final-consent').isChecked()) && !(await page.locator('.rmk-final-wan').isChecked()));
-    assert.ok(/\$0\.40/.test(await page.locator('.rmk-final-cost').innerText()));
+  await step('the paid character swap is gone: no card, no button, no connection row, no code', async () => {
+    assert.strictEqual(await page.locator('.rmk-final, .rmk-final-run, [href*="syok-swap"]').count(), 0);
+    assert.deepStrictEqual(await page.evaluate(() => [typeof window.SyokRemakeSwap, typeof window.SyokRemakeFinalTest]), ['undefined', 'undefined']);
+    assert.ok(!/Final test|Swap the character|Character swap/i.test(await page.evaluate(() => document.querySelector('.rmk-app').textContent)));
   });
 
   await step('destroy() empties the container', async () => {
@@ -360,7 +353,7 @@ function findChromium() {
     assert.ok(/3 reference frames/.test(t) && /3 scenes of up to 5 s/.test(t) && /Nothing was charged/.test(t), t);
     const plan = await page2.locator('.rmk-plan').textContent();
     assert.ok(/3 clips of 5 s \(15 s in all\)\. Nothing runs until you confirm/.test(plan), plan);
-    assert.ok(/character swap/.test(plan) && /AI check on 4 points with up to 2 redos/.test(plan) && /your Approve/.test(plan), plan);
+    assert.ok(!/swap/i.test(plan) && /AI check on 4 points with up to 2 redos/.test(plan) && /your Approve/.test(plan), plan);
     assert.ok(!(await page2.evaluate(() => window.__calls.some((c) => /\/v1\/qwen\//.test(c[0])))), 'no clip route is called');
     const calls = await page2.evaluate(() => window.__calls.filter((c) => c[0] === '/v1/effects/remake/frames'));
     assert.strictEqual(calls.length, 1);
@@ -496,7 +489,7 @@ function findChromium() {
     assert.deepStrictEqual(errors2, []);
   });
 
-  /* ---- final test card with fake api + apiRaw (no network) ---- */
+  /* ---- app mode with fake api + apiRaw (no network) ---- */
   const errors3 = [];
   const page3 = await ctx.newPage();
   page3.on('console', (m) => { if (m.type() === 'error') errors3.push('console: ' + m.text()); });
@@ -521,102 +514,18 @@ function findChromium() {
     };
     window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api, apiRaw });
   });
-  await page3.locator('.rmk-final > summary').click();
-  const clipF = { name: 'mine.mp4', mimeType: 'video/mp4', buffer: Buffer.from('vid') };
-  const photoF = { name: 'c.png', mimeType: 'image/png', buffer: Buffer.from('img') };
 
-  await step('final test card (app): button stays disabled until both files AND the consent box', async () => {
-    assert.ok(await page3.locator('.rmk-final-run').isDisabled());
-    await page3.locator('.rmk-final-clip').setInputFiles(clipF);
-    assert.ok(await page3.locator('.rmk-final-run').isDisabled());
-    await page3.locator('.rmk-final-photo').setInputFiles(photoF);
-    assert.ok(await page3.locator('.rmk-final-run').isDisabled());
-    assert.strictEqual(await page3.locator('.rmk-final-note').innerText(), '');
-    assert.deepStrictEqual(await page3.evaluate(() => window.__calls.map((c) => c[0])), ['/v1/effects/modal/h3/health'], 'only the free connection check');
-    assert.strictEqual(await page3.evaluate(() => window.__raws.length), 0);
-    assert.ok(await page3.locator('.rmk-final-conn').isHidden());
-    await page3.locator('.rmk-final-consent').check();
-    assert.ok(!(await page3.locator('.rmk-final-run').isDisabled()));
-    assert.strictEqual((await page3.evaluate(() => window.__calls.length + window.__raws.length)), 1, 'nothing runs on its own beyond the free check');
-  });
 
-  await step('final test card (app): the wan tick changes the cost lines ($0.58 with, none without)', async () => {
-    assert.ok(!/\$0\.58/.test(await page3.locator('.rmk-final-cost').innerText()));
-    await page3.locator('.rmk-final-wan').check();
-    assert.ok(/\$0\.18/.test(await page3.locator('.rmk-final-cost').innerText()) && /\$0\.58/.test(await page3.locator('.rmk-final-cost').innerText()));
-    await page3.locator('.rmk-final-wan').uncheck();
-  });
 
-  await step('final test card (app): the consent line follows the Wan tick, same numbers as the cost lines', async () => {
-    const consent = () => page3.locator('.rmk-final-consent').locator('xpath=..').innerText();
-    await page3.locator('.rmk-final-wan').uncheck();
-    let t = await consent();
-    assert.ok(/About \$0\.40, I will be stopped at \$0\.70\./.test(t) && !/\$0\.58/.test(t), t);
-    assert.ok(/Total: about \$0\.40/.test(await page3.locator('.rmk-final-cost').innerText()));
-    await page3.locator('.rmk-final-wan').check();
-    t = await consent();
-    assert.ok(/About \$0\.58, I will be stopped at \$0\.70\./.test(t) && !/\$0\.40/.test(t), t);
-    assert.ok(/Total: about \$0\.58/.test(await page3.locator('.rmk-final-cost').innerText()));
-    await page3.locator('.rmk-final-wan').uncheck();
-    assert.ok(/About \$0\.40/.test(await consent()));
-  });
 
   await step('mode line: app mode shows the accurate paid-step line, not the preview text', async () => {
     const t = await page3.locator('.rmk-modeline').innerText();
-    assert.ok(/^Free steps run on their own\. Paid steps only run from the Final test card or from My shot list, after you confirm/.test(t), t);
+    assert.ok(/^Free steps run on their own\. Paid steps only run from My shot list, after you confirm/.test(t), t);
     assert.ok(!/Nothing is generated or charged yet/.test(t));
   });
 
-  await step('final test card (app): run sends one multipart upload, polls, and shows the saved video', async () => {
-    await page3.locator('.rmk-final-run').click();
-    await page3.waitForFunction(() => !document.querySelector('.rmk-final-video').hidden);
-    const raws = await page3.evaluate(() => window.__raws);
-    assert.strictEqual(raws.length, 1);
-    assert.strictEqual(raws[0][0], '/v1/effects/modal/h3/swap?model=ref2va');
-    assert.ok(/^multipart\/form-data; boundary=/.test(raws[0][1]) && raws[0][2] === true);
-    assert.ok(/Done/.test(await page3.locator('.rmk-final-steps').innerText()));
-    assert.ok(await page3.locator('.rmk-final-run').isDisabled(), 'cannot be pressed twice');
-    assert.ok(!(await page3.evaluate(() => window.__calls.some((c) => /qwen/.test(c[0])))), 'no Wan call when unticked');
-  });
 
-  await step('final test card (app): territory 451 shows the plain message and stops', async () => {
-    await page3.evaluate(() => { window.__t451 = true; window.__raws = []; window.__calls = []; });
-    await page3.evaluate(() => { window.rmkHandle.destroy(); });
-    await page3.evaluate(() => {
-      const api = async (p) => { window.__calls.push([p]); return /h3\/health$/.test(p) ? { ok: true, weights: 'ready' } : {}; };
-      const apiRaw = async (p, o) => { window.__raws.push([p]); return { ok: false, status: 451, json: async () => ({ error: 'territory' }) }; };
-      window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api, apiRaw });
-    });
-    await page3.locator('.rmk-final > summary').click();
-    await page3.locator('.rmk-final-clip').setInputFiles(clipF);
-    await page3.locator('.rmk-final-photo').setInputFiles(photoF);
-    await page3.locator('.rmk-final-consent').check();
-    await page3.locator('.rmk-final-run').click();
-    await page3.waitForFunction(() => /not available where you are/.test(document.querySelector('.rmk-final-err').textContent));
-    assert.strictEqual(await page3.evaluate(() => window.__calls.filter((c) => !/h3\/health$/.test(c[0])).length), 0);
-    assert.ok(await page3.locator('.rmk-final-video').isHidden());
-  });
 
-  await step('final test card (app): swap app not connected is said up front, Run stays off, Check again re-checks', async () => {
-    await page3.evaluate(() => {
-      window.rmkHandle.destroy(); window.__calls = []; window.__raws = []; window.__noH3 = true;
-      const api = async (p) => { window.__calls.push([p]); if (window.__noH3) throw new Error('Connect your MiniMax H3 Modal app first.'); return { ok: true, weights: 'ready' }; };
-      const apiRaw = async (p) => { window.__raws.push([p]); return { ok: false, status: 500, json: async () => ({}) }; };
-      window.rmkHandle = window.SyokRemakeUI.mount(document.getElementById('app'), { api, apiRaw });
-    });
-    await page3.locator('.rmk-final > summary').click();
-    await page3.waitForFunction(() => /cannot run yet/.test(document.querySelector('.rmk-final-conn-text').textContent));
-    assert.strictEqual(await page3.locator('.rmk-final-conn-actions a').getAttribute('href'), '/app/?lib=syok-swap');
-    await page3.locator('.rmk-final-clip').setInputFiles(clipF);
-    await page3.locator('.rmk-final-photo').setInputFiles(photoF);
-    await page3.locator('.rmk-final-consent').check();
-    assert.ok(await page3.locator('.rmk-final-run').isDisabled());
-    await page3.evaluate(() => { window.__noH3 = false; });
-    await page3.locator('.rmk-final-conn-again').click();
-    await page3.waitForFunction(() => document.querySelector('.rmk-final-conn').hidden);
-    assert.ok(!(await page3.locator('.rmk-final-run').isDisabled()));
-    assert.strictEqual(await page3.evaluate(() => window.__raws.filter((r) => /modal/.test(r[0])).length), 0, 'no clip was uploaded');
-  });
 
   await step('front page link: put in the box once, only when fresh and a web link, and nothing runs', async () => {
     const r = await page3.evaluate(() => {
@@ -642,7 +551,7 @@ function findChromium() {
     assert.deepStrictEqual(r.calls, []);
   });
 
-  await step('final test card: no console errors', async () => {
+  await step('app mode with a fake api: no console errors', async () => {
     assert.deepStrictEqual(errors3, []);
   });
 
@@ -708,12 +617,10 @@ function findChromium() {
     await page4.locator('.rmk-link').fill('');
   });
 
-  await step('app hero: Final test card, Memory block, options and preview mode are still there', async () => {
-    assert.strictEqual(await page4.locator('details.rmk-final').count(), 1);
-    assert.ok(await page4.locator('.rmk-final-run').isDisabled());
+  await step('app hero: Memory block, options and preview mode are still there', async () => {
     assert.strictEqual(await page4.locator('.rmk-memory').count(), 1);
     assert.ok(await page4.locator('.rmk-memory').isHidden());
-    assert.strictEqual(await page4.locator('.rmk-modes .rmk-chip').count(), 3);
+    assert.strictEqual(await page4.locator('.rmk-modes .rmk-chip').count(), 2);
     assert.strictEqual(await page4.locator('[data-aspect]').count(), 3);
     assert.strictEqual(await page4.locator('[data-length]').count(), 3);
   });
@@ -932,7 +839,6 @@ function findChromium() {
     assert.deepStrictEqual(await page5.evaluate(() => window.__calls), before);
     const paid = await page5.evaluate(() => window.__calls.filter((c) => /final|swap|frames|memory|wan/.test(c)));
     assert.deepStrictEqual(paid, []);
-    assert.ok(await page5.locator('.rmk-final-run').isDisabled());
   });
 
   await step('workspace layout (deps.layout "workspace"): one slim bar, heading, one big prompt card; the app layout is unchanged without it; nothing is called', async () => {
