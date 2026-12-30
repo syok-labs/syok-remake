@@ -26,7 +26,7 @@ any generation, and nothing is charged. "Left" and "right" always mean the subje
 when you open the panel; it is fetched, from this site only, the first time you press "Make the sheet". After that it runs in
 your browser (plain Canvas 2D, a small software renderer; no WebGL, no extra libraries, nothing sent anywhere).
 
-**What it does not do.** This is a **3D reference render, not the swapped face and not a photo**. There is no hair, no skin
+**What it does not do.** This is a **3D reference render, not a photo**. There is no hair, no skin
 texture and no skin colour: the skin is the same neutral grey for every choice (ethnicity changes the face *shape*, not the
 colour). The eyes look straight ahead. It will not make a clip look like the person; it gives you a consistent picture to feed
 the character step and to compare against.

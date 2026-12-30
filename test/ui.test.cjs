@@ -520,7 +520,7 @@ function findChromium() {
 
   await step('mode line: app mode shows the accurate paid-step line, not the preview text', async () => {
     const t = await page3.locator('.rmk-modeline').innerText();
-    assert.ok(/^Free steps run on their own\. Paid steps only run from My shot list, after you confirm/.test(t), t);
+    assert.ok(/^Free steps run on their own\. Paid steps only run after you confirm/.test(t), t);
     assert.ok(!/Nothing is generated or charged yet/.test(t));
   });
 

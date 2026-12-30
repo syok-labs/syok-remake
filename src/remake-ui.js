@@ -147,7 +147,7 @@
        (Remake and Approve and release are still preview buttons that send nothing), and it shows the cost first. */
     var isApp = !!(deps.api || deps.apiRaw);
     var PREVIEW_LINE = 'Preview: this is the layout with sample data. Nothing is generated or charged yet.';
-    var APP_LINE = 'Free steps run on their own. Paid steps only run from My shot list, after you confirm, and the cost is always shown first.';
+    var APP_LINE = 'Free steps run on their own. Paid steps only run after you confirm, and the cost is always shown first.';
     var MARK = '<img class="rmk-mark" src="' + esc(LOGO) + '" alt="" width="24" height="24">';
     var BARLINKS = [['Features', 'features'], ['How it works', 'how'], ['Open source', 'open-source'], ['FAQ', 'faq'], ['Your own keys', 'keys']];
     var SITE = 'https://syok-ai.com/syok-remake';
@@ -902,7 +902,7 @@
     on(q('.rmk-character'), 'click', function () { refFile.click(); statusEl.textContent = 'Pick a picture of your character, or make a face sheet here.'; });
 
     /* ---------- character reference: ONE entry point (setReference) used by an uploaded picture and by the face sheet ---------- */
-    var reference = null; // {source, primary:{id,name,src}, extras:[...]}; the swap step takes reference.primary.src as its character image
+    var reference = null; // {source, primary:{id,name,src}, extras:[...]}
     var refThumb = q('.rmk-ref-main');
     function setReference(ref) {
       reference = ref || null;
