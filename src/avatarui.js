@@ -1,5 +1,6 @@
 /* Syok Remake, "My avatar": the screen. Three steps and a result. The logic is in src/avatar.js, the camera check in
-   src/avatarcheck.js. There is on purpose no upload, link or file box for the video: only a recording made here and now.
+   src/avatarcheck.js. There is on purpose no upload, link or file box for the video: only a recording made here and now, or one of the
+   made-up presenters of src/avatar.js.
    Every outside word goes in with textContent. MIT licence. */
 (function (root, factory) {
   var node = typeof module === 'object' && module.exports;
@@ -10,6 +11,7 @@
   'use strict';
   if (!A || !C) return null; // without its two other files the screen is not offered
   var TICK_ME = 'This is me, and I am 18 or older. I will not use it to fool anyone.';
+  var TICK_MADE_UP = 'I am 18 or older. This presenter is not a real person, and I will not use the video to fool anyone.';
   var COST = 'Runs on your own Modal account. Not measured yet: we expect about US$0.09 to US$0.24 a video, and about US$0.85 at the very most, because it is stopped after 20 minutes. Modal bills you directly.';
   var TICK_COST = 'I accept this cost on my own Modal account.';
   var VOICE_NOTE = 'Cantonese is read by Google\u2019s free voice, a limited number of times a day. When it is used up, record your voice.';
@@ -23,6 +25,7 @@
       '<h1 class="rmk-h1" id="' + uid + 'h">My avatar</h1>' +
       '<p class="rmk-av-lead">A talking video of you: your own short recording, saying new words. It is a made video, never a live one.</p>' +
       '<section class="rmk-fcard rmk-av-card" data-av="video" aria-labelledby="' + uid + 'h1"><h2 class="rmk-h2" id="' + uid + 'h1">1. Your video</h2>' +
+        '<div class="rmk-av-who" hidden><h3 class="rmk-av-h3">A made-up presenter</h3><p class="rmk-av-p">Not a real person. No camera and no face check needed.</p><div class="rmk-av-faces" role="group" aria-label="Made-up presenters"></div><h3 class="rmk-av-h3">Or yourself</h3></div>' +
         '<p class="rmk-av-p">Only a video of yourself, recorded here and now.</p>' +
         '<div class="rmk-av-row rmk-av-start"><label class="rmk-av-pick">Sentence to read in <select class="rmk-av-lang"></select></label><button type="button" class="rmk-btn rmk-primary rmk-av-rec">Record now</button></div>' +
         '<div class="rmk-av-stage" hidden>' +
@@ -48,7 +51,7 @@
         '<p class="rmk-av-state rmk-av-s2" role="status" aria-live="polite"></p>' +
       '</section>' +
       '<section class="rmk-fcard rmk-av-card" data-av="make" aria-labelledby="' + uid + 'h3"><h2 class="rmk-h2" id="' + uid + 'h3">3. Make it</h2>' +
-        '<label class="rmk-av-tick"><input type="checkbox" class="rmk-av-me"> <span>' + TICK_ME + '</span></label>' +
+        '<label class="rmk-av-tick"><input type="checkbox" class="rmk-av-me"> <span class="rmk-av-metext">' + TICK_ME + '</span></label>' +
         '<p class="rmk-av-p rmk-av-cost">' + COST + '</p>' +
         '<label class="rmk-av-tick"><input type="checkbox" class="rmk-av-pay"> <span>' + TICK_COST + '</span></label>' +
         '<p class="rmk-av-state rmk-av-health" role="status" aria-live="polite"></p>' +
@@ -131,11 +134,31 @@
     function stage(mode) { // 'start' | 'live' | 'review'
       show('.rmk-av-start', mode === 'start'); show('.rmk-av-stage', mode === 'live'); show('.rmk-av-review', mode === 'review');
     }
+    /* the made-up presenters: offered only where the page says so */
+    var picking = 0;
+    function who() { // what the first tick says always fits the video that would be sent
+      text('.rmk-av-metext', video && video.presenter ? TICK_MADE_UP : TICK_ME);
+      Array.prototype.forEach.call(box.querySelectorAll('.rmk-av-face'), function (b) { b.setAttribute('aria-pressed', String(!!video && video.presenter === b.getAttribute('data-id'))); });
+    }
+    function choose(id) {
+      cameraOff(); box.querySelector('[data-av="video"]').classList.remove('rmk-av-on'); take = null; src(q('.rmk-av-take'), url('take', null));
+      var my = ++picking, before = video; video = null; clearTicks(); idle('Loading the presenter\u2026'); who();
+      A.presenter(fetchFn, id).then(function (v) { if (gone || my !== picking) return; video = v; clearTicks(); who(); idle(''); }, function (e) { if (gone || my !== picking) return; video = before; clearTicks(); who(); idle(e.message + (before ? ' Your earlier video is still chosen.' : '')); });
+    }
+    if (deps.presenters) {
+      show('.rmk-av-who', true); text('.rmk-av-lead', 'A video of a presenter or of yourself, saying new words. It is a made video, never a live one.');
+      A.PRESENTERS.forEach(function (p) {
+        var b = doc.createElement('button'), i = doc.createElement('img'), s = doc.createElement('span');
+        b.type = 'button'; b.className = 'rmk-av-face'; b.setAttribute('data-id', p.id); b.setAttribute('aria-pressed', 'false');
+        i.src = A.PRESENTER_BASE + p.id + '.jpg'; i.alt = ''; i.width = 210; i.height = 280; s.textContent = p.name; b.appendChild(i); b.appendChild(s);
+        on(b, 'click', function () { choose(p.id); }); q('.rmk-av-faces').appendChild(b);
+      });
+    }
     function cameraOff() { if (cam) { cam.cancel(); cam = null; } }
-    function idle(message) { stage('start'); text('.rmk-av-rec', video ? 'Record again' : 'Record now'); text('.rmk-av-s1', message || (video ? 'Your video is ready (' + Math.round(video.seconds) + ' s).' : '')); paint(); }
+    function idle(message) { stage('start'); var mine = video && !video.presenter; text('.rmk-av-rec', mine ? 'Record again' : 'Record now'); text('.rmk-av-s1', message || (mine ? 'Your video is ready (' + Math.round(video.seconds) + ' s).' : video ? 'The presenter is ready: ' + video.name + '.' : '')); paint(); }
     function record() {
       if (cam) return;
-      voiceOff();
+      picking++; voiceOff();
       take = null; src(q('.rmk-av-take'), url('take', null));
       var line = A.sentence(q('.rmk-av-lang').value, random);
       stage('live'); text('.rmk-av-s1', ''); text('.rmk-av-sentence', line); show('.rmk-av-sentence', false); show('.rmk-av-done', false);
@@ -179,7 +202,7 @@
     on(q('.rmk-av-cancel'), 'click', function () { cameraOff(); box.querySelector('[data-av="video"]').classList.remove('rmk-av-on'); idle(''); q('.rmk-av-rec').focus(); });
     on(q('.rmk-av-use'), 'click', function () {
       if (!take || !take.ok) return;
-      video = take; take = null; src(q('.rmk-av-take'), url('take', null));
+      video = take; take = null; src(q('.rmk-av-take'), url('take', null)); clearTicks(); who();
       idle('');
     });
 
@@ -312,9 +335,9 @@
     return {
       shown: function (isShown) { if (!isShown) { leave(); return Promise.resolve(); } return health.state === 'ready' ? Promise.resolve() : checkHealth(); },
       /* true when leaving the page now would lose something */
-      busy: function () { return !!(cam || mic || job.busy() || ((take || video) && view.s !== 'running' && view.s !== 'done' && view.s !== 'paused')); },
+      busy: function () { return !!(cam || mic || job.busy() || ((take || (video && !video.presenter)) && view.s !== 'running' && view.s !== 'done' && view.s !== 'paused')); },
       destroy: function () { leave(); gone = true; clear(waiting); job.close(); listeners.forEach(function (f) { f(); }); Object.keys(urls).forEach(function (k) { url(k, null); }); host.textContent = ''; }
     };
   }
-  return { mount: mount, TICK_ME: TICK_ME, COST: COST, VOICE_NOTE: VOICE_NOTE };
+  return { mount: mount, TICK_ME: TICK_ME, TICK_MADE_UP: TICK_MADE_UP, COST: COST, VOICE_NOTE: VOICE_NOTE };
 });

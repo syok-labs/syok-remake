@@ -39,6 +39,19 @@
   }
   function sentence(lang, random) { var a = SENTENCES[lang] || SENTENCES.en; return a[Math.floor(random() * a.length) % a.length]; }
 
+  /* ---------- made-up presenters ---------- */
+  /* Nobody here exists: the picture was made by Z-Image-Turbo and moved by Wan 2.2 (both Apache-2.0), see NOTICE.md. No real person may
+     ever be added to this list. */
+  var PRESENTER_BASE = '/assets/remake-presenters/', PRESENTERS = [{ id: 'newsreader-maroon', name: 'Newsreader, maroon tudung', seconds: MAX_VIDEO }];
+  /** The moving clip of one presenter, from this site only. -> a take like a recording has, with `presenter` set. */
+  function presenter(fetchFn, id) {
+    var p = PRESENTERS.filter(function (x) { return x.id === id; })[0]; if (!p) return Promise.reject(new Error('That presenter is not here any more.'));
+    return within(Promise.resolve().then(function () { return fetchFn(PRESENTER_BASE + p.id + '.mp4'); }).then(function (r) { if (!r.ok) throw new Error('no file'); return r.blob(); }), 60000).then(function (b) {
+      if (!b.size || !/^video\/mp4/.test(b.type)) throw new Error('not a video');
+      return { blob: b, seconds: p.seconds, ok: true, presenter: p.id, name: p.name };
+    }).catch(function () { throw new Error('The presenter could not be loaded. Check your connection and try again.'); });
+  }
+
   /* ---------- small helpers ---------- */
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function within(p, ms) { var t; return Promise.race([p, new Promise(function (ok, bad) { t = setTimeout(function () { bad(Object.assign(new Error('No answer came in time.'), { status: 0 })); }, ms); })]).finally(function () { clearTimeout(t); }); }
@@ -425,6 +438,7 @@
   }
 
   return { BASE: BASE, FOLDER: FOLDER, MIN_VIDEO: MIN_VIDEO, MAX_VIDEO: MAX_VIDEO, MAX_AUDIO: MAX_AUDIO, MAX_CHARS: MAX_CHARS, UPDATE: UPDATE, CONNECT: CONNECT, FIRST: FIRST, LOADING: LOADING, MAYBE: MAYBE, NO_CARD: NO_CARD, NO_TRACKER: NO_TRACKER,
+    PRESENTERS: PRESENTERS, PRESENTER_BASE: PRESENTER_BASE, presenter: presenter,
     MODEL: MODEL, VISION: VISION, PINNED: PINNED, LANGS: LANGS, SENTENCES: SENTENCES, defaultLang: defaultLang, sentence: sentence, pickType: pickType, VIDEO_TYPES: VIDEO_TYPES, cameraWords: cameraWords, loadTracker: loadTracker, blockUsageReports: blockUsageReports,
     record: record, recordVoice: recordVoice, estimate: estimate, wav: wav, speak: speak, health: health, form: form, readRecord: readRecord, makeStore: makeStore, jobs: jobs };
 });
