@@ -79,13 +79,21 @@
   /** The user typed a script: words to be spoken stand in quotation marks, the rest says how it should look. -> { spoken, notes } or null.
       (His newsreader draft, 29 Dec 2026: "Same men as attached video, same voice" was read aloud.) */
   function scriptOf(wish) {
-    var spoken = [], s = String(wish || ''), notes = s.replace(/"([^"]*)(?:"|$)|\u201C([^\u201D]*)(?:\u201D|$)|\u300C([^\u300D]*)(?:\u300D|$)/g, function (_, a, b, c) { var t = clean(a || b || c || '', 600); if (t) spoken.push(t); return ' | '; });
-    return spoken.join(' ').length >= 25 ? { spoken: spoken, notes: notes } : null;
+    var spoken = [], told = false, s = String(wish || '').slice(0, SCRIPT_MAX), notes = s.replace(/"([^"]*)(?:"|$)|\u201C([^\u201D]*)(?:\u201D|$)|\u300C([^\u300D]*)(?:\u300D|$)/g, function (_, a, b, c, at) {
+      var t = clean(a || b || c || '', SCRIPT_MAX); if (!t) return ' | ';
+      spoken.push(t); if (/(?:\b(?:say|says|saying|said|speaks?|reads?|asks?|asked|answers?|replies|shouts?|whispers?|tells?|kata|berkata|cakap|bertanya|jawab|voice ?over|narrat\w*)\b|[\u8AAA\u8BF4\u8B1B\u8BB2\u9053\u554F\u95EE]|:|\uFF1A)[\s,\uFF0C:]*$/i.test(s.slice(0, at))) told = true;
+      return ' | ';
+    });
+    var n = weigh(spoken.join(' ')); // a title or a name in quotation marks is not a script
+    return n >= (told ? 5 : 8) && (told || n >= weigh(notes)) ? { spoken: spoken, notes: notes } : null;
   }
+  var SCRIPT_MAX = 1500;
+  /** How many words to say; two Chinese or Japanese letters count as one. */
+  function weigh(s) { return wordsOf(s).reduce(function (n, w) { var h = (w.match(/[\u3040-\u30ff\u3400-\u9fff]/g) || []).length; return n + (h ? h / 2 : 1); }, 0); }
   /** The script cut into scenes by this file, not by the AI: a free AI left lines out and made others up. One scene for each sentence, long ones cut at a comma. */
   function scriptBuild(script, sec) {
     var room = (ROOM[sec] || ROOM[30])[1], size = 12, out = [];
-    function count(s) { return wordsOf(s).reduce(function (n, w) { var h = (w.match(/[\u3040-\u30ff\u3400-\u9fff]/g) || []).length; return n + (h ? h / 2 : 1); }, 0); }
+    var count = weigh;
     function pieces(s, by) { return (s.match(by) || [s]).map(function (x) { return x.trim(); }).filter(function (x) { return /[\p{L}\p{N}]/u.test(x); }); }
     function join(list, max) { return list.reduce(function (a, x) { var last = a[a.length - 1]; if (last && count(last) + count(x) <= max && (last + ' ' + x).length <= 138) a[a.length - 1] = last + ' ' + x; else a.push(x); return a; }, []); }
     for (; size <= 40; size += 4) {
@@ -109,18 +117,19 @@
     return out.map(function (line, i) { return { kind: i === 0 ? 'title' : i === out.length - 1 ? 'end' : 'fact', seconds: Math.round(Math.max(MIN_SEC, count(line) / 2.4 + 0.6) * 10) / 10, line: line }; });
   }
   /** Seconds the script needs when it is read aloud, as one of our lengths. */
-  function scriptSeconds(wish) { var s = scriptOf(clean(wish, 600)); return s ? lengthLike(scriptBuild(s, 60).reduce(function (n, x) { return n + x.seconds; }, 0)) : 0; }
+  function scriptSeconds(wish) { var s = scriptOf(wish); return s ? lengthLike(scriptBuild(s, 60).reduce(function (n, x) { return n + x.seconds; }, 0)) : 0; }
   /** "Real Name became New Name; Other became Another" -> the line with the new names. */
   function newNames(line, renamed) {
     return String(renamed || '').split(';').map(function (x) { return x.split(/\s+became\s+/i); }).filter(function (x) { return x.length === 2 && x[0].trim().length > 3 && x[1].trim(); })
       // "Datuk Seri Real Name" in the list is only "Real Name" further on
-      .reduce(function (a, x) { var w = x[0].trim().split(/[\s,]+/); a.push(x); if (w.length > 2) a.push([w.slice(-2).join(' '), x[1]]); return a; }, []).sort(function (a, b) { return b[0].length - a[0].length; })
-      .reduce(function (s, x) { return s.replace(new RegExp(x[0].trim().split(/[\s,]+/).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('[\\s,]+'), 'gi'), x[1].trim()); }, line);
+      .reduce(function (a, x) { var w = x[0].trim().split(/[\s,]+/); a.push(x); if (w.length > 2 && w.slice(-2).every(function (v) { return /^\p{Lu}/u.test(v) && !/^(?:States|Kingdom|Minister|King|Queen|President)$/.test(v); })) a.push([w.slice(-2).join(' '), x[1]]); return a; }, []).sort(function (a, b) { return b[0].length - a[0].length; })
+      .reduce(function (s, x) { return s.replace(new RegExp('(?<![\\p{L}\\p{N}])' + x[0].trim().split(/[\s,]+/).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('[\\s,]+') + '(?![\\p{L}\\p{N}])', 'giu'), function () { return x[1].trim(); }); }, line);
   }
-  /** The AI's sentence when it is the line of the script (a changed name, a corrected letter), or else the line itself. */
+  /** The AI's sentence when only names were changed in it, or else the user's own line. */
   function sayLine(line, say, renamed) {
-    var a = wordsOf(line), b = wordsOf(say), same = a.filter(function (w) { return b.indexOf(w) >= 0; }).length;
-    return a.length && same / a.length >= 0.6 && b.length <= a.length * 1.3 + 2 && !leaked(say) ? newNames(say, renamed) : newNames(line, renamed);
+    function names(from, other) { var has = wordsOf(other); return (from.match(/[\p{L}\p{N}']+/gu) || []).every(function (w) { return has.indexOf(w.toLowerCase()) >= 0 || /^\p{Lu}/u.test(w); }); }
+    // Only names may differ: "will sign" must never become "will not sign".
+    return newNames(say && weigh(say) >= weigh(line) * 0.6 && names(line, say) && names(say, line) ? say : line, renamed);
   }
   function wordsOf(s) { return String(s).toLowerCase().match(/[\p{L}\p{N}']+/gu) || []; }
   /** A direction for the maker inside a sentence that will be read aloud: five words in a row from outside the quotation marks, or "same man as in the video". */
@@ -166,7 +175,7 @@
   function planPrompt(o) {
     var sec = LENGTHS.indexOf(o.seconds) >= 0 ? o.seconds : 30;
     var data = { original_title: clean(o.title, 200), original_seconds: Number(o.originalSeconds) || null, what_should_be_different: clean(o.change, 600), language: clean(o.language, 60) || 'English' };
-    var script = scriptOf(data.what_should_be_different), lines = script ? scriptBuild(script, sec) : null; if (script) data.build = lines.map(function (b, i) { return { scene: i + 1, kind: b.kind, seconds: b.seconds, say: b.line }; });
+    var script = scriptOf(o.change), lines = script ? scriptBuild(script, sec) : null; if (script) data.build = lines.map(function (b, i) { return { scene: i + 1, kind: b.kind, seconds: b.seconds, say: b.line }; });
     if (o.brief) data.the_same_wish_made_clearer = clean(o.brief, 900);
     var build = !script && o.build && o.build.length ? o.build : null, n = o.notes || {};
     if (build) {
@@ -215,7 +224,7 @@
   /** A second look at a story, by the same free AI: does every scene show who its sentence is about, does the movement fit, is the spelling right?
       Games are left alone: their rounds are checked by readPlan. null when there is nothing to check. */
   function checkPrompt(film, o) {
-    if (film.scenes.some(function (s) { return s.kind === 'question'; }) || scriptOf(clean(o && o.change, 600))) return null; // a script is kept as it is
+    if (film.scenes.some(function (s) { return s.kind === 'question'; }) || scriptOf(o && o.change)) return null; // a script is kept as it is
     function named(i) { return i >= 0 && film.pictures[i] ? film.pictures[i].english || film.pictures[i].name : 'nothing'; }
     return {
       system: 'You are the editor of a short drawn film. You get its plan as JSON. Correct it and reply with the COMPLETE corrected plan: one JSON object with "title", "look", "pictures", "places" and "scenes", nothing else. Keep the number of scenes, their order, their "kind" and "seconds", and the language. Check each scene:\n' +
@@ -323,17 +332,18 @@
     o = o || {};
     var p = typeof raw === 'string' ? parseJson(raw) : raw;
     if (!p || typeof p !== 'object' || !Array.isArray(p.scenes)) throw new Error('The AI did not send a usable plan. Press Write again.');
-    var script = o.saved ? null : scriptOf(clean(o.change, 600)), lines = script ? scriptBuild(script, LENGTHS.indexOf(o.seconds) >= 0 ? o.seconds : 30) : null;
+    var script = o.saved ? null : scriptOf(o.change), lines = script ? scriptBuild(script, LENGTHS.indexOf(o.seconds) >= 0 ? o.seconds : 30) : null;
+    if (!o.saved && p.renamed) p = Object.assign({}, p, { title: newNames(clean(p.title, 90), clean(p.renamed, 300)) });
     if (lines) { // the words are the user's: every line, in order, whatever the AI sent
       if (p.scenes.length < lines.length * 0.6 && !o.last) throw new Error('The AI left lines of the script out.');
-      p = Object.assign({}, p, { scenes: lines.map(function (l, i) { var x = p.scenes[i] && typeof p.scenes[i] === 'object' ? p.scenes[i] : {}; return Object.assign({ picture: 0, 'with': -1, place: 0 }, x, { kind: l.kind, seconds: l.seconds, say: sayLine(l.line, clean(x.say, 140), clean(p.renamed, 300)), big: newNames(clean(x.big, 60), clean(p.renamed, 300)), items: [] }); }) });
+      p = Object.assign({}, p, { scenes: lines.map(function (l, i) { var x = p.scenes[i] && typeof p.scenes[i] === 'object' ? p.scenes[i] : {}; return Object.assign({ picture: 0, 'with': -1, place: 0 }, x, { kind: l.kind, seconds: l.seconds, say: sayLine(l.line, clean(x.say, 140), clean(p.renamed, 300)), big: newNames(clean(x.big, 60), clean(p.renamed, 300)), small: newNames(clean(x.small, 60), clean(p.renamed, 300)), items: [] }); }) });
     }
     var sec = LENGTHS.indexOf(o.seconds) >= 0 ? o.seconds : (LENGTHS.indexOf(p.seconds) >= 0 ? p.seconds : 30);
     var pics = (Array.isArray(p.pictures) ? p.pictures : []).slice(0, MAX_PICS).map(function (x) {
       var y = { name: clean(x && x.name, 40), english: clean(x && x.english, 40), draw: clean(x && x.draw, 260) };
       if (o.saved) return y;
       if (p.renamed) { y.name = clean(newNames(y.name, clean(p.renamed, 300)), 40); y.english = clean(newNames(y.english, clean(p.renamed, 300)), 40); y.draw = clean(newNames(y.draw, clean(p.renamed, 300)), 260); }
-      y.draw = y.draw.replace(/^(?:an? |the )?(?:(?:tall|short|small|little|young|old|big|happy|sad|smiling|friendly) )?(?:man|woman|person|boy|girl)\b/i, 'friendly cartoon bear'); // no people: some free AIs forget it
+      y.draw = y.draw.replace(/^(?:an? |the )?(?:(?:tall|short|small|little|young|old|big|happy|sad|smiling|friendly) )?(?:man|woman|person|boy|girl)\b(?!['\u2019])/i, 'friendly cartoon bear'); // no people: some free AIs forget it
       // Words in another script make the picture maker draw letters instead of the thing. Asked again once; after that better no picture.
       if (FOREIGN.test(y.english)) y.english = '';
       if (FOREIGN.test(y.draw) || (FOREIGN.test(y.name) && !y.english)) {
@@ -377,7 +387,7 @@
       if (nm && s.kind === 'question') ['say', 'big', 'small'].forEach(function (k) { s[k] = hide(s[k], nm); });
       if (nm && s.kind === 'reveal' && s.big.toLowerCase().indexOf(nm.toLowerCase()) < 0) s.big = clean(nm.charAt(0).toUpperCase() + nm.slice(1), 60);
       if (!s.say && !s.big && !s.items.length) return;
-      if (!o.saved && (leaked(s.say, script) || leaked(s.big, script))) { if (!o.last) throw new Error('A direction for the maker was written as spoken words.'); if (leaked(s.say, script)) s.say = ''; if (leaked(s.big, script)) s.big = ''; if (!s.say && !s.big && !s.items.length) return; }
+      if (!o.saved && !script && wantsPerson(o.change) && (leaked(s.say, script) || leaked(s.big, script))) { if (!o.last) throw new Error('A direction for the maker was written as spoken words.'); if (leaked(s.say, script)) s.say = ''; if (leaked(s.big, script)) s.big = ''; if (!s.say && !s.big && !s.items.length) return; }
       scenes.push(s);
     });
     // A reply that was cut off loses its last scenes: half a story is worse than asking again.

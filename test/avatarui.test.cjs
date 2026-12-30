@@ -159,3 +159,8 @@ test('the first press starts only the download: the recording stays, and the pag
   assert.match(t.q('.rmk-av-jobtext').textContent, /files are ready\. Tick both boxes again/); assert.match(t.q('.rmk-av-s1').textContent, /ready/);
   assert.strictEqual(t.rt.posts().length, 1, 'nothing is sent by itself'); assert.strictEqual(t.q('.rmk-av-make').disabled, true); t.tickBoth(); assert.strictEqual(t.q('.rmk-av-make').disabled, false);
 });
+test('when the files never come, the page stops asking and says so', async () => {
+  const t = rig({ routes: { health: () => ({ ok: true, lips: { ready: false } }), post: () => { throw Object.assign(new Error('x'), { status: 409, data: { weights: 'downloading' } }); } } });
+  await t.ready(); t.tickBoth(); t.q('.rmk-av-make').click(); await tick(80); for (let i = 0; i < 95; i++) { await t.c.run(61000); await tick(3); }
+  assert.match(t.q('.rmk-av-jobtext').textContent, /longer than usual/); const n = t.rt.calls.length; await t.c.run(200000); assert.strictEqual(t.rt.calls.length, n); assert.strictEqual(t.rt.posts().length, 1);
+});

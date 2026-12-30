@@ -258,6 +258,8 @@ const NEWS = 'Same men as attached video, same voice, same posture. Start his ne
 test('a script: only the words in quotation marks are spoken (a newsreader draft of 29 Dec 2026)', () => {
   const s = F.scriptOf(NEWS); assert.strictEqual(s.spoken.length, 4); assert.ok(!/shocked/.test(s.spoken.join(' '))); assert.strictEqual(F.enhancePrompt({ change: NEWS }), null, 'a script is not rewritten');
   for (const plain of ['a cat named "Tom" and a mouse named "Jerry"', 'the rabbit loses', '', null]) assert.strictEqual(F.scriptOf(plain), null);
+  for (const title of ['Make a quiz like the video "Top 10 fastest animals in the world"', '\u201CAli\u201D meets \u201CSiti\u201D and \u201CAh Chong\u201D at the \u201Cpasar malam\u201D tonight', '"Congratulations Christopher!!"']) assert.strictEqual(F.scriptOf(title), null, title);
+  const far = 'He says, "' + Array.from({ length: 140 }, (_, i) => 'word' + i).join(' ') + '."'; assert.ok(F.scriptBuild(F.scriptOf(far), 60).at(-1).line.endsWith('word139.'), 'a long script is not cut off');
   assert.strictEqual(F.scriptOf('says, "Hi, this is sixty seconds, your latest news').spoken.length, 1, 'a forgotten closing mark');
   const p = F.planPrompt({ change: NEWS, seconds: 30 }), u = JSON.parse(p.user), said = u.build.map((b) => b.say).join(' '); assert.match(p.system, /wrote a SCRIPT/); assert.ok(!F.planPrompt({ change: 'a quiz', seconds: 30 }).system.includes('SCRIPT'));
   assert.strictEqual(said.replace(/\s+/g, ' '), s.spoken.join(' '), 'every spoken word, in order, and nothing else');
@@ -281,8 +283,8 @@ test('scripts of every size and script are cut without losing a word, and always
   assert.strictEqual(F.scriptSeconds('a cat and a dog'), 0); assert.ok(F.LENGTHS.includes(F.scriptSeconds(NEWS)));
 });
 test('without a script, a direction in a spoken sentence is asked again once, then taken out', () => {
-  const p = story(); p.scenes[1].say = 'Same man as in the attached video, same voice.'; assert.throws(() => F.readPlan(p, { seconds: 15, change: 'a cat reads the news' }), /direction/);
-  assert.ok(F.readPlan(p, { seconds: 15, change: 'a cat reads the news', last: true }).scenes.every((s) => !/same voice/i.test(s.say)));
+  const p = story(); p.scenes[1].say = 'Same man as in the attached video, same voice.'; assert.throws(() => F.readPlan(p, { seconds: 15, change: 'same man, same voice, reads the news' }), /direction/);
+  assert.ok(F.readPlan(p, { seconds: 15, change: 'same man, same voice, reads the news', last: true }).scenes.every((s) => !/same voice/i.test(s.say)));
   p.scenes[1].say = 'The cat and the dog like the same fish.'; assert.strictEqual(F.readPlan(p, { seconds: 15, change: 'x' }).scenes[1].say, p.scenes[1].say);
   const old = F.readPlan({ ...story(), scenes: story().scenes.map((s) => ({ ...s, say: 'same voice as before' })) }, { seconds: 15, saved: true }); assert.strictEqual(old.scenes[0].say, 'same voice as before', 'a saved film is never changed');
 });
@@ -296,4 +298,11 @@ test('made-up names are put in by the page itself, also where the AI forgot them
   const say = JSON.parse(F.planPrompt(o).user).build.map((b) => b.say), f = F.readPlan({ title: 'x', renamed: 'Datuk Seri Real Person became Minister Mangosteen', pictures: [{ name: 'Real Person', english: 'Real Person', draw: 'tall man with glasses and a suit' }, { name: 'owl', english: 'owl', draw: 'owl like a wise man' }], scenes: say.map((x) => ({ say: x, big: 'Real Person?', picture: 0 })) }, o);
   assert.ok(!/Real Person/i.test(JSON.stringify([f.scenes, f.pictures])), JSON.stringify(f.scenes.map((x) => x.say))); assert.match(f.scenes.map((x) => x.say).join(' '), /Today, Minister Mangosteen said.*not Minister Mangosteen at all/);
   assert.deepStrictEqual(f.pictures.map((x) => x.draw), ['friendly cartoon bear with glasses and a suit', 'owl like a wise man']);
+});
+test('the meaning of a script line never changes, and a new name touches only that name', () => {
+  const W = 'The host says, "Today the minister will sign the paper." The host says, "Prices go down in Johor this week." The host says, "The Bank of England sold a musket."', o = { seconds: 15, change: W };
+  const say = JSON.parse(F.planPrompt(o).user).build.map((b) => b.say), go = (f, renamed) => F.readPlan({ title: 'About Musk', renamed, pictures: [{ name: 'owl', english: 'owl', draw: "man's hat" }], scenes: say.map((x) => ({ say: f(x), big: 'News', small: 'by Musk', picture: 0 })) }, o);
+  assert.deepStrictEqual(go((x) => x.replace('will sign', 'will not sign').replace('down', 'up')).scenes.map((x) => x.say), say);
+  const f = go((x) => x, 'King of England became King Coconut; Musk became Mr $& Mango'); assert.deepStrictEqual(f.scenes.map((x) => x.say), say); assert.strictEqual(f.title, 'About Mr $& Mango'); assert.strictEqual(f.scenes[0].small, 'by Mr $& Mango'); assert.strictEqual(f.pictures[0].draw, "man's hat");
+  const p = story(); p.scenes[1].say = 'The same man comes back.'; assert.strictEqual(F.readPlan(p, { seconds: 15, change: 'a story about a snowman' }).scenes[1].say, 'The same man comes back.');
 });

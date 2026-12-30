@@ -244,7 +244,8 @@
     /* The first press only starts the download of the model files. Asked quietly once a minute (free) until they are there; at most 90 minutes. */
     var waiting = 0;
     function waitForFiles(n) {
-      clear(waiting); if (gone || n >= 90) return;
+      clear(waiting); if (gone) return;
+      if (n >= 90) { if (view.text === A.LOADING) { view = { s: 'notice', text: 'The files take longer than usual. Press Make my video again to look: nothing is charged while they are missing.' }; paint(); } return; }
       waiting = later(function () {
         A.health(deps.api).then(function (h) {
           if (gone || job.active() || view.text !== A.LOADING) return;
