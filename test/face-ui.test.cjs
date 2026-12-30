@@ -117,7 +117,7 @@ function pngSize(buf) {
     assert.ok(info.w >= 1300 && info.h >= 800, 'sheet size ' + info.w + 'x' + info.h);
     assert.ok(info.dark > 200 && info.light > 200, 'sheet looks blank: ' + JSON.stringify(info));
     assert.strictEqual(await page.locator('.rmk-face-views button').count(), 9);
-    assert.ok((await page.locator('.rmk-face-status').innerText()).includes('not the swapped face'));
+    assert.ok((await page.locator('.rmk-face-status').innerText()).includes('This is a 3D reference render.'));
   });
 
   await step('Download the sheet gives a real PNG with the agreed file name', async () => {

@@ -26,7 +26,7 @@ any generation, and nothing is charged. "Left" and "right" always mean the subje
 when you open the panel; it is fetched, from this site only, the first time you press "Make the sheet". After that it runs in
 your browser (plain Canvas 2D, a small software renderer; no WebGL, no extra libraries, nothing sent anywhere).
 
-**What it does not do.** This is a **3D reference render, not the swapped face and not a photo**. There is no hair, no skin
+**What it does not do.** This is a **3D reference render, not a photo**. There is no hair, no skin
 texture and no skin colour: the skin is the same neutral grey for every choice (ethnicity changes the face *shape*, not the
 colour). The eyes look straight ahead. It will not make a clip look like the person; it gives you a consistent picture to feed
 the character step and to compare against.
@@ -84,12 +84,3 @@ This runs every test, including the three browser tests (`test/ui.test.cjs`, `te
 `src/vendor/mp4-muxer.min.js` is mp4-muxer 5.2.2 by Vanilagy (MIT, see `src/vendor/mp4-muxer.LICENSE`).
 
 Licence: MIT.
-
-## Final test (one small paid test)
-
-A collapsed card on the Remake page (below the Memory block) lets the owner run ONE small paid test from inside Remake: their own
-short source clip plus one character picture, optionally one 5 s Wan clip first (Alibaba, about $0.18), then one character swap on
-MiniMax H3 "Model A" (their own Modal app, estimated about $0.40, never read from a bill). The card shows the cost in plain English,
-needs a ticked consent box, and the button stays off until both files are chosen; nothing runs by itself, nothing is retried, and the
-first failure (including the 451 territory refusal) stops the run. The upload is a multipart form sent through `apiRaw`, built in
-`src/finaltest.js` the same way the Syok Swap page does it. Tests: `test/finaltest.test.cjs` and the card steps in `test/ui.test.cjs`.

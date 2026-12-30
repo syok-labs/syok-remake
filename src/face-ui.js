@@ -139,7 +139,7 @@
           viewsEl.appendChild(b);
         });
         out.hidden = false;
-        setStatus('Done. ' + result.views.length + ' pictures drawn in your browser. This is a 3D reference render, not the swapped face. Nothing was generated or charged.');
+        setStatus('Done. ' + result.views.length + ' pictures drawn in your browser. This is a 3D reference render. Nothing was generated or charged.');
       }).catch(function (e) {
         setStatus('The sheet could not be made: ' + (e && e.message ? e.message : e) + '. Nothing was charged.');
       }).then(function () { busy = false; makeBtn.disabled = false; });

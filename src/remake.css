@@ -315,14 +315,8 @@
 .rmk-face-views { flex-wrap: wrap; }
 .rmk-face-msg { min-height: 20px; color: var(--rmk-muted); font-size: 13px; margin: 8px 0 0; }
 
-.rmk-final { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
-.rmk-final > summary { cursor: pointer; }
-.rmk-final[open] > * { margin-top: 8px; }
 .rmk-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .rmk-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
-.rmk-final-video { max-width: 100%; border-radius: 8px; }
-.rmk-final-video[hidden] { display: none; }
-.rmk-final-err:empty { display: none; }
 
 /* ---------- hero (dark, tilted cards, link bar) ---------- */
 .rmk-hero {
@@ -653,13 +647,13 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app .rmk-tr-embed { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }
 
 /* workspace Home: one left edge for the folds */
-.rmk-app.rmk-ws .rmk-final, .rmk-app.rmk-ws .rmk-ws-mem { text-align: left; align-self: stretch; margin-left: 0; margin-right: 0; }
+.rmk-app.rmk-ws .rmk-ws-mem { text-align: left; align-self: stretch; margin-left: 0; margin-right: 0; }
 
 /* workspace Home, middle column: one-row toolbar, the folds as matching cards, the payment note last */
 .rmk-app.rmk-ws .rmk-hm .rmk-tb { gap: 2px; }
 .rmk-app.rmk-ws .rmk-hm .rmk-tb-btn { padding-left: 7px; padding-right: 7px; }
-.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts, .rmk-app.rmk-ws .rmk-hm .rmk-final { box-sizing: border-box; width: 100%; max-width: 672px; margin: 12px 0 0; padding: 12px 16px; border: 1px solid var(--rmk-line); border-radius: 12px; text-align: left; align-self: flex-start; }
-.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts > summary, .rmk-app.rmk-ws .rmk-hm .rmk-final > summary { font-size: 14px; font-weight: 600; color: var(--rmk-text); text-transform: none; letter-spacing: 0; margin: 0; }
+.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts { box-sizing: border-box; width: 100%; max-width: 672px; margin: 12px 0 0; padding: 12px 16px; border: 1px solid var(--rmk-line); border-radius: 12px; text-align: left; align-self: flex-start; }
+.rmk-app.rmk-ws .rmk-hm .rmk-ws-opts > summary { font-size: 14px; font-weight: 600; color: var(--rmk-text); text-transform: none; letter-spacing: 0; margin: 0; }
 .rmk-app.rmk-ws .rmk-hm .rmk-ws-opts .rmk-card-box { border: 0; box-shadow: none; padding: 12px 0 0; margin: 0; background: transparent; }
 .rmk-app.rmk-ws .rmk-hm .rmk-modeline { margin: 14px 0 0; font-size: 13px; }
 @media (min-width: 1000px) { .rmk-app.rmk-ws .rmk-main { padding-left: 32px; padding-right: 32px; } .rmk-app.rmk-ws .rmk-hm:not([hidden]) { gap: 32px; } }
@@ -676,22 +670,7 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 .rmk-app .rmk-ws-picks { display: flex; gap: 14px; }
 .rmk-app .rmk-ws-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--rmk-muted); }
 .rmk-app .rmk-ws-pick select { min-height: 30px; padding: 3px 6px; border: 1px solid var(--rmk-line); border-radius: 8px; background: var(--rmk-panel); color: var(--rmk-text); font: 400 13px var(--rmk-sans, inherit); }
-/* inside "Final test": two file pickers side by side, the cost as plain full sentences, the consent as one sentence */
-.rmk-app.rmk-ws .rmk-hm .rmk-final { gap: 6px; }
-.rmk-app.rmk-ws .rmk-hm .rmk-final[open] > * { margin-top: 0; }
-.rmk-app.rmk-ws .rmk-hm .rmk-final[open] > summary { margin-bottom: 8px; }
-.rmk-app.rmk-ws .rmk-hm .rmk-final .rmk-note { margin: 0; font-size: 13px; }
-.rmk-app.rmk-ws .rmk-hm .rmk-final .rmk-field { display: inline-block; vertical-align: top; width: 49%; font-size: 13px; }
-.rmk-app.rmk-ws .rmk-hm .rmk-final .rmk-field input { display: block; max-width: 100%; font-size: 12px; }
-.rmk-app.rmk-ws .rmk-hm .rmk-final label.rmk-check { display: block; font-size: 13px; }
-.rmk-app.rmk-ws .rmk-hm .rmk-final-cost { margin: 0; padding: 0; list-style: none; }
-.rmk-app.rmk-ws .rmk-hm .rmk-final-cost li { display: block; margin: 0 0 2px; padding: 0; border: 0; background: transparent; white-space: normal; overflow: visible; text-overflow: clip; font-size: 12px; color: var(--rmk-muted); }
-.rmk-app.rmk-ws .rmk-hm .rmk-final-steps:empty { display: none; }
-.rmk-app.rmk-ws .rmk-hm .rmk-final-cost { gap: 2px; }
-.rmk-app.rmk-ws .rmk-hm .rmk-final-cost .rmk-li-t { display: inline; white-space: normal; overflow: visible; text-overflow: clip; }
-
 /* the three-step film screen */
-.rmk-gone { display: none !important; }
 .rmk-film-wrap { max-width: 720px; margin: 0 auto; padding-top: clamp(20px, 6vh, 64px); }
 .rmk-ws .rmk-film-wrap .rmk-h1 { text-align: left; margin: 0 0 18px; }
 .rmk-fsteps { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 14px; padding: 0; list-style: none; counter-reset: s; font-size: 14px; color: var(--rmk-muted, #6b665c); }
