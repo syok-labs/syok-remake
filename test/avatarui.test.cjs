@@ -279,3 +279,31 @@ test('Record now: a picture held turned to the side while the words are read, or
     t.q('.rmk-av-done').click(); await t.c.run(100); await tick(); assert.strictEqual(t.q('.rmk-av-review').hidden, true, String(from)); assert.ok(!use(t));
   }
 });
+/* ---------- a broken camera: a borrowed phone ---------- */
+const OP = require('../src/otherphone.js'), { settle } = require('./avatarfakes.cjs');
+async function farRig(o) {
+  const rows = { row: null, calls: [] }, box = {};
+  const t = uploadRig({ deps: Object.assign({ presenters: true, thumb: () => 'data:image/jpeg;base64,' + 'A'.repeat(40), wall: () => t.c.now(),
+    api: async (p, x) => { const m = (x && x.method) || 'GET'; if (!p.startsWith(OP.ROUTE)) return t.rt.api(p, x); rows.calls.push(m);
+      if (m === 'POST') { rows.row = {}; return { ok: true, host: 'r.me.workers.dev', token: 'T'.repeat(22) }; } if (m === 'DELETE') { rows.row = null; return { ok: true }; }
+      return rows.row ? Object.assign({ ok: true, state: 'waiting' }, rows.row) : { ok: true, state: 'gone' }; } }, o) });
+  t.win.navigator.share = async (s) => { box.shared = s.url; };
+  await t.ui.shown(true); await t.upload(); return Object.assign(t, { rows, box, make: async () => { t.q('.rmk-av-broken').click(); t.q('.rmk-av-mklink').click(); await settle(); } });
+}
+test('borrowed phone: link and code shown, shared, and only a locked yes makes the video usable', async () => {
+  const t = await farRig(); assert.strictEqual(t.q('.rmk-av-broken').hidden, false); assert.strictEqual(t.q('.rmk-av-ways3').hidden, true); await t.make();
+  assert.strictEqual(t.q('.rmk-av-linkbox').hidden, false); assert.ok(t.q('.rmk-av-qr path').getAttribute('d').length > 500); assert.strictEqual(t.q('.rmk-av-farstate').textContent, 'Waiting for the face check');
+  t.q('.rmk-av-share').click(); assert.match(t.box.shared, /\/syok-remake\/face\/#w=r\.me\.workers\.dev&t=/); await t.words(); assert.ok(!use(t)); t.tickBoth();
+  t.rows.row = { state: 'done', answer: await OP.seal(t.box.shared.slice(-22), 'answer', { same: true }) }; await t.c.run(5100); await settle();
+  assert.ok(use(t)); assert.strictEqual(t.q('.rmk-av-given').hidden, true); assert.strictEqual(t.q('.rmk-av-me').checked, false); assert.strictEqual(t.rows.row, null); assert.strictEqual(t.cam.asked.length, 0);
+});
+test('borrowed phone: a yes for the video before never counts for the next one', async () => {
+  const t = await farRig(); await t.make(); t.q('.rmk-av-share').click(); const yes = await OP.seal(t.box.shared.slice(-22), 'answer', { same: true });
+  await t.upload(); assert.strictEqual(t.rows.row, null); t.rows.row = { state: 'done', answer: yes }; await t.c.run(10000); await settle(); assert.ok(!use(t)); assert.strictEqual(t.q('.rmk-av-given').hidden, false);
+});
+test('borrowed phone: a forged answer, stop, and starting the check here end the link; the back camera and the presenters are offered', async () => {
+  let t = await farRig(); await t.make(); t.rows.row = { state: 'done', answer: 'A'.repeat(80) }; await t.c.run(5100); await settle(); assert.ok(!use(t)); assert.match(t.q('.rmk-av-farstate').textContent, /could not be read/); assert.strictEqual(t.q('.rmk-av-mklink').hidden, false);
+  await (async () => { t.q('.rmk-av-mklink').click(); await settle(); t.q('.rmk-av-endlink').click(); await settle(); })(); assert.strictEqual(t.rows.row, null); assert.match(t.q('.rmk-av-farstate').textContent, /stopped/);
+  t = await farRig(); await t.make(); t.q('.rmk-av-backone').click(); await settle(); await t.c.run(300); assert.strictEqual(t.rows.row, null); assert.deepStrictEqual(t.cam.asked[0].video.facingMode, { ideal: 'environment' });
+  t = await farRig(); await t.make(); t.q('.rmk-av-topres').click(); await settle(); assert.strictEqual(t.rows.row, null); assert.strictEqual(t.q('.rmk-av-start').hidden, false);
+});

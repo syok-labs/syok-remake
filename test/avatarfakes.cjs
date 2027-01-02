@@ -78,4 +78,8 @@ function camera(o) {
   rig.loadTracker = async () => { rig.loads++; if (o.noTracker) throw new Error('blocked'); return { detect: () => { rig.detected++; return rig.pose === 'none' ? [] : [face(poses[rig.pose])]; } }; };
   return rig;
 }
-module.exports = { storage, router, httpError, audioBuffer, clock, camera, DONE };
+/** Waits until every locking or unlocking that was started is over (they run beside the test, so a fixed time is never sure). */
+let locking = 0; const subtle = Object.getPrototypeOf(globalThis.crypto.subtle);
+for (const k of ['importKey', 'encrypt', 'decrypt', 'digest']) { const real = subtle[k]; subtle[k] = function () { locking++; return real.apply(this, arguments).finally(() => { locking--; }); }; }
+async function settle() { for (let quiet = 0; quiet < 30;) { await new Promise((r) => setImmediate(r)); quiet = locking ? 0 : quiet + 1; } }
+module.exports = { settle, storage, router, httpError, audioBuffer, clock, camera, DONE };
