@@ -41,7 +41,7 @@
   }
 
   /* ---------- on the person's own phone ---------- */
-  var OLD = 'Your router needs an update first. Open Syok AI, choose Providers, then press Update on the card Your router.';
+  var OLD = 'Your router needs an update first. Open Syok AI, then Settings, then Key book, and press Update my router.';
   /** env: api, later, clear, now. given: { seconds, prints, thumb }. tell({ s: 'ready', link, until } | { s: 'opened' } | { s: 'yes' } | { s: 'gone', text }).
       -> { end() } */
   function ask(env, given, tell) {
@@ -57,7 +57,7 @@
         return unseal(key, 'answer', r.answer).then(function (a) { if (a && a.same === true) stop({ s: 'yes' }); else throw new Error('no'); }).catch(function () { stop({ s: 'gone', text: 'The answer could not be read. Make a new link.' }); });
       }, function () { again(); }); // no connection for a moment
     }
-    function again() { if (!over) timer = env.later(look, 3000); }
+    function again() { if (!over) timer = env.later(look, 5000); }
     seal(key, 'hello', { v: 1, seconds: given.seconds, thumb: given.thumb, prints: given.prints.map(pack) }).then(function (hello) {
       if (over) return null;
       return env.api(ROUTE, { method: 'POST', body: JSON.stringify({ hello: hello }) });
