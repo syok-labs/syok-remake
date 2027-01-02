@@ -5,10 +5,10 @@
    Every outside word goes in with textContent. MIT licence. */
 (function (root, factory) {
   var node = typeof module === 'object' && module.exports;
-  var d = node ? factory(require('./avatar.js'), require('./avatarcheck.js'), require('./avatarface.js')) : factory(root.SyokRemakeAvatar, root.SyokRemakeAvatarCheck, root.SyokRemakeAvatarFace);
+  var d = node ? factory(require('./avatar.js'), require('./avatarcheck.js'), require('./avatarface.js'), require('./otherphone.js'), require('./qr.js')) : factory(root.SyokRemakeAvatar, root.SyokRemakeAvatarCheck, root.SyokRemakeAvatarFace, root.SyokRemakeOtherPhone, root.SyokRemakeQR);
   if (node) module.exports = d;
   if (root && d) root.SyokAvatarUI = d;
-})(typeof window !== 'undefined' ? window : null, function (A, C, F) {
+})(typeof window !== 'undefined' ? window : null, function (A, C, F, O, Q) {
   'use strict';
   if (!A || !C || !F) return null; // without its three other files the screen is not offered
   var TICK_ME = 'This is me, and I am 18 or older. I will not use it to fool anyone.';
@@ -31,7 +31,17 @@
         '<div class="rmk-av-row rmk-av-upload"><button type="button" class="rmk-btn rmk-av-pickfile">Upload my video</button><input type="file" class="rmk-av-file" accept="video/*" hidden aria-label="Choose a video of yourself"></div>' +
         '<div class="rmk-av-given" hidden><video class="rmk-av-giventake" controls playsinline muted aria-label="Your uploaded video"></video>' +
           '<p class="rmk-av-p">Now show that it is you: look at the camera and turn your head, about 10 seconds. The comparing happens on this phone or computer, and the camera picture is not kept.</p>' +
-          '<div class="rmk-av-row"><button type="button" class="rmk-btn rmk-primary rmk-av-prove">Start the face check</button><button type="button" class="rmk-btn rmk-av-other">Choose another</button></div></div>' +
+          '<div class="rmk-av-row"><button type="button" class="rmk-btn rmk-primary rmk-av-prove">Start the face check</button><button type="button" class="rmk-btn rmk-av-other">Choose another</button></div>' +
+          '<button type="button" class="rmk-av-broken" aria-expanded="false" aria-controls="' + uid + 'b" hidden>My phone camera is not working</button>' +
+          '<div class="rmk-av-ways3" id="' + uid + 'b" hidden>' +
+            '<div><h3 class="rmk-av-h3">Try the other camera</h3><p class="rmk-av-p">Often only the front one is broken. Use the back one, with a mirror or someone to hold the phone.</p><button type="button" class="rmk-btn rmk-av-backone">Use the back camera</button></div>' +
+            '<div><h3 class="rmk-av-h3">Borrow a phone for a minute</h3><p class="rmk-av-p">Open a link on a phone near you and do the face check there yourself, then carry on here. That phone does not sign in to your account.</p>' +
+              '<button type="button" class="rmk-btn rmk-primary rmk-av-mklink">Make the link</button>' +
+              '<div class="rmk-av-linkbox" hidden><svg class="rmk-av-qr" role="img" aria-label="The link as a QR code"></svg><p class="rmk-av-p">Point the camera of the other phone at this code, or send the link.</p>' +
+                '<div class="rmk-av-row"><button type="button" class="rmk-btn rmk-primary rmk-av-share">Share the link</button><button type="button" class="rmk-btn rmk-av-endlink">Stop this link</button></div><p class="rmk-av-fine">Works once, for 10 minutes.</p></div>' +
+              '<p class="rmk-av-state rmk-av-farstate" role="status" aria-live="polite"></p></div>' +
+            '<div class="rmk-av-skip" hidden><h3 class="rmk-av-h3">Skip the camera</h3><p class="rmk-av-p">A made-up presenter needs no camera at all.</p><button type="button" class="rmk-btn rmk-av-topres">Pick a presenter</button></div>' +
+          '</div></div>' +
         '<div class="rmk-av-row rmk-av-start"><label class="rmk-av-pick">Sentence to read in <select class="rmk-av-lang"></select></label><button type="button" class="rmk-btn rmk-primary rmk-av-rec">Record now</button></div>' +
         '<div class="rmk-av-stage" hidden>' +
           '<div class="rmk-av-frame"><video class="rmk-av-live" autoplay muted playsinline aria-label="Your camera, shown like a mirror"></video>' +
@@ -153,7 +163,7 @@
       A.presenter(fetchFn, id).then(function (v) { if (gone || my !== picking) return; video = v; clearTicks(); who(); idle(''); }, function (e) { if (gone || my !== picking) return; video = before; clearTicks(); who(); idle(e.message + (before ? ' Your earlier video is still chosen.' : '')); });
     }
     if (deps.presenters) {
-      show('.rmk-av-who', true); text('.rmk-av-lead', 'A video of a presenter or of yourself, saying new words. It is a made video, never a live one.');
+      show('.rmk-av-skip', true); show('.rmk-av-who', true); text('.rmk-av-lead', 'A video of a presenter or of yourself, saying new words. It is a made video, never a live one.');
       A.PRESENTERS.forEach(function (p) {
         var b = doc.createElement('button'), i = doc.createElement('img'), s = doc.createElement('span');
         b.type = 'button'; b.className = 'rmk-av-face'; b.setAttribute('data-id', p.id); b.setAttribute('aria-pressed', 'false');
@@ -161,7 +171,7 @@
         on(b, 'click', function () { choose(p.id); }); q('.rmk-av-faces').appendChild(b);
       });
     }
-    function noGiven() { given = null; coming = null; src(q('.rmk-av-giventake'), url('given', null)); }
+    function noGiven() { endLink(''); openWays(false); given = null; coming = null; src(q('.rmk-av-giventake'), url('given', null)); }
     /* ---------- a video the person already has: looked through here, then compared with the live face ---------- */
     var NO_FILES = 'The face check could not be loaded. Check your internet connection (an ad blocker can stop it too) and try again.';
     function readFile(file) {
@@ -177,11 +187,14 @@
           opened = o;
           return F.readVideo({ video: o.video, seek: o.seek, print: got[1], stopped: over,
             detect: function (v) { got[0].detect(v, now()); return got[0].detect(v, now()); }, // after a jump the first look may still search at the old place
-            progress: function (x) { if (!over()) text('.rmk-av-s1', 'Looking through your video\u2026 ' + Math.round(x * 100) + '%'); } });
+            progress: function (x) { if (!over()) text('.rmk-av-s1', 'Looking through your video\u2026 ' + Math.round(x * 100) + '%'); } }).then(function (r) {
+            if (far) try { r.thumb = (deps.thumb || O.thumb)(doc, o.video); } catch (e) { /* then only without the borrowed phone */ }
+            return r;
+          });
         });
       }).then(function (r) {
         if (!r || over()) return;
-        given = { blob: file, seconds: r.seconds, prints: r.prints }; stage('given'); src(q('.rmk-av-giventake'), url('given', file));
+        given = { blob: file, seconds: r.seconds, prints: r.prints, thumb: r.thumb || '' }; show('.rmk-av-broken', !!given.thumb); stage('given'); src(q('.rmk-av-giventake'), url('given', file));
         text('.rmk-av-s1', 'One face found in your video.'); q('.rmk-av-prove').focus();
       }).catch(function (e) { if (over()) return; idle(e && e.known ? e.message : F.SAY.open); }).then(function () { if (opened) opened.close(); if (!gone) q('.rmk-av-pickfile').disabled = false; });
     }
@@ -194,13 +207,43 @@
     }
     function prove() {
       if (!given || cam) return;
-      var g = given; text('.rmk-av-s1', ''); soon(true, function () { text('.rmk-av-s1', NO_FILES); }, function () { return given === g; });
+      endLink(''); var g = given; text('.rmk-av-s1', ''); soon(true, function () { text('.rmk-av-s1', NO_FILES); }, function () { return given === g; });
     }
     on(q('.rmk-av-prove'), 'click', prove);
+    /* ---------- a broken camera: the other one, a borrowed phone (src/otherphone.js), or no camera at all ---------- */
+    var far = !!(real && O && Q), asked = null, farLink = '';
+    function openWays(open) { show('.rmk-av-ways3', open); q('.rmk-av-broken').setAttribute('aria-expanded', String(open)); }
+    function endLink(note) { var a = asked; asked = null; farLink = ''; if (a) a.end(); show('.rmk-av-linkbox', false); show('.rmk-av-mklink', true); q('.rmk-av-mklink').disabled = false; text('.rmk-av-farstate', note); }
+    function drawCode(t) {
+      var m = Q.qrMatrix(t), d = '', svg = q('.rmk-av-qr'), p = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+      m.forEach(function (row, y) { row.forEach(function (dark, x) { if (dark) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z'; }); });
+      p.setAttribute('d', d); p.setAttribute('fill', '#000'); svg.textContent = ''; svg.setAttribute('viewBox', '0 0 ' + (m.length + 8) + ' ' + (m.length + 8)); svg.appendChild(p);
+    }
+    on(q('.rmk-av-broken'), 'click', function () { openWays(q('.rmk-av-ways3').hidden); });
+    on(q('.rmk-av-backone'), 'click', function () { if (cam) return; facing = 'environment'; prove(); });
+    on(q('.rmk-av-topres'), 'click', function () { noGiven(); idle(''); var b = q('.rmk-av-face'); if (b) b.focus(); });
+    on(q('.rmk-av-mklink'), 'click', function () {
+      if (!given || asked || cam) return;
+      var g = given; coming = null; text('.rmk-av-s1', ''); q('.rmk-av-mklink').disabled = true; text('.rmk-av-farstate', 'Making the link\u2026');
+      var me = asked = O.ask({ api: deps.api, later: later, clear: clear, now: deps.wall }, g, function (v) {
+        if (gone || asked !== me || given !== g) return;
+        if (v.s === 'ready') { farLink = v.link; drawCode(v.link); text('.rmk-av-share', win.navigator.share ? 'Share the link' : 'Copy the link'); show('.rmk-av-mklink', false); show('.rmk-av-linkbox', true); text('.rmk-av-farstate', 'Waiting for the face check'); q('.rmk-av-share').focus(); }
+        else if (v.s === 'opened') text('.rmk-av-farstate', 'The link is open on the other phone. Waiting for the face check');
+        else if (v.s === 'yes') { asked = null; accept(g); }
+        else { asked = null; endLink(v.text); }
+      });
+    });
+    on(q('.rmk-av-endlink'), 'click', function () { endLink('The link was stopped.'); });
+    on(q('.rmk-av-share'), 'click', function () {
+      if (!farLink) return;
+      if (win.navigator.share) { win.navigator.share({ title: 'Syok Remake face check', url: farLink }).catch(function () { /* closed without sending */ }); return; }
+      var clip = win.navigator.clipboard; (clip ? clip.writeText(farLink) : Promise.reject(new Error('no clipboard'))).then(function () { text('.rmk-av-farstate', 'The link is copied. Send it to the other phone. Waiting for the face check'); }, function () { text('.rmk-av-farstate', 'This browser cannot copy. Use the code above.'); });
+    });
+    function accept(g) { video = { blob: g.blob, seconds: g.seconds, ok: true }; noGiven(); clearTicks(); who(); idle(''); q('.rmk-av-text').focus(); }
     function compared(prints, turned) {
       var g = given, r = F.verdict(g ? g.prints : null, prints, turned);
       if (!r.ok) { stage('given'); text('.rmk-av-s1', r.why === 'other' ? 'This does not look like the same person, so the video cannot be used. Nothing was sent and nothing was charged. If it is you, try again in good light, without a hat or dark glasses, or use Record now.' : 'Your face was not seen clearly enough. Find better light and try again.'); paint(); q('.rmk-av-prove').focus(); return; }
-      video = { blob: g.blob, seconds: g.seconds, ok: true }; noGiven(); clearTicks(); who(); idle(''); q('.rmk-av-text').focus();
+      accept(g);
     }
     on(q('.rmk-av-flip'), 'click', function () {
       if (!cam) return; var again = cam.again; cameraOff(); facing = facing === 'user' ? 'environment' : 'user'; again();
@@ -398,7 +441,7 @@
       shown: function (isShown) { if (!isShown) { leave(); return Promise.resolve(); } return health.state === 'ready' ? Promise.resolve() : checkHealth(); },
       /* true when leaving the page now would lose something */
       busy: function () { return !!(cam || mic || job.busy() || ((take || given || (video && !video.presenter)) && view.s !== 'running' && view.s !== 'done' && view.s !== 'paused')); },
-      destroy: function () { leave(); gone = true; clear(waiting); job.close(); listeners.forEach(function (f) { f(); }); Object.keys(urls).forEach(function (k) { url(k, null); }); host.textContent = ''; }
+      destroy: function () { leave(); gone = true; clear(waiting); job.close(); endLink(''); listeners.forEach(function (f) { f(); }); Object.keys(urls).forEach(function (k) { url(k, null); }); host.textContent = ''; }
     };
   }
   return { mount: mount, TICK_ME: TICK_ME, TICK_MADE_UP: TICK_MADE_UP, COST: COST, VOICE_NOTE: VOICE_NOTE };
