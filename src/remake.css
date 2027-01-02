@@ -796,6 +796,9 @@ img.rmk-order-thumb { object-fit: cover; background: #ddd; }
 /* the live picture: mirrored for the person; the recording itself is not mirrored */
 .rmk-av-frame { --av-ratio: 1.7778; position: relative; width: min(100%, calc(52vh * var(--av-ratio))); margin: 0 auto; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
 .rmk-av-live { display: block; width: 100%; height: 100%; object-fit: fill; transform: scaleX(-1); }
+.rmk-av-live.rmk-av-backcam { transform: none; }
+.rmk-av-giventake { display: block; width: auto; max-width: 100%; max-height: 300px; margin: 0 0 10px; border-radius: 12px; background: #000; }
+.rmk-av-upload { margin-bottom: 8px; }
 .rmk-av-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .rmk-av-guide ellipse { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 10 8; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
 .rmk-av-on .rmk-av-guide ellipse { stroke: var(--rmk-accent, #d97757); stroke-dasharray: none; }

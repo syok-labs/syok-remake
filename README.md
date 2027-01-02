@@ -64,10 +64,11 @@ Signed out, the screen works as a planner and sends nothing.
 
 ## My avatar
 
-A talking video (never a live one) of the person themselves. They record a short video here and now (there is no upload or link
-for it), after two head moves that a face check in the browser must see; then they type new words (free AI voice) or record them.
+A talking video (never a live one) of the person themselves. They record a short video here and now, after two head moves that a face check in the browser must see, or upload one they have and
+then pass the same live check, where the live face must be the one in the video (`src/avatarface.js`). A made-up presenter needs neither. There is no
+link box; then they type new words (free AI voice) or record them.
 The video is made on their own Modal app, only after two ticks and one press. Screen `src/avatarui.js`, logic `src/avatar.js`, camera
-check `src/avatarcheck.js`. It appears on the workspace layout only, and only when those three files are loaded (before
+check `src/avatarcheck.js`. It appears on the workspace layout only, and only when those four files are loaded (before
 `remake-ui.js`, together with `filmvoice.js` and `orders.js`).
 
 The face check is Google's MediaPipe Face Landmarker (Apache 2.0), fetched from jsDelivr and Google's model storage when Record now
