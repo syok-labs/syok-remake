@@ -1,15 +1,16 @@
 /* Syok Remake, "My avatar": the screen. Three steps and a result. The logic is in src/avatar.js, the camera check in
-   src/avatarcheck.js. There is on purpose no upload, link or file box for the video: only a recording made here and now, or one of the
-   made-up presenters of src/avatar.js.
+   src/avatarcheck.js, the comparing of two faces in src/avatarface.js. A real person gets in only through the live check: a recording made
+   here and now, or an uploaded video whose face is the one in front of the camera now. A tick alone never lets a video in. There is no link
+   box. The made-up presenters of src/avatar.js need no check: nobody is shown.
    Every outside word goes in with textContent. MIT licence. */
 (function (root, factory) {
   var node = typeof module === 'object' && module.exports;
-  var d = node ? factory(require('./avatar.js'), require('./avatarcheck.js')) : factory(root.SyokRemakeAvatar, root.SyokRemakeAvatarCheck);
+  var d = node ? factory(require('./avatar.js'), require('./avatarcheck.js'), require('./avatarface.js')) : factory(root.SyokRemakeAvatar, root.SyokRemakeAvatarCheck, root.SyokRemakeAvatarFace);
   if (node) module.exports = d;
   if (root && d) root.SyokAvatarUI = d;
-})(typeof window !== 'undefined' ? window : null, function (A, C) {
+})(typeof window !== 'undefined' ? window : null, function (A, C, F) {
   'use strict';
-  if (!A || !C) return null; // without its two other files the screen is not offered
+  if (!A || !C || !F) return null; // without its three other files the screen is not offered
   var TICK_ME = 'This is me, and I am 18 or older. I will not use it to fool anyone.';
   var TICK_MADE_UP = 'I am 18 or older. This presenter is not a real person, and I will not use the video to fool anyone.';
   var COST = 'Runs on your own Modal account. Not measured yet: we expect about US$0.09 to US$0.24 a video, and about US$0.85 at the very most, because it is stopped after 20 minutes. Modal bills you directly.';
@@ -23,16 +24,20 @@
     var fetchFn = deps.fetch || (win.fetch && win.fetch.bind(win));
     host.innerHTML = '<div class="rmk-av">' +
       '<h1 class="rmk-h1" id="' + uid + 'h">My avatar</h1>' +
-      '<p class="rmk-av-lead">A talking video of you: your own short recording, saying new words. It is a made video, never a live one.</p>' +
+      '<p class="rmk-av-lead">A talking video of you: your own short video, saying new words. It is a made video, never a live one.</p>' +
       '<section class="rmk-fcard rmk-av-card" data-av="video" aria-labelledby="' + uid + 'h1"><h2 class="rmk-h2" id="' + uid + 'h1">1. Your video</h2>' +
         '<div class="rmk-av-who" hidden><h3 class="rmk-av-h3">A made-up presenter</h3><p class="rmk-av-p">Not a real person. No camera and no face check needed.</p><div class="rmk-av-faces" role="group" aria-label="Made-up presenters"></div><h3 class="rmk-av-h3">Or yourself</h3></div>' +
-        '<p class="rmk-av-p">Only a video of yourself, recorded here and now.</p>' +
+        '<p class="rmk-av-p rmk-av-only">Only a video of yourself: one you have, or one recorded now. Both need a short look at your camera, so nobody else can use your face.</p>' +
+        '<div class="rmk-av-row rmk-av-upload"><button type="button" class="rmk-btn rmk-av-pickfile">Upload my video</button><input type="file" class="rmk-av-file" accept="video/*" hidden aria-label="Choose a video of yourself"></div>' +
+        '<div class="rmk-av-given" hidden><video class="rmk-av-giventake" controls playsinline muted aria-label="Your uploaded video"></video>' +
+          '<p class="rmk-av-p">Now show that it is you: look at the camera and turn your head, about 10 seconds. The comparing happens on this phone or computer, and the camera picture is not kept.</p>' +
+          '<div class="rmk-av-row"><button type="button" class="rmk-btn rmk-primary rmk-av-prove">Start the face check</button><button type="button" class="rmk-btn rmk-av-other">Choose another</button></div></div>' +
         '<div class="rmk-av-row rmk-av-start"><label class="rmk-av-pick">Sentence to read in <select class="rmk-av-lang"></select></label><button type="button" class="rmk-btn rmk-primary rmk-av-rec">Record now</button></div>' +
         '<div class="rmk-av-stage" hidden>' +
           '<div class="rmk-av-frame"><video class="rmk-av-live" autoplay muted playsinline aria-label="Your camera, shown like a mirror"></video>' +
             '<svg class="rmk-av-guide" viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true" focusable="false"><ellipse cx="640" cy="360" rx="230" ry="310"/></svg></div>' +
           '<div class="rmk-av-say"><p class="rmk-av-prompt" role="status" aria-live="assertive"></p><p class="rmk-av-sentence" hidden></p><p class="rmk-av-hint" role="status" aria-live="polite"></p></div>' +
-          '<div class="rmk-av-row"><button type="button" class="rmk-btn rmk-primary rmk-av-done" hidden disabled>Stop recording</button><button type="button" class="rmk-btn rmk-av-cancel">Cancel</button><span class="rmk-av-clock"></span></div>' +
+          '<div class="rmk-av-row"><button type="button" class="rmk-btn rmk-primary rmk-av-done" hidden disabled>Stop recording</button><button type="button" class="rmk-btn rmk-av-flip">Switch camera</button><button type="button" class="rmk-btn rmk-av-cancel">Cancel</button><span class="rmk-av-clock"></span></div>' +
         '</div>' +
         '<div class="rmk-av-review" hidden><video class="rmk-av-take" controls playsinline aria-label="Your recording"></video>' +
           '<div class="rmk-av-row"><button type="button" class="rmk-btn rmk-primary rmk-av-use">Use this video</button><button type="button" class="rmk-btn rmk-av-again">Record again</button></div></div>' +
@@ -74,7 +79,9 @@
     var listeners = [];
     function on(target, ev, fn) { target.addEventListener(ev, fn); listeners.push(function () { target.removeEventListener(ev, fn); }); }
 
-    var take = null, video = null, audio = null; // take: just recorded; video: chosen with "Use this video"
+    var take = null, video = null, audio = null; // take: just recorded; video: chosen with "Use this video", or an uploaded one that passed
+    var coming = null; // the camera is about to go on, once the files of the face check are here; leaving or another choice calls it off
+    var given = null, facing = 'user'; // given: an uploaded video that still needs the face check: { blob, seconds, prints }
     var cam = null, mic = null, making = 0, health = { state: real ? 'wait' : 'none' }, ready = false, asking = false, view = { s: 'none', text: '' }, urls = {}, gone = false;
     function url(key, blob) { if (urls[key]) win.URL.revokeObjectURL(urls[key]); urls[key] = blob ? win.URL.createObjectURL(blob) : ''; return urls[key]; }
     function src(el, u) { if (u) el.src = u; else { el.removeAttribute('src'); try { el.load(); } catch (e) { /* nothing to unload */ } } }
@@ -106,7 +113,7 @@
     /* ---------- what can be pressed, and why not ---------- */
     function missing() {
       var a = [];
-      if (!video) a.push('your video (step 1)');
+      if (given) a.push('the face check (step 1)'); else if (!video) a.push('your video (step 1)');
       if (!audio) a.push('the new words (step 2)');
       if (!q('.rmk-av-me').checked || !q('.rmk-av-pay').checked) a.push('both ticks');
       return a;
@@ -132,7 +139,7 @@
 
     /* ---------- step 1 ---------- */
     function stage(mode) { // 'start' | 'live' | 'review'
-      show('.rmk-av-start', mode === 'start'); show('.rmk-av-stage', mode === 'live'); show('.rmk-av-review', mode === 'review');
+      show('.rmk-av-start', mode === 'start'); show('.rmk-av-upload', mode === 'start'); show('.rmk-av-given', mode === 'given'); show('.rmk-av-stage', mode === 'live'); show('.rmk-av-review', mode === 'review');
     }
     /* the made-up presenters: offered only where the page says so */
     var picking = 0;
@@ -142,7 +149,7 @@
     }
     function choose(id) {
       cameraOff(); box.querySelector('[data-av="video"]').classList.remove('rmk-av-on'); take = null; src(q('.rmk-av-take'), url('take', null));
-      var my = ++picking, before = video; video = null; clearTicks(); idle('Loading the presenter\u2026'); who();
+      var my = ++picking, before = video; video = null; noGiven(); clearTicks(); idle('Loading the presenter\u2026'); who();
       A.presenter(fetchFn, id).then(function (v) { if (gone || my !== picking) return; video = v; clearTicks(); who(); idle(''); }, function (e) { if (gone || my !== picking) return; video = before; clearTicks(); who(); idle(e.message + (before ? ' Your earlier video is still chosen.' : '')); });
     }
     if (deps.presenters) {
@@ -154,37 +161,91 @@
         on(b, 'click', function () { choose(p.id); }); q('.rmk-av-faces').appendChild(b);
       });
     }
+    function noGiven() { given = null; coming = null; src(q('.rmk-av-giventake'), url('given', null)); }
+    /* ---------- a video the person already has: looked through here, then compared with the live face ---------- */
+    var NO_FILES = 'The face check could not be loaded. Check your internet connection (an ad blocker can stop it too) and try again.';
+    function readFile(file) {
+      if (!file || cam) return;
+      noGiven(); take = null; src(q('.rmk-av-take'), url('take', null));
+      if (!/^video\//.test(file.type || '')) { idle('That is not a video. Choose a video file.'); return; }
+      if (file.size > A.MAX_BYTES) { idle('That video is too big (' + Math.round(file.size / 1e6) + ' MB). The most is 60 MB. Only the first 15 seconds are used, so cut it shorter first.'); return; }
+      var my = ++picking, opened = null; function over() { return gone || my !== picking; }
+      q('.rmk-av-pickfile').disabled = true; idle('Getting the face check ready\u2026 (the first time takes a little longer)');
+      Promise.all([(deps.loadTracker || A.loadTracker)(), (deps.loadPrinter || F.loadPrinter)(doc)]).catch(function () { throw Object.assign(new Error(NO_FILES), { known: true }); }).then(function (got) {
+        if (over()) return null;
+        return (deps.openVideo || A.openVideo)(doc, file).catch(function () { throw Object.assign(new Error(F.SAY.open), { known: true }); }).then(function (o) {
+          opened = o;
+          return F.readVideo({ video: o.video, seek: o.seek, print: got[1], stopped: over,
+            detect: function (v) { got[0].detect(v, now()); return got[0].detect(v, now()); }, // after a jump the first look may still search at the old place
+            progress: function (x) { if (!over()) text('.rmk-av-s1', 'Looking through your video\u2026 ' + Math.round(x * 100) + '%'); } });
+        });
+      }).then(function (r) {
+        if (!r || over()) return;
+        given = { blob: file, seconds: r.seconds, prints: r.prints }; stage('given'); src(q('.rmk-av-giventake'), url('given', file));
+        text('.rmk-av-s1', 'One face found in your video.'); q('.rmk-av-prove').focus();
+      }).catch(function (e) { if (over()) return; idle(e && e.known ? e.message : F.SAY.open); }).then(function () { if (opened) opened.close(); if (!gone) q('.rmk-av-pickfile').disabled = false; });
+    }
+    on(q('.rmk-av-pickfile'), 'click', function () { q('.rmk-av-file').value = ''; q('.rmk-av-file').click(); });
+    on(q('.rmk-av-other'), 'click', function () { q('.rmk-av-file').value = ''; q('.rmk-av-file').click(); });
+    on(q('.rmk-av-file'), 'change', function () { readFile(q('.rmk-av-file').files[0]); });
+    function soon(only, failed, still) {
+      var me = coming = {}; function off() { return gone || coming !== me || cam || (still && !still()); }
+      (deps.loadPrinter || F.loadPrinter)(doc).then(function (print) { if (off()) return; live(print, only); }, function () { if (off()) return; coming = null; failed(); });
+    }
+    function prove() {
+      if (!given || cam) return;
+      var g = given; text('.rmk-av-s1', ''); soon(true, function () { text('.rmk-av-s1', NO_FILES); }, function () { return given === g; });
+    }
+    on(q('.rmk-av-prove'), 'click', prove);
+    function compared(prints, turned) {
+      var g = given, r = F.verdict(g ? g.prints : null, prints, turned);
+      if (!r.ok) { stage('given'); text('.rmk-av-s1', r.why === 'other' ? 'This does not look like the same person, so the video cannot be used. Nothing was sent and nothing was charged. If it is you, try again in good light, without a hat or dark glasses, or use Record now.' : 'Your face was not seen clearly enough. Find better light and try again.'); paint(); q('.rmk-av-prove').focus(); return; }
+      video = { blob: g.blob, seconds: g.seconds, ok: true }; noGiven(); clearTicks(); who(); idle(''); q('.rmk-av-text').focus();
+    }
+    on(q('.rmk-av-flip'), 'click', function () {
+      if (!cam) return; var again = cam.again; cameraOff(); facing = facing === 'user' ? 'environment' : 'user'; again();
+    });
     function cameraOff() { if (cam) { cam.cancel(); cam = null; } }
     function idle(message) { stage('start'); var mine = video && !video.presenter; text('.rmk-av-rec', mine ? 'Record again' : 'Record now'); text('.rmk-av-s1', message || (mine ? 'Your video is ready (' + Math.round(video.seconds) + ' s).' : video ? 'The presenter is ready: ' + video.name + '.' : '')); paint(); }
     function record() {
       if (cam) return;
+      noGiven(); text('.rmk-av-s1', 'Getting the face check ready\u2026 (the first time takes a little longer)');
+      picking++; soon(false, function () { idle(NO_FILES); });
+    }
+    /** The camera: to record, or (only) to compare the live face with an uploaded video. */
+    function live(print, only) {
+      coming = null;
       picking++; voiceOff();
       take = null; src(q('.rmk-av-take'), url('take', null));
       var line = A.sentence(q('.rmk-av-lang').value, random);
       stage('live'); text('.rmk-av-s1', ''); text('.rmk-av-sentence', line); show('.rmk-av-sentence', false); show('.rmk-av-done', false);
       q('.rmk-av-sentence').setAttribute('lang', { zh: 'zh-CN', yue: 'zh-HK' }[q('.rmk-av-lang').value] || q('.rmk-av-lang').value);
       var me = cam = A.record({
-        getMedia: getMedia, loadTracker: deps.loadTracker || A.loadTracker, Recorder: Recorder, canType: canType, video: q('.rmk-av-live'), now: now, later: later, clear: clear, random: random,
+        getMedia: getMedia, loadTracker: deps.loadTracker || A.loadTracker, Recorder: Recorder, canType: canType, video: q('.rmk-av-live'), facing: facing, print: print, only: only, now: now, later: later, clear: clear, random: random,
         tell: function (v) {
           if (gone || (cam && cam !== me)) return;
-          if (v.s === 'camera') { text('.rmk-av-prompt', 'Waiting for your camera and microphone. Press Allow if your browser asks.'); text('.rmk-av-hint', ''); text('.rmk-av-clock', ''); }
+          if (v.s === 'camera') { show('.rmk-av-flip', true); text('.rmk-av-prompt', 'Waiting for your camera' + (only ? '' : ' and microphone') + '. Press Allow if your browser asks.'); text('.rmk-av-hint', ''); text('.rmk-av-clock', ''); }
           else if (v.s === 'loading') text('.rmk-av-prompt', 'Getting the face check ready\u2026');
           else if (v.s === 'prompt' || v.s === 'speak') {
             shape(v.width, v.height);
             var speak = v.s === 'speak';
             text('.rmk-av-prompt', speak ? 'Now look at the camera and read this aloud:' : v.text);
-            show('.rmk-av-sentence', speak); show('.rmk-av-done', speak); q('.rmk-av-done').disabled = !v.canStop;
+            show('.rmk-av-sentence', speak); show('.rmk-av-done', speak); show('.rmk-av-flip', !speak); q('.rmk-av-done').disabled = !v.canStop;
             text('.rmk-av-hint', v.hint || (speak && !v.canStop ? 'Recording. The stop button turns on after ' + A.MIN_VIDEO + ' seconds.' : ''));
             text('.rmk-av-clock', speak ? Math.floor(v.seconds) + ' / ' + A.MAX_VIDEO + ' s' : '');
             box.querySelector('[data-av="video"]').classList.toggle('rmk-av-on', speak);
+          } else if (v.s === 'comparing') { show('.rmk-av-flip', false); text('.rmk-av-prompt', only ? 'Comparing the two faces\u2026' : 'Checking the recording\u2026'); show('.rmk-av-done', false); text('.rmk-av-hint', '');
+          } else if (v.s === 'seen') { cam = null; compared(v.prints, v.turned);
           } else if (v.s === 'review') {
-            cam = null; take = v; box.querySelector('[data-av="video"]').classList.remove('rmk-av-on');
+            cam = null; if (!F.steady(v.prints, v.turned)) { box.querySelector('[data-av="video"]').classList.remove('rmk-av-on'); idle('The face was not clearly the same from start to end, so this recording cannot be used. Find better light and press Record now again.'); q('.rmk-av-rec').focus(); return; }
+            take = v; box.querySelector('[data-av="video"]').classList.remove('rmk-av-on');
             stage('review'); src(q('.rmk-av-take'), url('take', v.blob)); q('.rmk-av-use').disabled = !v.ok; q('.rmk-av-use').focus();
           } else if (v.s === 'error') {
-            cam = null; box.querySelector('[data-av="video"]').classList.remove('rmk-av-on'); idle(v.text); q('.rmk-av-rec').focus();
+            cam = null; box.querySelector('[data-av="video"]').classList.remove('rmk-av-on'); if (only && given) { stage('given'); text('.rmk-av-s1', v.text); paint(); q('.rmk-av-prove').focus(); } else { idle(v.text); q('.rmk-av-rec').focus(); }
           }
         }
       });
+      me.again = function () { live(print, only); }; q('.rmk-av-live').classList.toggle('rmk-av-backcam', facing !== 'user');
       if (q('.rmk-av-cancel').focus) q('.rmk-av-cancel').focus();
     }
     var shaped = '';
@@ -199,7 +260,7 @@
     on(q('.rmk-av-rec'), 'click', record);
     on(q('.rmk-av-again'), 'click', record);
     on(q('.rmk-av-done'), 'click', function () { if (cam) cam.done(); });
-    on(q('.rmk-av-cancel'), 'click', function () { cameraOff(); box.querySelector('[data-av="video"]').classList.remove('rmk-av-on'); idle(''); q('.rmk-av-rec').focus(); });
+    on(q('.rmk-av-cancel'), 'click', function () { cameraOff(); box.querySelector('[data-av="video"]').classList.remove('rmk-av-on'); if (given) { stage('given'); text('.rmk-av-s1', ''); paint(); } else { idle(''); q('.rmk-av-rec').focus(); } });
     on(q('.rmk-av-use'), 'click', function () {
       if (!take || !take.ok) return;
       video = take; take = null; src(q('.rmk-av-take'), url('take', null)); clearTicks(); who();
@@ -238,7 +299,7 @@
     });
     on(q('.rmk-av-mic'), 'click', function () {
       if (mic) { mic.done(); return; }
-      cameraOff(); if (!q('.rmk-av-stage').hidden) idle('');
+      cameraOff(); if (!q('.rmk-av-stage').hidden) { if (given) { stage('given'); text('.rmk-av-s1', ''); paint(); } else idle(''); }
       setAudio(null, 'Waiting for your microphone\u2026');
       if (!Recorder) { text('.rmk-av-s2', A.cameraWords(null, 'microphone')); return; }
       var me = mic = A.recordVoice({
@@ -310,7 +371,7 @@
     on(q('.rmk-av-change'), 'click', function () {
       q('.rmk-av-text').value = ''; clearTicks(); making = 0; voiceOff(); setAudio(null); estimateLine(); text('.rmk-av-listen', 'Listen');
       show('.rmk-av-result', false);
-      text('.rmk-av-s2', video ? '' : 'Your recording is not kept after a reload. Record your video again in step 1.');
+      text('.rmk-av-s2', video ? '' : 'Your video is not kept after a reload. Choose it again in step 1.');
       (way() === 'type' ? q('.rmk-av-text') : q('.rmk-av-mic')).focus();
     });
     on(q('.rmk-av-down'), 'click', function () {
@@ -324,18 +385,19 @@
     /* ---------- leaving ---------- */
     /** The screen is left: camera and microphone off, players paused. A sent job goes on. */
     function leave() {
-      if (cam) { cameraOff(); box.querySelector('[data-av="video"]').classList.remove('rmk-av-on'); idle('The recording was stopped because you left this screen.'); }
+      if (coming) { coming = null; text('.rmk-av-s1', ''); }
+      if (cam) { cameraOff(); box.querySelector('[data-av="video"]').classList.remove('rmk-av-on'); if (given) { stage('given'); text('.rmk-av-s1', 'The face check was stopped because you left this screen.'); paint(); } else idle('The recording was stopped because you left this screen.'); }
       voiceOff();
       Array.prototype.forEach.call(box.querySelectorAll('video, audio'), function (m) { try { if (!m.paused) m.pause(); } catch (e) { /* nothing playing */ } });
     }
-    on(doc, 'visibilitychange', function () { if (doc.hidden && (cam || mic)) leave(); });
+    on(doc, 'visibilitychange', function () { if (doc.hidden && (cam || mic || coming)) leave(); });
     on(win, 'pagehide', leave);
 
     stage('start'); estimateLine(); paint();
     return {
       shown: function (isShown) { if (!isShown) { leave(); return Promise.resolve(); } return health.state === 'ready' ? Promise.resolve() : checkHealth(); },
       /* true when leaving the page now would lose something */
-      busy: function () { return !!(cam || mic || job.busy() || ((take || (video && !video.presenter)) && view.s !== 'running' && view.s !== 'done' && view.s !== 'paused')); },
+      busy: function () { return !!(cam || mic || job.busy() || ((take || given || (video && !video.presenter)) && view.s !== 'running' && view.s !== 'done' && view.s !== 'paused')); },
       destroy: function () { leave(); gone = true; clear(waiting); job.close(); listeners.forEach(function (f) { f(); }); Object.keys(urls).forEach(function (k) { url(k, null); }); host.textContent = ''; }
     };
   }

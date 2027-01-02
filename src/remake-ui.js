@@ -724,7 +724,7 @@
       avatarUI = AvatarUI.mount(avatarHost, {
         api: real ? deps.api : null, apiRaw: real ? deps.apiRaw : null, fetch: deps.fetch, orders: real && deps.apiRaw ? ordersMod : null,
         voice: deps.filmVoice || window.SyokRemakeFilmVoice, lang: function () { return scriptLang(); },
-        presenters: /[?&]presenter=try(&|$)/.test(window.location.search), // made-up presenters: a trial link only, until their lips are approved
+        presenters: true,
         saveOrder: function (o) {
           var prev = curOrder, saving = saveOrder(o); curOrder = prev; // it must not become the remake being worked on at Home
           return saving.then(function (sv) { if (!sv) { orders = orders.filter(function (x) { return x.id !== o.id; }); paintOrders(); } return sv; });

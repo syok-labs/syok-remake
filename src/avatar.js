@@ -103,7 +103,7 @@
           function make(delegate) { return v.FaceLandmarker.createFromOptions({ wasmLoaderPath: u[1], wasmBinaryPath: u[2] }, { baseOptions: { modelAssetBuffer: new Uint8Array(got[3].slice(0)), delegate: delegate }, runningMode: 'VIDEO', numFaces: 2 }); }
           return make('GPU').catch(function () { return make('CPU'); });
         }).finally(function () { u.forEach(function (x) { URL.revokeObjectURL(x); }); });
-      }).then(function (lm) { return { detect: function (video, t) { return lm.detectForVideo(video, t).faceLandmarks || []; } }; });
+      }).then(function (lm) { var last = 0; return { detect: function (video, t) { last = Math.max(t, last + 1); return lm.detectForVideo(video, last).faceLandmarks || []; } }; }); // its clock may only go forward
       trackerLoad.catch(function () { trackerLoad = null; }); // the next press tries again
     }
     return trackerLoad;
@@ -111,10 +111,14 @@
   var NO_TRACKER = 'The face check could not be loaded, so no video can be recorded. Check your internet connection (an ad blocker can stop it too) and try again.';
 
   /* ---------- one live video recording ---------- */
-  /** env: getMedia(constraints), loadTracker(), Recorder, canType(type), video, now(), later(fn, ms), clear(id), random(), tell(state).
+  /** env: getMedia(constraints), loadTracker(), Recorder, canType(type), video, now(), later(fn, ms), clear(id), random(), tell(state),
+      facing ('user' or 'environment'), print(video, face, w, h) -> Promise of face numbers, only. With only (the face check of an uploaded
+      video) nothing is recorded and no microphone is asked for; the end is { s: 'seen', prints, turned } in place of 'review'.
+      turned: the very frames that counted as the two head moves; prints: the frames that ended every other step, and looks taken after the
+      moves (while the sentence is read, one every 0.7 s and the last frame). So whoever moved the head is always among them: nobody can step in for a moment.
       -> { cancel(), done() }. The camera is off again before 'review' or 'error' is told. */
   function record(env) {
-    var over = false, stream = null, rec = null, tracker = null, timer = 0, chunks = [], started = 0, blank = 0, check = C.session(C.prompts(env.random)), passed = false;
+    var over = false, stream = null, rec = null, tracker = null, timer = 0, chunks = [], started = 0, blank = 0, check = C.session(C.prompts(env.random)), passed = false, looks = [], turns = [], after = 0, lastLook = -1e9, seenAt = 0, dropped = false, newest = null;
     function off() { env.clear(timer); stopTracks(stream); stream = null; if (env.video) env.video.srcObject = null; }
     function end(state) { if (over) return; over = true; if (rec && rec.state !== 'inactive') { rec.onstop = null; rec.ondataavailable = null; try { rec.stop(); } catch (e) { /* already stopped */ } } off(); chunks = []; if (state) env.tell(state); }
     function fail(text) { end({ s: 'error', text: text }); }
@@ -122,11 +126,13 @@
       if (over || !rec || rec.state === 'inactive') return;
       var seconds = (env.now() - started) / 1000; if (seconds < MIN_VIDEO) return;
       env.clear(timer);
+      if (env.print) looks.push(newest ? env.print(env.video, newest.face, newest.w, newest.h) : null); // and the last frame; without one clear face there it is a no
       var type = rec.mimeType || chunks.length && chunks[0].type || 'video/webm';
       rec.onstop = function () {
         if (over) return; over = true; off();
         var blob = new Blob(chunks, { type: type.split(';')[0] }); chunks = [];
-        env.tell(blob.size ? { s: 'review', blob: blob, seconds: Math.min(MAX_VIDEO, seconds), ok: passed } : { s: 'error', text: 'Nothing was recorded. Try again.' });
+        if (!blob.size) { env.tell({ s: 'error', text: 'Nothing was recorded. Try again.' }); return; }
+        compare(function (p, turned) { env.tell({ s: 'review', blob: blob, seconds: Math.min(MAX_VIDEO, seconds), ok: passed, prints: p, turned: turned }); });
       };
       rec.stop();
     }
@@ -137,6 +143,12 @@
       rec.onerror = function () { fail('The recording stopped by itself. Try again.'); };
       started = env.now(); rec.start(500);
     }
+    /** The camera is off: the numbers of every look are waited for. One that failed ends the try. */
+    function compare(then) {
+      env.tell({ s: 'comparing' });
+      within(Promise.all([Promise.all(looks), Promise.all(turns)]), 30000).then(function (p) { if (!p[0].every(Boolean) || !p[1].every(Boolean)) throw new Error('a look failed'); if (!dropped) then(p[0], p[1]); }).catch(function () { if (!dropped) env.tell({ s: 'error', text: 'The face check stopped working. Try again.' }); });
+    }
+    function seen() { over = true; off(); compare(function (p, turned) { env.tell({ s: 'seen', prints: p, turned: turned }); }); }
     function frame() {
       if (over) return;
       var v = env.video, w = v.videoWidth, h = v.videoHeight;
@@ -145,30 +157,61 @@
         blank = 0;
         var t = env.now(), faces, r;
         try { faces = tracker.detect(v, t); } catch (e) { return fail('The face check stopped working. Try again.'); }
-        r = C.step(check, faces, w, h, t);
-        if (r.phase === 'failed') return fail(r.fail + ' Press Record now to try again.');
-        if (r.phase === 'speak') { passed = r.passed; if (!rec) { try { begin(); } catch (e) { return fail('This browser cannot record video here. Try an up to date Chrome, Safari or Edge.'); } } }
+        newest = faces.length === 1 ? { face: faces[0], w: w, h: h } : null; var was = check.phase; r = C.step(check, faces, w, h, t);
+        if (r.phase === 'failed') return fail(r.fail + (env.only ? ' Press Start the face check to try again.' : ' Press Record now to try again.'));
+        if (env.print && r.phase !== 'failed') {
+          // a step only ends on a frame with one good face
+          if (r.phase !== was) { lastLook = t; (was === 'turn' ? turns : looks).push(env.print(v, faces[0], w, h)); }
+          else if (r.phase === 'speak' && faces.length === 1 && (env.only ? !C.problem(faces, w, h) && Math.abs(C.yaw(faces[0], w) - 0.5) < 0.12 && t - lastLook >= 250 : t - lastLook >= 700)) { lastLook = t; after++; // while recording every look counts, however the head is turned
+            looks.push(env.print(v, faces[0], w, h)); }
+          if (env.only && r.phase === 'speak' && r.passed) {
+            if (!seenAt) seenAt = t;
+            if (after >= 3) return seen();
+            if (t - seenAt > 8000) return fail('Your face was not seen clearly enough. Find better light and try again.');
+          }
+        }
+        if (!env.only && r.phase === 'speak') { passed = r.passed; if (!rec) { try { begin(); } catch (e) { return fail('This browser cannot record video here. Try an up to date Chrome, Safari or Edge.'); } } }
         var secs = rec ? (env.now() - started) / 1000 : 0;
         if (secs >= MAX_VIDEO - 0.2) return finish(); // a moment early, so the file is never over 15 s
-        env.tell({ s: r.phase === 'speak' ? 'speak' : 'prompt', text: r.prompt, hint: r.hint, width: w, height: h, seconds: secs, canStop: secs >= MIN_VIDEO });
+        env.tell({ s: r.phase === 'speak' && !env.only ? 'speak' : 'prompt', text: r.prompt || 'Keep looking at the camera', hint: r.hint, width: w, height: h, seconds: secs, canStop: secs >= MIN_VIDEO });
       }
       timer = env.later(frame, 60);
     }
     env.tell({ s: 'camera' });
-    var wantCamera = Promise.resolve().then(function () { return env.getMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }, audio: true }); }).then(function (s) {
+    var wantCamera = Promise.resolve().then(function () { return env.getMedia({ video: { facingMode: env.facing === 'environment' ? { ideal: 'environment' } : 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }, audio: !env.only }); }).then(function (s) {
       if (over) { stopTracks(s); return; }
       stream = s;
-      if (!env.Recorder) throw Object.assign(new Error('no recorder'), { name: 'NoRecorder' });
-      s.getTracks().forEach(function (t) { t.onended = function () { fail('The camera or microphone was switched off. Try again.'); }; });
+      if (!env.only && !env.Recorder) throw Object.assign(new Error('no recorder'), { name: 'NoRecorder' });
+      s.getTracks().forEach(function (t) { t.onended = function () { fail(env.only ? 'The camera was switched off. Try again.' : 'The camera or microphone was switched off. Try again.'); }; });
       env.video.muted = true; env.video.srcObject = s; var p = env.video.play && env.video.play(); if (p && p.catch) p.catch(function () {});
       env.tell({ s: 'loading' });
-    }).catch(function (e) { fail(cameraWords(e, 'camera and microphone')); });
+    }).catch(function (e) { fail(cameraWords(e, env.only ? 'camera' : 'camera and microphone')); });
     var wantTracker = wantCamera.then(function () { if (over) return null;
       timer = env.later(function () { fail(NO_TRACKER); }, 60000); // a download that never ends must not leave the camera on
       return env.loadTracker().then(function (x) { env.clear(timer); tracker = x; }, function () { fail(NO_TRACKER); });
     });
     wantTracker.then(function () { if (!over && tracker && stream) frame(); });
-    return { cancel: function () { end(null); }, done: finish };
+    return { cancel: function () { dropped = true; end(null); }, done: finish };
+  }
+
+  /* ---------- a video the person already has ---------- */
+  var MAX_BYTES = 60 * 1000 * 1000;
+  /** A file opened in a player of its own, never shown. -> { video, seek(seconds), close() } */
+  function openVideo(doc, blob) {
+    var v = doc.createElement('video'), u = URL.createObjectURL(blob), off = false;
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    function close() { if (off) return; off = true; v.removeAttribute('src'); try { v.load(); } catch (e) { /* nothing to unload */ } URL.revokeObjectURL(u); }
+    function when(ev, start, ms) {
+      return within(new Promise(function (ok, no) {
+        function end(f) { return function () { v.removeEventListener(ev, good); v.removeEventListener('error', wrong); f(); }; }
+        var good = end(ok), wrong = end(function () { no(new Error('not readable')); });
+        v.addEventListener(ev, good); v.addEventListener('error', wrong); start();
+      }), ms);
+    }
+    function seek(t) { return when('seeked', function () { v.currentTime = t; }, 15000); }
+    return when('loadeddata', function () { v.src = u; v.load(); }, 30000).then(function () {
+      return isFinite(v.duration) ? null : seek(1e7).then(function () { return seek(0); }); // some recordings say their length only at the end
+    }).then(function () { return { video: v, seek: seek, close: close }; }, function (e) { close(); throw e; });
   }
 
   /* ---------- the new words ---------- */
@@ -263,7 +306,7 @@
   function hex() { var a = new Uint8Array(16); globalThis.crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
   /** One upload, built as one Blob, because the page's own calls set a JSON type unless one is given. */
   function form(video, audio) {
-    var line = 'syok-avatar-' + hex(), ext = /mp4/.test(video.type) ? 'mp4' : 'webm', parts = [];
+    var line = 'syok-avatar-' + hex(), ext = /mp4|m4v/.test(video.type) ? 'mp4' : /quicktime/.test(video.type) ? 'mov' : 'webm', parts = [];
     [['video', video, 'video.' + ext, video.type || 'video/webm'], ['audio', audio, 'audio.wav', 'audio/wav']].forEach(function (f) {
       parts.push('--' + line + '\r\nContent-Disposition: form-data; name="' + f[0] + '"; filename="' + f[2] + '"\r\nContent-Type: ' + f[3] + '\r\n\r\n', f[1], '\r\n');
     });
@@ -438,7 +481,7 @@
   }
 
   return { BASE: BASE, FOLDER: FOLDER, MIN_VIDEO: MIN_VIDEO, MAX_VIDEO: MAX_VIDEO, MAX_AUDIO: MAX_AUDIO, MAX_CHARS: MAX_CHARS, UPDATE: UPDATE, CONNECT: CONNECT, FIRST: FIRST, LOADING: LOADING, MAYBE: MAYBE, NO_CARD: NO_CARD, NO_TRACKER: NO_TRACKER,
-    PRESENTERS: PRESENTERS, PRESENTER_BASE: PRESENTER_BASE, presenter: presenter,
+    PRESENTERS: PRESENTERS, PRESENTER_BASE: PRESENTER_BASE, presenter: presenter, openVideo: openVideo, MAX_BYTES: MAX_BYTES,
     MODEL: MODEL, VISION: VISION, PINNED: PINNED, LANGS: LANGS, SENTENCES: SENTENCES, defaultLang: defaultLang, sentence: sentence, pickType: pickType, VIDEO_TYPES: VIDEO_TYPES, cameraWords: cameraWords, loadTracker: loadTracker, blockUsageReports: blockUsageReports,
     record: record, recordVoice: recordVoice, estimate: estimate, wav: wav, speak: speak, health: health, form: form, readRecord: readRecord, makeStore: makeStore, jobs: jobs };
 });
